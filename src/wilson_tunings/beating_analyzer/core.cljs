@@ -22,7 +22,13 @@
         {:name "Evangelina (Wilson)"
          :ratios "19/18 13/12 10/9 9/8 7/6 11/9 5/4 23/18 4/3 11/8 45/32 17/12 3/2 19/12 13/8 5/3 27/16 7/4 11/6 15/8 23/12 2/1"}
         {:name "7-tone Near Equal"
-         :ratios "23/21 69/56 4/3 3/2 23/14 16/9 2/1"}]
+         :ratios "23/21 69/56 4/3 3/2 23/14 16/9 2/1"}
+        {:name "Meta-Slendro 2 (Wilson)"
+         :ratios "61/60 83/80 7/6 71/60 4/3 27/20 11/8 23/15 47/30 26/15 107/60 2/1"}
+        {:name "Meta-Slendro 3 (Wilson)"
+         :ratios "163/160 23/20 93/80 13/10 53/40 27/20 3/2 123/80 17/10 7/4 2/1"}
+        {:name "Meta-Slendro 4 (Wilson)"
+         :ratios "179/176 25/22 51/44 14/11 29/22 237/176 3/2 135/88 19/11 7/4 2/1"}]
        (map #(update % :ratios (fn [s] (str/replace s #" " "\n"))))))
 
 (def default-ratios (->> preset-scales (rand-nth) :ratios))
