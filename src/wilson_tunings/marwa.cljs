@@ -11,6 +11,21 @@
       (str/split ",")
       (->> (map (comp js/Number str/trim)))))
 
+(defn set-marwa!
+  [mos-pattern]
+  (let [gen-seqs  (marwa/get-possible-generator-sequences mos-pattern)
+        best-seq (->> gen-seqs
+                      (filter :best-sequence?)
+                      first)]
+    (swap! state assoc
+           :marwa/input-scale mos-pattern
+           :marwa/possible-generator-sequences gen-seqs
+           :marwa/selected-generator-sequence-data best-seq)))
+
+(defn set-marwa-mos-pattern-str!
+  [pattern-str]
+  (swap! state assoc :marwa/mos-str pattern-str))
+
 (def scale-input-id "marwa-input-scale")
 (defn scale-input [state]
   [:div
@@ -19,7 +34,8 @@
    [:div
     [:label "Scale: "
      [:input {:id scale-input-id
-              :defaultValue "2,2,1,2,2,2,1"
+              :value (:marwa/mos-str @state)
+              :on-change (fn [ev] (set-marwa-mos-pattern-str! (-> ev .-target .-value)))
               :placeholder "scale i.e. 2,2,1,2,2,2,1"}]]
     [:button
      {:on-click
@@ -28,10 +44,7 @@
                      (js/document.getElementById scale-input-id)
                      .-value
                      parse-scale)]
-          (swap! state assoc
-                 :marwa/input-scale scale
-                 :marwa/possible-generator-sequences
-                 (marwa/get-possible-generator-sequences scale))))}
+          (set-marwa! scale)))}
      "Calculate generators"]]])
 
 (defn generator-sequences [state]

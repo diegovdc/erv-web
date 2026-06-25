@@ -4,6 +4,8 @@
    [erv.mos.mos :as mos]
    [erv.mos.submos :as submos]
    [goog.string :refer [format]]
+   [reitit.frontend.easy :as rtfe]
+   [wilson-tunings.marwa :as marwa]
    [wilson-tunings.state :refer [state]]))
 
 (defn calculate-mos [state]
@@ -46,7 +48,14 @@
                 (count intervals)]
            [:button {:class "wt__mos-table-generate-secondary-mos-button"
                      :on-click #(calculate-sub-mos i state)}
-            "Generate Secondary MOS"]]]]])
+            "Generate Secondary MOS"]
+           [:button {:class "wt__mos-table-generate-secondary-mos-button"
+                     :on-click (fn [_]
+                                 (marwa/set-marwa-mos-pattern-str!
+                                  (str/join "," intervals))
+                                 (marwa/set-marwa! intervals)
+                                 (rtfe/push-state :routes/marwa))}
+            "Marwa Permutations"]]]]])
      mos)))
 
 (defn order-submos-using-generator-strategy
