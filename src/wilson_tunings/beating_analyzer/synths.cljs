@@ -135,7 +135,7 @@
   (let [pairs (partition 2 1 signal-chain)]
     (doseq [[node-1 node-2] pairs]
       (.connect node-1 node-2))
-    (.toDestination (last signal-chain))))
+    ^js (.toDestination (last signal-chain))))
 
 (defn add-signals
   "Adds a sequence of signals"
