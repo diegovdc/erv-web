@@ -17,7 +17,7 @@
   (-> (js/fetch "/meru-convergences-1_mos-analysis.edn")
       (.then #(.text %))
       (.then (fn [%]
-               (reset! meru-data (reverse (sort-by :g (:data (edn/read-string %)))))
+               (reset! meru-data (:data (edn/read-string %)))
                (reset! display-data @meru-data)
                (reset! ready? true)))))
 (comment
