@@ -7,6 +7,7 @@
    [wilson-tunings.lattice-maker.core :as lattice-maker]
    [wilson-tunings.voice-leading.core :as voice-leading]
    [wilson-tunings.beating-analyzer.core :as beating-analyzer]
+   [wilson-tunings.meru-library.core :as meru-library]
    [wilson-tunings.home :as home]
    [wilson-tunings.marwa :as marwa]
    [wilson-tunings.mos :as mos]
@@ -87,6 +88,12 @@
    ["/beating-analyzer"
     {:name      :routes/beating-analyzer
      :view      #'beating-analyzer/main
+     :controllers
+     [{:start (fn [_params])
+       :stop  (fn [_params])}]}]
+   ["/meru-encyclopedia"
+    {:name      :routes/meru-encyclopedia
+     :view      #'meru-library/main
      :controllers
      [{:start (fn [_params])
        :stop  (fn [_params])}]}]])
