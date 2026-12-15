@@ -1,18 +1,18 @@
 (ns wilson-tunings.router.routes
   (:require
    [reitit.coercion.malli]
+   [wilson-tunings.beating-analyzer.core :as beating-analyzer]
+   [wilson-tunings.constant-structure-analyzer.core :as cs-analyzer]
    [wilson-tunings.cps-colors :as cps-colors]
    [wilson-tunings.cps.core :as cps]
-   [wilson-tunings.constant-structure-analyzer.core :as cs-analyzer]
-   [wilson-tunings.lattice-maker.core :as lattice-maker]
-   [wilson-tunings.voice-leading.core :as voice-leading]
-   [wilson-tunings.beating-analyzer.core :as beating-analyzer]
-   [wilson-tunings.meru-library.core :as meru-library]
    [wilson-tunings.home :as home]
+   [wilson-tunings.lattice-maker.core :as lattice-maker]
    [wilson-tunings.marwa :as marwa]
+   [wilson-tunings.meru-catalog.core :as meru-library]
    [wilson-tunings.mos :as mos]
    [wilson-tunings.mos2 :as mos2]
-   [wilson-tunings.state :refer [state]]))
+   [wilson-tunings.state :refer [state]]
+   [wilson-tunings.voice-leading.core :as voice-leading]))
 
 (defn test-route []
   [:div "hola"])
@@ -91,8 +91,8 @@
      :controllers
      [{:start (fn [_params])
        :stop  (fn [_params])}]}]
-   ["/meru-encyclopedia"
-    {:name      :routes/meru-encyclopedia
+   ["/meru-catalog"
+    {:name      :routes/meru-catalog
      :view      #'meru-library/main
      :controllers
      [{:start (fn [_params])

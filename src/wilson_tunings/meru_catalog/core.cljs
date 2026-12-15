@@ -1,4 +1,4 @@
-(ns wilson-tunings.meru-library.core
+(ns wilson-tunings.meru-catalog.core
   (:require
    [clojure.edn :as edn]
    [clojure.string :as str]
@@ -123,7 +123,7 @@
        "Only show selected size"]]
 
      [:button {:on-click (fn [_]
-                           (reset! display-data (get-filtered-data))
+                           (reset! display-data (reverse (sort-by :g (get-filtered-data))))
                            (reset! display-data-page 0))}
       "Search"]]))
 
@@ -158,7 +158,7 @@
     :reagent-render
     (fn []
       [:div
-       [:h1 "Encyclopedia of Mount Meru"]
+       [:h1 "Mount Meru Catalog"]
        [:p "Recurrent series data explorer"]
        (if-not @ready?
          [:p "Loading data..."]
