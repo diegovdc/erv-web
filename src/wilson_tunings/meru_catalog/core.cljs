@@ -1,10 +1,11 @@
 (ns wilson-tunings.meru-catalog.core
   (:require
    [clojure.edn :as edn]
-   [clojure.string :as str]
+   [erv.horogram.v1.core :as horogram]
    [erv.utils.conversions :as conv]
    [erv.utils.core :refer [round2]]
-   [reagent.core :as r]))
+   [reagent.core :as r]
+   [wilson-tunings.modal :as modal]))
 
 (defonce ready? (r/atom false))
 (defonce meru-data (r/atom nil))
@@ -12,6 +13,45 @@
 (defonce display-data (r/atom nil))
 (defonce display-data-page (r/atom 0))
 (def display-data-page-size 8)
+(defonce selected-horogram (r/atom nil))
+(def horogram-size 600)
+(def horogram-id ::meru-horogram)
+(def horogram-host-id "meru-horogram-canvas")
+
+;; The horogram only needs numeric scale degrees. Generating them directly
+;; avoids the exact-ratio conversion limits of gen->mos-ratios in ClojureScript.
+(defn period-reduce-number
+  [period ratio]
+  (loop [ratio ratio]
+    (cond
+      (>= ratio period) (recur (/ ratio period))
+      (< ratio 1) (recur (* ratio period))
+      :else ratio)))
+
+(defn generator->scale
+  [period generator size]
+  (let [generator* (period-reduce-number period generator)]
+    (loop [ratios [1]
+           ratio generator*
+           n 1]
+      (if (>= n size)
+        (->> ratios
+             sort
+             (mapv (fn [ratio] {:bounded-ratio ratio})))
+        (recur (conj ratios (period-reduce-number period ratio))
+               (period-reduce-number period (* ratio generator*))
+               (inc n))))))
+
+;; Each :size in the catalog's :mos/analysis is one ring in the horogram.
+(defn series->horogram-scales
+  [{:keys [g mos/analysis]}]
+  (let [sizes (mapv :size analysis)]
+    (when (seq sizes)
+      (mapv #(generator->scale 2 g %) sizes))))
+
+(defn open-horogram! [series]
+  (reset! selected-horogram
+          (assoc series :scales (series->horogram-scales series))))
 
 (defn load-data! []
   (-> (js/fetch "/meru-convergences-1_mos-analysis.edn")
@@ -30,7 +70,7 @@
 (defn data-view [data]
   (let [fd @filter-data]
     (map
-     (fn [{:keys [coefs g mos/analysis]}]
+     (fn [{:keys [coefs g mos/analysis] :as series}]
        [:div {:key (str coefs)}
         (let [[[b a] [d c]] (-> coefs (sort) reverse)
               as-blank (fn [x] (if (= 1 x) "" x))]
@@ -38,7 +78,10 @@
         [:div {:style {:display "flex"
                        :gap 16
                        :border-top "1px solid grey"}}
-         [:span {:style {:color "blue"}}
+         [:span {:style {:color "blue"
+                         :cursor "pointer"}
+                 :title "Click to show horogram"
+                 :on-click (fn [_] (open-horogram! series))}
           (str (round2 4 g) "...") [:br]
           (str (round2 2 (conv/ratio->cents g)) "c")]
          (->> analysis
@@ -152,6 +195,52 @@
                               display-data-page-size))
                      (take display-data-page-size)))]))
 
+(defn horogram-canvas [{:keys [scales]}]
+  (r/create-class
+   {:component-did-mount
+    (fn [this]
+      (when (seq (:scales (r/props this)))
+        (horogram/draw-horogram
+         {:id horogram-id
+          :host horogram-host-id
+          :scales (:scales (r/props this))
+          :period 2
+          :title "Meru horogram"
+          :width horogram-size
+          :height horogram-size})))
+    :component-will-unmount
+    (fn [_]
+      (horogram/close-horogram! horogram-id))
+    :reagent-render
+    (fn [_]
+      [:div {:id horogram-host-id
+             :style {:width horogram-size
+                     :height horogram-size}}])}))
+
+(defn horogram-modal []
+  (let [{:keys [coefs g mos/analysis scales]} @selected-horogram]
+    (modal/modal
+     {:open? (boolean series)
+      :close-fn (fn [] (reset! selected-horogram nil))
+      :max-width "640px"
+      :children
+      (when series
+        [:div
+         [:div {:style {:display "flex"
+                        :justify-content "space-between"
+                        :align-items "baseline"
+                        :margin-bottom 8
+                        :padding-right 24}}
+          [:h3 {:style {:margin 0}} "Horogram"]
+          [:span {:style {:font-size 14}}
+           (str "g = " (round2 4 g) "...  "
+                (round2 2 (conv/ratio->cents g)) "c  "
+                (count analysis) " MOS")]]
+         (if (seq scales)
+           [horogram-canvas {:key (str coefs)
+                             :scales scales}]
+           [:p "No MOS analysis available for this series."])])})))
+
 (defn main []
   (r/create-class
    {:component-did-mount (fn [] (load-data!))
@@ -162,4 +251,5 @@
        [:p "Recurrent series data explorer"]
        (if-not @ready?
          [:p "Loading data..."]
-         (main-loaded))])}))
+         (main-loaded))
+       [horogram-modal]])}))
