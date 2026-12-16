@@ -2,9 +2,15 @@
   (:require
    [clojure.edn :as edn]
    [erv.horogram.v1.core :as horogram]
+   [erv.mos.zig-zag :as zig-zag]
    [erv.utils.conversions :as conv]
-   [erv.utils.core :refer [round2]]
+   [erv.utils.core :refer [period-reduce round2]]
+   [erv.utils.exact :as exact]
+   [erv.utils.ratios :refer [ratios->scale]]
+   [com.gfredericks.exact :as e]
+   [quil.core :as q :include-macros true]
    [reagent.core :as r]
+   [wilson-tunings.meru-catalog.icon :refer [horogram-icon]]
    [wilson-tunings.modal :as modal]))
 
 (defonce ready? (r/atom false))
@@ -17,41 +23,59 @@
 (def horogram-size 600)
 (def horogram-id ::meru-horogram)
 (def horogram-host-id "meru-horogram-canvas")
+(def max-horogram-rings 50)
+(def horogram-notice-threshold 30)
+(def generator-decimal-places 3)
 
-;; The horogram only needs numeric scale degrees. Generating them directly
-;; avoids the exact-ratio conversion limits of gen->mos-ratios in ClojureScript.
-(defn period-reduce-number
-  [period ratio]
-  (loop [ratio ratio]
-    (cond
-      (>= ratio period) (recur (/ ratio period))
-      (< ratio 1) (recur (* ratio period))
-      :else ratio)))
+;; The table filters some small sizes; horograms should still start from the
+;; beginning, so generate the full ring sequence from the generator.
+(defn gen->scales
+  [gen* period sizes]
+  (let [sizes (vec (sort sizes))
+        max-size (apply max 0 sizes)
+        one (exact/->exact 1)
+        reduced (->> (reductions e/* (repeat gen*))
+                     (take (dec max-size))
+                     (mapv #(period-reduce period %)))]
+    (->> sizes
+         (map (fn [size]
+                (sort (conj (take (dec size) reduced) one))))
+         (mapv #(ratios->scale period %)))))
 
-(defn generator->scale
-  [period generator size]
-  (let [generator* (period-reduce-number period generator)]
-    (loop [ratios [1]
-           ratio generator*
-           n 1]
-      (if (>= n size)
-        (->> ratios
-             sort
-             (mapv (fn [ratio] {:bounded-ratio ratio})))
-        (recur (conj ratios (period-reduce-number period ratio))
-               (period-reduce-number period (* ratio generator*))
-               (inc n))))))
-
-;; Each :size in the catalog's :mos/analysis is one ring in the horogram.
-(defn series->horogram-scales
-  [{:keys [g mos/analysis]}]
-  (let [sizes (mapv :size analysis)]
-    (when (seq sizes)
-      (mapv #(generator->scale 2 g %) sizes))))
+(defn series->horogram-data
+  [{:keys [g]}]
+  (let [g* (round2 generator-decimal-places g)
+        gen* (period-reduce 2 (exact/rationalize g*))]
+    (if (= 1 gen*)
+      {:scales [] :total-rings 0}
+      (let [period (exact/->exact 2)
+            sizes (->> (zig-zag/mos-sizes gen*
+                                          :max-zig-zags 100
+                                          :max-len 100
+                                          :period 2)
+                       dedupe
+                       sort
+                       vec)
+            total-rings (count sizes)]
+        {:scales (gen->scales gen* period (take max-horogram-rings sizes))
+         :total-rings total-rings}))))
 
 (defn open-horogram! [series]
   (reset! selected-horogram
-          (assoc series :scales (series->horogram-scales series))))
+          (-> series
+              (assoc :generating? true)
+              (dissoc :scales :total-rings)))
+  (js/requestAnimationFrame
+   (fn []
+     (js/setTimeout
+      (fn []
+        (let [data (series->horogram-data series)]
+          (swap! selected-horogram
+                 (fn [current]
+                   (if (and current (= (:coefs current) (:coefs series)))
+                     (merge current data {:generating? false})
+                     current)))))
+      0))))
 
 (defn load-data! []
   (-> (js/fetch "/meru-convergences-1_mos-analysis.edn")
@@ -78,12 +102,27 @@
         [:div {:style {:display "flex"
                        :gap 16
                        :border-top "1px solid grey"}}
-         [:span {:style {:color "blue"
-                         :cursor "pointer"}
-                 :title "Click to show horogram"
-                 :on-click (fn [_] (open-horogram! series))}
-          (str (round2 4 g) "...") [:br]
-          (str (round2 2 (conv/ratio->cents g)) "c")]
+         [:div {:style {:display "flex"
+                        :align-items "center"
+                        :gap 8
+                        :flex-shrink 0}}
+          [:button {:type "button"
+                    :title "Show horogram"
+                    :aria-label "Show horogram"
+                    :style {:background "none"
+                            :border "none"
+                            :padding 0
+                            :cursor "pointer"
+                            :display "inline-flex"
+                            :align-items "center"}
+                    :on-click (fn [_] (open-horogram! series))}
+           [horogram-icon]]
+          [:span {:style {:color "blue"
+                          :cursor "pointer"}
+                  :title "Click to show horogram"
+                  :on-click (fn [_] (open-horogram! series))}
+           (str (round2 4 g) "...") [:br]
+           (str (round2 2 (conv/ratio->cents g)) "c")]]
          (->> analysis
               (remove #(and (:size fd) (:only-this-size? fd)
                             (not= (:size %) (:size fd))))
@@ -207,18 +246,55 @@
           :period 2
           :title "Meru horogram"
           :width horogram-size
-          :height horogram-size})))
+          :height horogram-size})
+        ;; The horogram is static; stop p5's 1fps redraw loop after it draws.
+        (when-let [applet (q/get-sketch-by-id horogram-host-id)]
+          (.noLoop applet))))
     :component-will-unmount
     (fn [_]
       (horogram/close-horogram! horogram-id))
     :reagent-render
     (fn [_]
       [:div {:id horogram-host-id
-             :style {:width horogram-size
+             :style {:position "relative"
+                     :z-index 1
+                     :width horogram-size
                      :height horogram-size}}])}))
 
+(defn horogram-loader []
+  [:div {:style {:position "absolute"
+                 :top 0
+                 :left 0
+                 :width "100%"
+                 :height "100%"
+                 :display "flex"
+                 :flex-direction "column"
+                 :align-items "center"
+                 :justify-content "center"
+                 :pointer-events "none"
+                 :z-index 0}}
+   [:style "@keyframes meru-horogram-spin { to { transform: rotate(360deg); } }"]
+   [:div {:style {:width 32
+                  :height 32
+                  :border "4px solid #ddd"
+                  :border-top-color "#008cff"
+                  :border-radius "50%"
+                  :animation "meru-horogram-spin 1s linear infinite"}}]
+   [:p {:style {:margin-top 12
+                :color "#666"}}
+    "Generating horogram..."]])
+
+(defn horogram-area [{:keys [scales coefs]}]
+  [:div {:style {:position "relative"
+                 :width horogram-size
+                 :height horogram-size}}
+   [horogram-loader]
+   (when (seq scales)
+     [horogram-canvas {:key (str coefs)
+                       :scales scales}])])
+
 (defn horogram-modal []
-  (let [{:keys [coefs g mos/analysis scales]} @selected-horogram]
+  (let [{:keys [coefs g scales total-rings generating?] :as series} @selected-horogram]
     (modal/modal
      {:open? (boolean series)
       :close-fn (fn [] (reset! selected-horogram nil))
@@ -234,12 +310,20 @@
           [:h3 {:style {:margin 0}} "Horogram"]
           [:span {:style {:font-size 14}}
            (str "g = " (round2 4 g) "...  "
-                (round2 2 (conv/ratio->cents g)) "c  "
-                (count analysis) " MOS")]]
-         (if (seq scales)
-           [horogram-canvas {:key (str coefs)
-                             :scales scales}]
-           [:p "No MOS analysis available for this series."])])})))
+                (round2 2 (conv/ratio->cents g)) "c"
+                (when total-rings
+                  (str "  " total-rings " MOS")))]]
+         (when (and total-rings (> total-rings horogram-notice-threshold))
+           [:p {:style {:margin "0 0 8px"
+                        :font-size 13
+                        :color "#666"}}
+            (if (> total-rings max-horogram-rings)
+              (str "Showing the first " max-horogram-rings " of " total-rings " MOS rings.")
+              (str "This series has " total-rings " MOS rings."))])
+         (if (or generating? (seq scales))
+           [horogram-area {:scales scales
+                           :coefs coefs}]
+           [:p "No MOS scales available for this series."])])})))
 
 (defn main []
   (r/create-class

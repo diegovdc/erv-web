@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title desc">
+  <title id="title">Horogram</title>
+  <desc id="desc">Two concentric rings of a horogram, with blue small intervals and orange large intervals.</desc>
+  <circle cx="32.0" cy="32.0" r="31.0" fill="#1e001e"/>
+  <path d="M 32.00 11.00 A 21.0 21.0 0 0 1 42.42 13.77 L 46.64 6.39 A 29.5 29.5 0 0 0 32.00 2.50 Z" fill="#008cff"/>
+  <path d="M 42.42 13.77 A 21.0 21.0 0 0 1 50.09 21.34 L 57.42 17.03 A 29.5 29.5 0 0 0 46.64 6.39 Z" fill="#008cff"/>
+  <path d="M 50.09 21.34 A 21.0 21.0 0 0 1 53.00 31.72 L 61.50 31.61 A 29.5 29.5 0 0 0 57.42 17.03 Z" fill="#008cff"/>
+  <path d="M 53.00 31.72 A 21.0 21.0 0 0 1 45.55 48.05 L 51.03 54.54 A 29.5 29.5 0 0 0 61.50 31.61 Z" fill="#ff873c"/>
+  <path d="M 45.55 48.05 A 21.0 21.0 0 0 1 35.80 52.65 L 37.33 61.01 A 29.5 29.5 0 0 0 51.03 54.54 Z" fill="#008cff"/>
+  <path d="M 35.80 52.65 A 21.0 21.0 0 0 1 25.05 51.82 L 22.24 59.84 A 29.5 29.5 0 0 0 37.33 61.01 Z" fill="#008cff"/>
+  <path d="M 25.05 51.82 A 21.0 21.0 0 0 1 12.28 39.21 L 4.29 42.13 A 29.5 29.5 0 0 0 22.24 59.84 Z" fill="#ff873c"/>
+  <path d="M 12.28 39.21 A 21.0 21.0 0 0 1 11.30 28.47 L 2.92 27.05 A 29.5 29.5 0 0 0 4.29 42.13 Z" fill="#008cff"/>
+  <path d="M 11.30 28.47 A 21.0 21.0 0 0 1 15.78 18.67 L 9.21 13.27 A 29.5 29.5 0 0 0 2.92 27.05 Z" fill="#008cff"/>
+  <path d="M 15.78 18.67 A 21.0 21.0 0 0 1 32.00 11.00 L 32.00 2.50 A 29.5 29.5 0 0 0 9.21 13.27 Z" fill="#ff873c"/>
+  <line x1="32.00" y1="2.45" x2="32.00" y2="11.05" stroke="#ffffff" stroke-width="0.6" stroke-linecap="butt" opacity="0.85"/>
+  <line x1="46.66" y1="6.34" x2="42.40" y2="13.81" stroke="#ffffff" stroke-width="0.6" stroke-linecap="butt" opacity="0.85"/>
+  <line x1="57.46" y1="17.00" x2="50.05" y2="21.37" stroke="#ffffff" stroke-width="0.6" stroke-linecap="butt" opacity="0.85"/>
+  <line x1="61.55" y1="31.61" x2="52.95" y2="31.72" stroke="#ffffff" stroke-width="0.6" stroke-linecap="butt" opacity="0.85"/>
+  <line x1="51.06" y1="54.58" x2="45.51" y2="48.01" stroke="#ffffff" stroke-width="0.6" stroke-linecap="butt" opacity="0.85"/>
+  <line x1="37.34" y1="61.06" x2="35.79" y2="52.60" stroke="#ffffff" stroke-width="0.6" stroke-linecap="butt" opacity="0.85"/>
+  <line x1="22.22" y1="59.88" x2="25.07" y2="51.77" stroke="#ffffff" stroke-width="0.6" stroke-linecap="butt" opacity="0.85"/>
+  <line x1="4.25" y1="42.15" x2="12.32" y2="39.19" stroke="#ffffff" stroke-width="0.6" stroke-linecap="butt" opacity="0.85"/>
+  <line x1="2.87" y1="27.04" x2="11.35" y2="28.48" stroke="#ffffff" stroke-width="0.6" stroke-linecap="butt" opacity="0.85"/>
+  <line x1="9.17" y1="13.24" x2="15.81" y2="18.70" stroke="#ffffff" stroke-width="0.6" stroke-linecap="butt" opacity="0.85"/>
+  <path d="M 32.00 21.00 A 11.0 11.0 0 0 1 37.46 22.45 L 41.68 15.07 A 19.5 19.5 0 0 0 32.00 12.50 Z" fill="#008cff"/>
+  <path d="M 37.46 22.45 A 11.0 11.0 0 0 1 41.48 26.42 L 48.80 22.10 A 19.5 19.5 0 0 0 41.68 15.07 Z" fill="#008cff"/>
+  <path d="M 41.48 26.42 A 11.0 11.0 0 0 1 39.10 40.41 L 44.58 46.90 A 19.5 19.5 0 0 0 48.80 22.10 Z" fill="#ff873c"/>
+  <path d="M 39.10 40.41 A 11.0 11.0 0 0 1 33.99 42.82 L 35.53 51.18 A 19.5 19.5 0 0 0 44.58 46.90 Z" fill="#008cff"/>
+  <path d="M 33.99 42.82 A 11.0 11.0 0 0 1 21.67 35.78 L 13.69 38.70 A 19.5 19.5 0 0 0 35.53 51.18 Z" fill="#ff873c"/>
+  <path d="M 21.67 35.78 A 11.0 11.0 0 0 1 21.16 30.15 L 12.78 28.73 A 19.5 19.5 0 0 0 13.69 38.70 Z" fill="#008cff"/>
+  <path d="M 21.16 30.15 A 11.0 11.0 0 0 1 32.00 21.00 L 32.00 12.50 A 19.5 19.5 0 0 0 12.78 28.73 Z" fill="#ff873c"/>
+  <line x1="32.00" y1="12.45" x2="32.00" y2="21.05" stroke="#ffffff" stroke-width="0.6" stroke-linecap="butt" opacity="0.85"/>
+  <line x1="41.70" y1="15.03" x2="37.43" y2="22.49" stroke="#ffffff" stroke-width="0.6" stroke-linecap="butt" opacity="0.85"/>
+  <line x1="48.84" y1="22.08" x2="41.43" y2="26.44" stroke="#ffffff" stroke-width="0.6" stroke-linecap="butt" opacity="0.85"/>
+  <line x1="44.61" y1="46.94" x2="39.06" y2="40.37" stroke="#ffffff" stroke-width="0.6" stroke-linecap="butt" opacity="0.85"/>
+  <line x1="35.54" y1="51.23" x2="33.98" y2="42.77" stroke="#ffffff" stroke-width="0.6" stroke-linecap="butt" opacity="0.85"/>
+  <line x1="13.64" y1="38.71" x2="21.72" y2="35.76" stroke="#ffffff" stroke-width="0.6" stroke-linecap="butt" opacity="0.85"/>
+  <line x1="12.73" y1="28.72" x2="21.21" y2="30.16" stroke="#ffffff" stroke-width="0.6" stroke-linecap="butt" opacity="0.85"/>
+  <circle cx="32" cy="32" r="1.3" fill="#ffffff"/>
+</svg>
