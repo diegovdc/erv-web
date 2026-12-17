@@ -479,6 +479,27 @@
     (.removeChild js/document.body link)
     (js/setTimeout (fn [] (js/URL.revokeObjectURL url)) 100)))
 
+(defn favorite-edn-export
+  []
+  (let [favorites (mapv
+                   (fn [entry]
+                     (let [linked (->> (midi/presets-for-formula (:formula entry))
+                                       (sort-by :name))]
+                       (assoc entry :presets (mapv :id linked))))
+                   (favorite-entries))
+        linked (->> favorites
+                    (mapcat (fn [favorite]
+                              (midi/presets-for-formula (:formula favorite))))
+                    (reduce (fn [acc preset]
+                              (assoc acc (:id preset) preset))
+                            {})
+                    vals
+                    (sort-by :name)
+                    vec)]
+    {:preset/version 1
+     :presets (midi/presets-by-id linked)
+     :favorites favorites}))
+
 (defn download-favorites!
   [format]
   (let [entries (favorite-entries)]
@@ -495,7 +516,7 @@
 
       :else
       (download-text! "meru-favorites.edn"
-                      (pr-str entries)
+                      (str (pr-str (favorite-edn-export)) "\n")
                       "application/edn"))))
 
 (defn favorites-download
@@ -531,7 +552,7 @@
      [:p {:style {:margin "8px 0 0"
                   :font-size 12
                   :color "#666"}}
-      "Each export contains formula, generator, generator_cents, and comments for every favorite."]]))
+      "Each export contains formula, generator, generator_cents, and comments for every favorite. EDN also includes linked synth presets."]]))
 
 (defn main-loaded []
   (let [max-pages (Math/ceil
