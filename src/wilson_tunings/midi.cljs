@@ -111,6 +111,7 @@
 (defonce active-notes (atom {}))
 (defonce registered-horogram (atom nil))
 (defonce applied-note-highlights (atom nil))
+(defonce applied-ring-selection (atom nil))
 (defonce retired-synths (atom []))
 (defonce synth-settings-stale? (atom false))
 (defonce last-synth-generation-ms (atom 0))
@@ -443,6 +444,9 @@
   {[0 140 255] [0 190 190]    ; next cool color after blue
    [255 135 60] [255 80 150]}) ; next warm color after orange
 
+(def selected-ring-border-color [255 220 0])
+(def selected-ring-label-outline-color [255 255 255])
+
 (defn visual-context
   []
   (let [{registered-source-id :source-id
@@ -515,18 +519,67 @@
         (reset! applied-note-highlights
                 (assoc context :cells new-cells))))))
 
+(defn clear-applied-ring-selection!
+  []
+  (when-let [{:keys [state ring-index]} @applied-ring-selection]
+    (horogram/set-ring-border-color state ring-index nil)
+    (horogram/set-ring-label-outline-color state ring-index nil))
+  (reset! applied-ring-selection nil))
+
+(defn ring-selection-styled?
+  [{:keys [state ring-index]}]
+  (and (= (get-in @state [:ring-border-colors ring-index])
+          selected-ring-border-color)
+       (= (get-in @state [:ring-label-outline-colors ring-index])
+          selected-ring-label-outline-color)))
+
+(defn refresh-selected-ring!
+  []
+  (let [context (visual-context)
+        previous @applied-ring-selection]
+    (cond
+      (nil? context)
+      (clear-applied-ring-selection!)
+
+      (or (nil? previous)
+          (not (identical? (:state previous) (:state context)))
+          (not= (:ring-index previous) (:ring-index context)))
+      (do
+        (clear-applied-ring-selection!)
+        (horogram/set-ring-border-color (:state context) (:ring-index context)
+                                        selected-ring-border-color)
+        (horogram/set-ring-label-outline-color (:state context) (:ring-index context)
+                                               selected-ring-label-outline-color)
+        (reset! applied-ring-selection
+                (select-keys context [:state :ring-index])))
+
+      (ring-selection-styled? context)
+      nil
+
+      :else
+      (do
+        (clear-applied-ring-selection!)
+        (horogram/set-ring-border-color (:state context) (:ring-index context)
+                                        selected-ring-border-color)
+        (horogram/set-ring-label-outline-color (:state context) (:ring-index context)
+                                               selected-ring-label-outline-color)
+        (reset! applied-ring-selection
+                (select-keys context [:state :ring-index]))))))
+
 (defn register-horogram!
   [source-id state]
   (clear-applied-note-highlights!)
   (reset! registered-horogram {:source-id source-id
                                :state state})
-  (refresh-note-highlights!))
+  (refresh-note-highlights!)
+  (refresh-selected-ring!))
 
 (defn unregister-horogram!
   [source-id]
   (when (and @registered-horogram
              (= source-id (:source-id @registered-horogram)))
     (reset! applied-note-highlights nil)
+    (reset! applied-ring-selection nil)
     (reset! registered-horogram nil)))
 
 (defn set-scale!
@@ -536,7 +589,8 @@
    (clear-applied-note-highlights!)
    (reset! current-scale (prepare-scale scale))
    (reset! loaded-scale-info info)
-   (refresh-note-highlights!)))
+   (refresh-note-highlights!)
+   (refresh-selected-ring!)))
 
 (defn note->frequency
   [note-number]
