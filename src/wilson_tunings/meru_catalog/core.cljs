@@ -217,6 +217,81 @@
                     :color "#666"}}
       "Favorites and comments are stored in this browser's local storage only. No data leaves the app."]]))
 
+(defn formula-synth-links
+  [formula]
+  (let [saving? (r/atom false)]
+    (fn [formula]
+      (let [is-favorite? (favorite? formula)
+            linked (midi/presets-for-formula formula)
+            matches (midi/matching-presets)
+            unlinked-matches (remove (fn [preset]
+                                       (some #{formula} (:formulas preset)))
+                                     matches)]
+        (when (or is-favorite? (seq linked))
+          [:div {:style {:margin "0 0 12px"
+                         :padding-bottom 12
+                         :border-bottom "1px solid #ddd"}}
+           [:h4 {:style {:margin "0 0 4px" :font-size 14}}
+            "Synth presets for this formula"]
+           (if (seq linked)
+             [:div
+              (for [preset linked]
+                ^{:key (:id preset)}
+                [midi/preset-row {:preset preset
+                                  :formula formula
+                                  :allow-delete? true
+                                  :allow-unlink? true}])]
+             [:p {:style {:margin "0 0 6px"
+                          :font-size 12
+                          :color "#666"}}
+              "No synths linked yet."])
+           (if is-favorite?
+             (cond
+               (seq unlinked-matches)
+               [:div
+                [:div {:style {:margin "0 0 4px" :font-size 12}}
+                 "Link current synth:"]
+                (for [preset unlinked-matches]
+                  ^{:key (:id preset)}
+                  [:button {:type "button"
+                            :style {:margin-right 4}
+                            :on-click (fn [event]
+                                        (.stopPropagation event)
+                                        (midi/link-preset-to-formula!
+                                         (:id preset) formula))}
+                   (str "Link " (:name preset))])]
+
+               (seq matches)
+               [:p {:style {:margin "0 0 6px"
+                            :font-size 12
+                            :color "#666"}}
+                "Current synth is linked to this formula."]
+
+               :else
+               [:div
+                (when-not @saving?
+                  [:button {:type "button"
+                            :on-click (fn [event]
+                                        (.stopPropagation event)
+                                        (reset! saving? true))}
+                   "Save current synth & link"])
+                (when @saving?
+                  [midi/preset-details-form
+                   {:default-name (midi/default-preset-name)
+                    :submit-label "Save & link"
+                    :on-submit (fn [{:keys [name tags]}]
+                                 (let [preset (midi/save-preset! name tags)]
+                                   (midi/link-preset-to-formula!
+                                    (:id preset) formula)
+                                   (reset! saving? false)
+                                   preset))
+                    :on-cancel (fn []
+                                 (reset! saving? false))}])])
+             [:p {:style {:margin "0 0 6px"
+                          :font-size 12
+                          :color "#666"}}
+              "Favorite this formula to link synth presets."])])))))
+
 (defn data-view [data]
   (let [fd @filter-data
         loaded-source-id (some-> @midi/loaded-scale-info :source-id)]
@@ -592,6 +667,7 @@
          [:div {:style {:margin "0 0 8px"
                         :font-size 13}}
           [midi/loaded-scale-status source-id]]
+         ^{:key formula} [formula-synth-links formula]
          [:p {:style {:margin "0 0 8px"
                       :font-size 13
                       :color "#666"}}

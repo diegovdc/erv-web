@@ -2,6 +2,7 @@
   (:require
    ["tone" :as Tone]
    ["webmidi" :as webmidi]
+   [clojure.edn :as edn]
    [clojure.string :as str]
    [erv.cps.core :as cps]
    [erv.horogram.v1.core :as horogram]
@@ -118,6 +119,290 @@
 ;; Slider events never create synths directly. A new synth generation is made
 ;; only when a note needs it, and at most once per this interval.
 (def synth-generation-throttle-ms 150)
+
+(def presets-storage-key "wilson-tunings.midi/presets")
+
+(def preset-tags
+  ["pluck" "pad" "lead" "bass" "keys" "organ"
+   "bell" "brass" "strings" "drone" "percussive" "fx"])
+
+(def preset-tag-set (set preset-tags))
+
+(defn- local-storage
+  []
+  (try
+    (.-localStorage js/window)
+    (catch :default _ nil)))
+
+(defn- read-local-json
+  [k fallback]
+  (try
+    (let [storage (local-storage)
+          raw (when storage (.getItem storage k))]
+      (if raw
+        (js->clj (js/JSON.parse raw) :keywordize-keys true)
+        fallback))
+    (catch :default _ fallback)))
+
+(defn- write-local-json!
+  [k value]
+  (try
+    (when-let [storage (local-storage)]
+      (.setItem storage k (js/JSON.stringify (clj->js value))))
+    (catch :default _ nil)))
+
+(defn preset?
+  [preset]
+  (and (map? preset)
+       (string? (:id preset))
+       (string? (:name preset))
+       (map? (:settings preset))))
+
+(defn normalize-preset
+  [preset]
+  (let [tags (if (sequential? (:tags preset)) (:tags preset) [])
+        formulas (if (sequential? (:formulas preset)) (:formulas preset) [])]
+    (assoc preset
+           :tags (->> tags
+                      (filter string?)
+                      (filter preset-tag-set)
+                      distinct
+                      vec)
+           :formulas (->> formulas
+                          (filter string?)
+                          distinct
+                          vec))))
+
+(def uuid-pattern
+  #"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+
+(defn uuid-string?
+  [value]
+  (and (string? value)
+       (boolean (re-matches uuid-pattern value))))
+
+(defn fallback-uuid-string
+  []
+  (str/replace "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx"
+               #"[xy]"
+               (fn [character]
+                 (let [n (js/Math.floor (* (js/Math.random) 16))
+                       v (if (= character "x")
+                           n
+                           (bit-or (bit-and n 3) 8))]
+                   (.toString v 16)))))
+
+(defn random-uuid-string
+  []
+  (let [^js crypto (.-crypto js/window)]
+    (or (when (and crypto (some? (.-randomUUID crypto)))
+          (try
+            (.randomUUID crypto)
+            (catch :default _ nil)))
+        (fallback-uuid-string))))
+
+(defn new-preset-id
+  []
+  (random-uuid-string))
+
+(defn ensure-preset-ids
+  [preset-list]
+  (mapv (fn [preset]
+          (if (uuid-string? (:id preset))
+            preset
+            (assoc preset :id (new-preset-id))))
+        preset-list))
+
+(defonce presets
+  (r/atom
+   (let [stored (read-local-json presets-storage-key [])
+         raw (if (sequential? stored)
+               (->> stored
+                    (filter preset?)
+                    (mapv normalize-preset))
+               [])
+         with-ids (ensure-preset-ids raw)]
+     (when (not= raw with-ids)
+       (write-local-json! presets-storage-key with-ids))
+     with-ids)))
+
+(defn save-presets!
+  []
+  (write-local-json! presets-storage-key @presets))
+
+(defn default-preset-name
+  []
+  (let [names (set (map :name @presets))]
+    (loop [i 1]
+      (let [candidate (str "synth " i)]
+        (if (contains? names candidate)
+          (recur (inc i))
+          candidate)))))
+
+(defn save-preset!
+  [name tags]
+  (let [clean-name (let [name (str/trim (or name ""))]
+                     (if (str/blank? name)
+                       (default-preset-name)
+                       name))
+        clean-tags (->> tags
+                        (filter string?)
+                        (filter preset-tag-set)
+                        distinct
+                        vec)
+        preset {:id (new-preset-id)
+                :name clean-name
+                :tags clean-tags
+                :settings @mono-synth-settings
+                :formulas []}]
+    (swap! presets conj preset)
+    (save-presets!)
+    preset))
+
+(defn delete-preset!
+  [preset-id]
+  (swap! presets
+         (fn [current]
+           (filterv #(not= preset-id (:id %)) current)))
+  (save-presets!))
+
+(defn matching-presets
+  []
+  (let [current @mono-synth-settings]
+    (filterv #(= current (:settings %)) @presets)))
+
+(defn presets-for-formula
+  [formula]
+  (filterv #(some #{formula} (:formulas %)) @presets))
+
+(defn link-preset-to-formula!
+  [preset-id formula]
+  (swap! presets
+         (fn [current]
+           (mapv (fn [preset]
+                   (if (= preset-id (:id preset))
+                     (update preset :formulas
+                             (fn [formulas]
+                               (vec (distinct (conj (vec (or formulas []))
+                                                    formula)))))
+                     preset))
+                 current)))
+  (save-presets!))
+
+(defn unlink-preset-from-formula!
+  [preset-id formula]
+  (swap! presets
+         (fn [current]
+           (mapv (fn [preset]
+                   (if (= preset-id (:id preset))
+                     (update preset :formulas
+                             (fn [formulas]
+                               (vec (remove #(= formula %) formulas))))
+                     preset))
+                 current)))
+  (save-presets!))
+
+(defn presets-by-id
+  [preset-list]
+  (into {} (map (fn [preset] [(:id preset) preset])) preset-list))
+
+(defn presets-export-data
+  []
+  {:preset/version 1
+   :presets (presets-by-id @presets)})
+
+(defn download-text!
+  [filename text mime-type]
+  (let [blob (js/Blob. #js [text] #js {:type mime-type})
+        url (js/URL.createObjectURL blob)
+        link (js/document.createElement "a")]
+    (set! (.-href link) url)
+    (set! (.-download link) filename)
+    (.appendChild js/document.body link)
+    (.click link)
+    (.removeChild js/document.body link)
+    (js/setTimeout (fn [] (js/URL.revokeObjectURL url)) 100)))
+
+(defn download-presets!
+  []
+  (download-text! "meru-presets.edn"
+                  (str (pr-str (presets-export-data)) "\n")
+                  "application/edn"))
+
+(defn import-presets-from-edn!
+  [text]
+  (try
+    (let [data (edn/read-string text)
+          version (:preset/version data)
+          presets-data (:presets data)]
+      (cond
+        (not (map? data))
+        {:error "Preset file must contain an EDN map."}
+
+        (not= 1 version)
+        {:error "Unsupported preset file version. Expected :preset/version 1."}
+
+        (not (or (map? presets-data) (sequential? presets-data)))
+        {:error "Preset file does not contain a :presets collection."}
+
+        :else
+        (let [entries (if (map? presets-data)
+                        (seq presets-data)
+                        (map (fn [preset] [nil preset]) presets-data))
+              imported (->> entries
+                            (keep
+                             (fn [[key preset]]
+                               (when (map? preset)
+                                 (let [preset-id (or (when (uuid-string? (:id preset))
+                                                      (:id preset))
+                                                   (when (and (string? key)
+                                                              (uuid-string? key))
+                                                     key)
+                                                   (when (and (keyword? key)
+                                                              (uuid-string? (name key)))
+                                                     (name key))
+                                                   (new-preset-id))]
+                                   (when (and (string? (:name preset))
+                                              (map? (:settings preset)))
+                                     (normalize-preset
+                                      (assoc preset :id preset-id)))))))
+                            vec)
+              imported-by-id (presets-by-id imported)]
+          (if (empty? imported-by-id)
+            {:error "No valid presets found."}
+            (let [imported (vals imported-by-id)
+                  old-ids (set (map :id @presets))
+                  updated (count (filter #(contains? old-ids (:id %)) imported))
+                  added (- (count imported) updated)]
+              (swap! presets
+                     (fn [current]
+                       (reduce (fn [acc preset]
+                                 (let [preset-id (:id preset)]
+                                   (if (some #(= preset-id (:id %)) acc)
+                                     (mapv #(if (= preset-id (:id %)) preset %) acc)
+                                     (conj acc preset))))
+                               current
+                               imported)))
+              (save-presets!)
+              {:imported (count imported)
+               :added added
+               :updated updated})))))
+    (catch :default error
+      {:error (or (.-message error) (str error))})))
+
+(defn read-preset-file!
+  [file on-success on-error]
+  (try
+    (let [reader (js/FileReader.)]
+      (set! (.-onload reader)
+            (fn [_]
+              (on-success (.-result reader))))
+      (set! (.-onerror reader)
+            (fn [_]
+              (on-error "Could not read the selected file.")))
+      (.readAsText reader file))
+    (catch :default error
+      (on-error (or (.-message error) (str error))))))
 
 (defn midi-note->frequency
   [note-number]
@@ -490,6 +775,19 @@
     :pingPong (apply-ping-pong-param! (second path))
     :reverb (apply-reverb-param! (second path))
     (apply-synth-settings!)))
+
+(defn apply-all-settings!
+  []
+  (apply-synth-settings!)
+  (apply-ping-pong-settings!)
+  (apply-reverb-settings!))
+
+(defn load-preset!
+  [preset-id]
+  (when-let [preset (some #(when (= preset-id (:id %)) %) @presets)]
+    (reset! mono-synth-settings (:settings preset))
+    (apply-all-settings!)
+    preset))
 
 (defn scaled-velocity
   [velocity]
@@ -891,6 +1189,230 @@
       [:span {:style {:color "#666"}}
        "Not loaded in MIDI."])))
 
+(defn preset-tag-label
+  [tag]
+  (case tag
+    "fx" "FX"
+    (str/capitalize tag)))
+
+(defn preset-tag-input
+  [{:keys [selected on-change]}]
+  [:div {:style {:display "flex"
+                 :flex-wrap "wrap"
+                 :gap 6
+                 :margin "4px 0 8px"}}
+   (for [tag preset-tags]
+     ^{:key tag}
+     [:label {:style {:display "inline-flex"
+                      :align-items "center"
+                      :gap 4
+                      :font-size 12}}
+      [:input {:type "checkbox"
+               :checked (contains? selected tag)
+               :on-change (fn [event]
+                            (on-change tag (.. event -target -checked)))}]
+      (preset-tag-label tag)])])
+
+(defn preset-details-form
+  [{:keys [default-name submit-label on-submit on-cancel]
+    :or {default-name "" submit-label "Save preset"}}]
+  (let [name (r/atom default-name)
+        tags (r/atom #{})]
+    (fn [{:keys [submit-label on-submit on-cancel]}]
+      (let [trimmed (str/trim @name)]
+        [:div {:style {:margin-bottom 10}}
+         [:label {:style {:display "block"
+                          :margin-bottom 6}}
+          "Name: "
+          [:input {:type "text"
+                   :value @name
+                   :placeholder "Preset name"
+                   :style {:width "100%"
+                           :box-sizing "border-box"}
+                   :on-change (fn [event]
+                                (reset! name (.. event -target -value)))}]]
+         [:div {:style {:font-size 12}} "Tags:"]
+         [preset-tag-input
+          {:selected @tags
+           :on-change (fn [tag checked?]
+                        (swap! tags (if checked? conj disj) tag))}]
+         [:div {:style {:font-size 11
+                        :color "#666"
+                        :margin-bottom 8}}
+          "Tags are fixed for now."]
+         [:div {:style {:display "flex"
+                        :gap 8}}
+          [:button {:type "button"
+                    :disabled (str/blank? trimmed)
+                    :on-click (fn [_]
+                                (when (on-submit {:name trimmed
+                                                  :tags (vec (filter @tags
+                                                                     preset-tags))})
+                                  (reset! name "")
+                                  (reset! tags #{})))}
+           submit-label]
+          (when on-cancel
+            [:button {:type "button"
+                      :on-click (fn [_] (on-cancel))}
+             "Cancel"])]]))))
+
+(defn preset-row
+  [{:keys [preset formula allow-delete? allow-unlink?]}]
+  (let [tags (:tags preset)]
+    [:div {:style {:display "flex"
+                   :justify-content "space-between"
+                   :align-items "center"
+                   :gap 8
+                   :padding "6px 0"
+                   :border-top "1px solid #eee"}}
+     [:div
+      [:div {:style {:font-weight 600}} (:name preset)]
+      (when (seq tags)
+        [:div {:style {:display "flex"
+                       :flex-wrap "wrap"
+                       :gap 4
+                       :margin-top 2}}
+         (for [tag tags]
+           ^{:key tag}
+           [:span {:style {:font-size 11
+                           :background "#eee"
+                           :border-radius 3
+                           :padding "1px 4px"}}
+            (preset-tag-label tag)])])]
+     [:div {:style {:display "flex"
+                    :gap 4
+                    :flex-shrink 0}}
+      [:button {:type "button"
+                :on-click (fn [event]
+                            (.stopPropagation event)
+                            (load-preset! (:id preset)))}
+       "Load"]
+      (when (and formula allow-unlink?)
+        [:button {:type "button"
+                  :on-click (fn [event]
+                              (.stopPropagation event)
+                              (unlink-preset-from-formula! (:id preset) formula))}
+         "Unlink"])
+      (when allow-delete?
+        [:button {:type "button"
+                  :on-click (fn [event]
+                              (.stopPropagation event)
+                              (when (js/confirm
+                                     (str "Delete preset \"" (:name preset)
+                                          "\"? This also removes all its formula links."))
+                                (delete-preset! (:id preset))))}
+         "Delete"])]]))
+
+(defn preset-browser
+  []
+  (let [all @presets
+        formulas (->> all (mapcat :formulas) distinct sort vec)
+        unlinked (filterv #(empty? (:formulas %)) all)]
+    (if (empty? all)
+      [:p {:style {:font-size 13 :color "#666"}}
+       "No presets saved yet."]
+      [:div
+       (for [formula formulas]
+         ^{:key formula}
+         [:section {:style {:margin-bottom 14}}
+          [:h4 {:style {:margin "0 0 4px"
+                        :font-size 14
+                        :color "green"}}
+           (str "Formula: " formula)]
+          (for [preset (filterv #(some #{formula} (:formulas %)) all)]
+            ^{:key (:id preset)}
+            [preset-row {:preset preset
+                         :formula formula
+                         :allow-delete? true
+                         :allow-unlink? true}])])
+       (when (seq unlinked)
+         [:section {:style {:margin-bottom 14}}
+          [:h4 {:style {:margin "0 0 4px" :font-size 14}}
+           "Unlinked presets"]
+          (for [preset unlinked]
+            ^{:key (:id preset)}
+            [preset-row {:preset preset
+                         :allow-delete? true}])])])))
+
+(defn preset-transfer-controls
+  []
+  (let [transfer-status (r/atom nil)]
+    (fn []
+      (let [upload-file
+            (fn [event]
+              (let [input (.-target event)
+                    files (.-files input)
+                    file (when (pos? (.-length files))
+                           (aget files 0))]
+                (set! (.-value input) "")
+                (when file
+                  (reset! transfer-status
+                          {:type :info
+                           :message "Reading preset file..."})
+                  (read-preset-file!
+                   file
+                   (fn [text]
+                     (let [result (import-presets-from-edn! text)]
+                       (reset! transfer-status
+                               (if (:error result)
+                                 {:type :error
+                                  :message (:error result)}
+                                 {:type :success
+                                  :message
+                                  (str "Imported " (:imported result)
+                                       " preset"
+                                       (when (not= 1 (:imported result)) "s")
+                                       (when (or (pos? (:added result))
+                                                 (pos? (:updated result)))
+                                         (str " (" (:added result) " new, "
+                                              (:updated result) " updated)"))
+                                       ".")}))))
+                   (fn [error]
+                     (reset! transfer-status
+                             {:type :error :message error}))))))]
+        [:div {:style {:margin "10px 0"}}
+         [:div {:style {:display "flex"
+                        :align-items "center"
+                        :gap 8
+                        :flex-wrap "wrap"}}
+          [:button {:type "button"
+                    :on-click (fn [_] (download-presets!))}
+           "Download presets"]
+          [:label {:style {:display "inline-block"
+                           :cursor "pointer"
+                           :padding "2px 6px"
+                           :border "1px solid #b5b5b5"
+                           :border-radius 2
+                           :background "#f0f0f0"
+                           :font-size 13}}
+           "Upload presets"
+           [:input {:type "file"
+                    :accept ".edn"
+                    :style {:display "none"}
+                    :on-change upload-file}]]]
+         (when @transfer-status
+           [:p {:style {:font-size 12
+                        :color (case (:type @transfer-status)
+                                 :error "red"
+                                 :success "#070"
+                                 "#666")}}
+            (:message @transfer-status)])]))))
+
+(defn preset-management
+  []
+  [:div
+   [:h3 "Save current synth"]
+   [preset-details-form
+    {:default-name (default-preset-name)
+     :submit-label "Save preset"
+     :on-submit (fn [{:keys [name tags]}]
+                  (save-preset! name tags))}]
+   [:p {:style {:font-size 12 :color "#666"}}
+    "Presets are stored as plain data in this browser's local storage. No data leaves the app."]
+   [preset-transfer-controls]
+   [:h3 "Saved presets"]
+   [preset-browser]])
+
 (defn settings-panel
   []
   (let [{:keys [state inputs error]} @status]
@@ -926,7 +1448,10 @@
      [:p
       [:button {:type "button"
                 :on-click (fn [_] (play-test-note!))}
-       "Test note"]]]))
+       "Test note"]]
+     [:div {:style {:margin-top 20}}
+      [:h2 "Presets"]
+      [preset-management]]]))
 
 (defn piano-icon
   []
