@@ -4,17 +4,23 @@
    ["webmidi" :as webmidi]
    [clojure.string :as str]
    [erv.cps.core :as cps]
+   [erv.horogram.v1.core :as horogram]
    [erv.scale.core :as scale]
    [erv.utils.exact :as exact]
-   [reagent.core :as r]))
+   [reagent.core :as r]
+   [shadow.resource :as resource]
+   [wilson-tunings.modal :as modal]))
 
 (defonce status
   (r/atom {:state :idle
            :inputs []
            :error nil}))
 
+(defonce settings-open?
+  (r/atom false))
+
 (defonce mono-synth-settings
-  (r/atom {:volume -1
+  (r/atom {:volume -6
            :detune 0
            :portamento 0
            :envelope {:attack 0.938
@@ -60,6 +66,8 @@
 (defonce synth (atom nil))
 (defonce attached-inputs (atom []))
 (defonce active-notes (atom {}))
+(defonce registered-horogram (atom nil))
+(defonce applied-note-highlights (atom nil))
 
 (defn midi-note->frequency
   [note-number]
@@ -93,9 +101,107 @@
 (defonce current-scale
   (atom (prepare-scale test-scale)))
 
+(defonce loaded-scale-info
+  (r/atom nil))
+
+(def note-highlight-colors
+  {[0 140 255] [0 190 190]    ; next cool color after blue
+   [255 135 60] [255 80 150]}) ; next warm color after orange
+
+(defn visual-context
+  []
+  (let [{registered-source-id :source-id
+         state :state} @registered-horogram
+        info @loaded-scale-info
+        ring-index (:ring-index info)
+        ring-size (:ring-size info)]
+    (when (and state
+               registered-source-id
+               info
+               (= registered-source-id (:source-id info))
+               (integer? ring-index)
+               (integer? ring-size)
+               (pos? ring-size)
+               (get-in @state [:rings ring-index]))
+      {:state state
+       :ring-index ring-index
+       :ring-size ring-size})))
+
+(defn cell-highlight-color
+  [{:keys [state ring-index]} cell-index]
+  (get note-highlight-colors
+       (get-in @state [:rings ring-index :intervals-data cell-index :color])))
+
+(defn active-highlight-cells
+  [{:keys [ring-size] :as context}]
+  (->> (keys @active-notes)
+       (map #(mod (- % degree-zero-midi-note) ring-size))
+       set
+       (filter #(cell-highlight-color context %))
+       set))
+
+(defn clear-applied-note-highlights!
+  []
+  (when-let [{:keys [state ring-index cells]} @applied-note-highlights]
+    (doseq [cell cells]
+      (horogram/set-cell-color state ring-index cell nil)))
+  (reset! applied-note-highlights nil))
+
+(defn refresh-note-highlights!
+  []
+  (let [context (visual-context)
+        previous @applied-note-highlights]
+    (cond
+      (nil? context)
+      (clear-applied-note-highlights!)
+
+      (or (nil? previous)
+          (not (identical? (:state previous) (:state context)))
+          (not= (:ring-index previous) (:ring-index context)))
+      (do
+        (clear-applied-note-highlights!)
+        (let [cells (active-highlight-cells context)]
+          (doseq [cell cells]
+            (horogram/set-cell-color (:state context) (:ring-index context) cell
+                                     (cell-highlight-color context cell)))
+          (reset! applied-note-highlights
+                  (assoc context :cells cells))))
+
+      :else
+      (let [old-cells (:cells previous)
+            new-cells (active-highlight-cells context)
+            to-clear (remove new-cells old-cells)
+            to-set (remove old-cells new-cells)]
+        (doseq [cell to-clear]
+          (horogram/set-cell-color (:state context) (:ring-index context) cell nil))
+        (doseq [cell to-set]
+          (horogram/set-cell-color (:state context) (:ring-index context) cell
+                                   (cell-highlight-color context cell)))
+        (reset! applied-note-highlights
+                (assoc context :cells new-cells))))))
+
+(defn register-horogram!
+  [source-id state]
+  (clear-applied-note-highlights!)
+  (reset! registered-horogram {:source-id source-id
+                               :state state})
+  (refresh-note-highlights!))
+
+(defn unregister-horogram!
+  [source-id]
+  (when (and @registered-horogram
+             (= source-id (:source-id @registered-horogram)))
+    (reset! applied-note-highlights nil)
+    (reset! registered-horogram nil)))
+
 (defn set-scale!
-  [scale]
-  (reset! current-scale (prepare-scale scale)))
+  ([scale]
+   (set-scale! scale nil))
+  ([scale info]
+   (clear-applied-note-highlights!)
+   (reset! current-scale (prepare-scale scale))
+   (reset! loaded-scale-info info)
+   (refresh-note-highlights!)))
 
 (defn note->frequency
   [note-number]
@@ -119,7 +225,8 @@
       (.dispose synth*)
       (catch :default _ nil)))
   (reset! synth nil)
-  (reset! active-notes {}))
+  (reset! active-notes {})
+  (refresh-note-highlights!))
 
 (defn ensure-synth!
   []
@@ -150,14 +257,16 @@
       (when-let [previous-frequency (get @active-notes note-number)]
         (.triggerRelease synth* previous-frequency (Tone/now)))
       (swap! active-notes assoc note-number frequency)
-      (.triggerAttack synth* frequency (Tone/now) (scaled-velocity velocity)))))
+      (.triggerAttack synth* frequency (Tone/now) (scaled-velocity velocity))
+      (refresh-note-highlights!))))
 
 (defn note-off!
   [note-number]
-  (when-let [synth* @synth]
-    (when-let [frequency (get @active-notes note-number)]
-      (swap! active-notes dissoc note-number)
-      (.triggerRelease synth* frequency (Tone/now)))))
+  (when-let [frequency (get @active-notes note-number)]
+    (swap! active-notes dissoc note-number)
+    (when-let [synth* @synth]
+      (.triggerRelease synth* frequency (Tone/now)))
+    (refresh-note-highlights!)))
 
 (defn handle-note-on
   [event]
@@ -465,18 +574,42 @@
      [:div {:style {:font-size 11 :color "#666"}}
       "0 = max amplitude always; 1 = full MIDI velocity range"]]))
 
-(defn test-page
+(defn ordinal
+  [n]
+  (let [mod-100 (mod n 100)]
+    (cond
+      (<= 11 mod-100 13) (str n "th")
+      :else (case (mod n 10)
+              1 (str n "st")
+              2 (str n "nd")
+              3 (str n "rd")
+              (str n "th")))))
+
+(defn loaded-scale-status
+  [current-source-id]
+  (let [{:keys [source-id ring-index ring-size] :as info} @loaded-scale-info]
+    (cond
+      (and info
+           (= source-id current-source-id)
+           (number? ring-index)
+           (number? ring-size))
+      [:span {:style {:color "#070"}}
+       (str "Loaded in MIDI: " (ordinal (inc ring-index))
+            " ring from center (" ring-size " notes)")]
+
+      info
+      [:span {:style {:color "#666"}}
+       "Not loaded in MIDI (another horogram is loaded)."]
+
+      :else
+      [:span {:style {:color "#666"}}
+       "Not loaded in MIDI."])))
+
+(defn settings-panel
   []
-  (let [{:keys [state inputs error]} @status
-        scale* @current-scale]
+  (let [{:keys [state inputs error]} @status]
     [:div
-     [:h1 "MIDI Test"]
      [:p "Connect a MIDI controller, enable MIDI, then play some notes."]
-     [:p (if (seq scale*)
-           (str "Test scale loaded: " (count scale*) " degrees. "
-                "MIDI note " degree-zero-midi-note " is degree 0; "
-                "base frequency " (Math/round base-frequency) " Hz.")
-           "No scale loaded.")]
      [:p
       [:button {:type "button"
                 :disabled (= state :enabling)
@@ -508,3 +641,70 @@
       [:button {:type "button"
                 :on-click (fn [_] (play-test-note!))}
        "Test note"]]]))
+
+(defn piano-icon
+  []
+  [:img {:src (str "data:image/svg+xml;charset=utf-8,"
+                   (js/encodeURIComponent (resource/inline "./midi-piano-icon.svg")))
+         :width 56
+         :height 42
+         :alt ""}])
+
+(defn midi-settings-button
+  []
+  (let [enabled? (= :enabled (:state @status))
+        label (if enabled? "MIDI settings (MIDI enabled)" "MIDI settings")]
+    [:button {:type "button"
+              :aria-label label
+              :title label
+              :on-click (fn [_] (reset! settings-open? true))
+              :style {:position "fixed"
+                      :top 8
+                      :right 8
+                      :z-index 1000
+                      :padding 0
+                      :border "none"
+                      :background "transparent"
+                      :cursor "pointer"
+                      :line-height 0}}
+     [piano-icon]
+     (when enabled?
+       [:span {:aria-hidden "true"
+               :title "MIDI enabled"
+               :style {:position "absolute"
+                       :top 3
+                       :right 3
+                       :width 11
+                       :height 11
+                       :border-radius "50%"
+                       :background-color "lightgreen"
+                       :border "1px solid #1e001e"
+                       :box-sizing "border-box"
+                       :pointer-events "none"}}])]))
+
+(defn midi-settings-modal
+  []
+  (let [open? @settings-open?]
+    [modal/modal
+     {:open? open?
+      :close-fn (fn [] (reset! settings-open? false))
+      :max-width "640px"
+      :z-index 1100
+      :stop-propagation? true
+      :children
+      (when open?
+        [:div
+         [:h2 {:style {:margin-top 0}} "MIDI Settings"]
+         [settings-panel]])}]))
+
+(defn test-page
+  []
+  (let [scale* @current-scale]
+    [:div
+     [:h1 "MIDI Test"]
+     [:p (if (seq scale*)
+           (str "Current scale: " (count scale*) " degrees. "
+                "MIDI note " degree-zero-midi-note " is degree 0; "
+                "base frequency " (Math/round base-frequency) " Hz.")
+           "No scale loaded.")]
+     [settings-panel]]))

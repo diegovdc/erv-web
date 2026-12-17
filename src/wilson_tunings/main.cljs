@@ -3,6 +3,7 @@
    [re-frame.core :as rf]
    [reagent.dom :as dom]
    [taoensso.timbre :as timbre]
+   [wilson-tunings.midi :as midi]
    [wilson-tunings.router.routes :as routes]
    [wilson-tunings.router.setup :as router.setup]
    [wilson-tunings.state :refer [state]]
@@ -14,7 +15,9 @@
   (let [current-route @(rf/subscribe [:current-route])]
     [:div
      (when current-route
-       [(-> current-route :data :view)])]))
+       [(-> current-route :data :view)])
+     [midi/midi-settings-button]
+     [midi/midi-settings-modal]]))
 
 (defn ^:dev/after-load start
   ([] (start "wilson-tunings-calculator"))
