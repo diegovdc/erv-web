@@ -11,6 +11,7 @@
    [quil.core :as q :include-macros true]
    [reagent.core :as r]
    [wilson-tunings.meru-catalog.icon :refer [horogram-icon]]
+   [wilson-tunings.midi :as midi]
    [wilson-tunings.modal :as modal]))
 
 (defonce ready? (r/atom false))
@@ -246,7 +247,12 @@
           :period 2
           :title "Meru horogram"
           :width horogram-size
-          :height horogram-size})
+          :height horogram-size
+          :on-click (fn [{:keys [scale-data]}]
+                      ;; With :scales, the horogram gives the scale itself as
+                      ;; :scale-data. With a scale-data map, unwrap :scale.
+                      (when-let [scale* (or (:scale scale-data) scale-data)]
+                        (midi/set-scale! scale*)))})
         ;; The horogram is static; stop p5's 1fps redraw loop after it draws.
         (when-let [applet (q/get-sketch-by-id horogram-host-id)]
           (.noLoop applet))))
@@ -313,6 +319,12 @@
                 (round2 2 (conv/ratio->cents g)) "c"
                 (when total-rings
                   (str "  " total-rings " MOS")))]]
+         [midi/midi-connection-control]
+         [midi/velocity-range-control]
+         [:p {:style {:margin "0 0 8px"
+                      :font-size 13
+                      :color "#666"}}
+          "Click a ring to load its scale into MIDI."]
          (when (and total-rings (> total-rings horogram-notice-threshold))
            [:p {:style {:margin "0 0 8px"
                         :font-size 13

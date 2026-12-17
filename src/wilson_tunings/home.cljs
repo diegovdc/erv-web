@@ -20,6 +20,7 @@
    [:a {:style href-style :href (href :routes/lattice-maker)} "Lattice Maker"]
    [:a {:style href-style :href (href :routes/beating-analyzer)} "Beating Analyzer"]
    [:a {:style href-style :href (href :routes/meru-catalog)} "Mount Meru Catalog (recurrent series data explorer)"]
+   [:a {:style href-style :href (href :routes/midi-test)} "MIDI Test"]
    [:div {:style {:margin-top 40}}
     [:h2 "Non-wilsonian tools"]
     [:a {:style href-style :href (href :routes/voice-leading)} "Voice Leading Calculator"]]])

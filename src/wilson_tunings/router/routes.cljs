@@ -9,6 +9,7 @@
    [wilson-tunings.lattice-maker.core :as lattice-maker]
    [wilson-tunings.marwa :as marwa]
    [wilson-tunings.meru-catalog.core :as meru-library]
+   [wilson-tunings.midi :as midi]
    [wilson-tunings.mos :as mos]
    [wilson-tunings.mos2 :as mos2]
    [wilson-tunings.state :refer [state]]
@@ -94,6 +95,12 @@
    ["/meru-catalog"
     {:name      :routes/meru-catalog
      :view      #'meru-library/main
+     :controllers
+     [{:start (fn [_params])
+       :stop  (fn [_params])}]}]
+   ["/midi-test"
+    {:name      :routes/midi-test
+     :view      #'midi/test-page
      :controllers
      [{:start (fn [_params])
        :stop  (fn [_params])}]}]])

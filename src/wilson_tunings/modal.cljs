@@ -17,7 +17,9 @@
                      :height "100vh"
                      :width  "100vw"
                      :padding 16}
-             :on-click close}
+             :on-click (fn [ev]
+                         (when (identical? (.-target ev) (.-currentTarget ev))
+                           (close)))}
        [:div {:style {:width "100%"
                       :max-width max-width
                       :margin "0 auto"
@@ -25,8 +27,7 @@
                       :padding 16
                       :max-height "100%"
                       :position "relative"
-                      :overflow-y "auto"}
-              :on-click (fn [ev] (.stopPropagation ev))}
+                      :overflow-y "auto"}}
         [:div {:style {:position "absolute"
                        :top 4
                        :right 8
