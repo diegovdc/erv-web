@@ -19,8 +19,17 @@
 (defonce settings-open?
   (r/atom false))
 
+(def default-effect-settings
+  {:pingPong {:delayTime 0.25
+              :feedback 0.125
+              :wet 0}
+   :reverb {:decay 1.5
+            :preDelay 0.01
+            :wet 0}})
+
 (defonce mono-synth-settings
-  (r/atom {:volume -6
+  (r/atom (merge
+           {:volume -6
            :detune 0
            :portamento 0
            :envelope {:attack 0.938
@@ -58,16 +67,57 @@
                             :releaseCurve "exponential"
                             :baseFrequency 200
                             :exponent 2
-                            :octaves 3}}))
+                            :octaves 3}}
+           default-effect-settings)))
+
+(swap! mono-synth-settings #(merge default-effect-settings %))
+
+(def oscillator-source-type-params
+  {:base #{:type :detune :frequency :phase :partialCount}
+   :fm #{:type :detune :frequency :phase :partialCount
+         :harmonicity :modulationIndex :modulationType}
+   :am #{:type :detune :frequency :phase :partialCount
+         :harmonicity :modulationType}
+   :fat #{:type :detune :frequency :phase :partialCount :count :spread}
+   :pulse #{:type :detune :frequency :phase :width}
+   :pwm #{:type :detune :frequency :phase :modulationFrequency}
+   :custom #{:type :detune :frequency :phase :partialCount :partials}})
+
+(defn oscillator-source-type
+  [oscillator-type]
+  (cond
+    (not (string? oscillator-type)) :base
+    (str/starts-with? oscillator-type "fm") :fm
+    (str/starts-with? oscillator-type "am") :am
+    (str/starts-with? oscillator-type "fat") :fat
+    (= oscillator-type "pulse") :pulse
+    (= oscillator-type "pwm") :pwm
+    (= oscillator-type "custom") :custom
+    :else :base))
+
+(defn oscillator-setting-keys
+  [oscillator-type]
+  (get oscillator-source-type-params
+       (oscillator-source-type oscillator-type)))
 
 (defonce velocity-range
   (r/atom 0.5))
 
 (defonce synth (atom nil))
+(defonce ping-pong-delay (atom nil))
+(defonce reverb (atom nil))
 (defonce attached-inputs (atom []))
 (defonce active-notes (atom {}))
 (defonce registered-horogram (atom nil))
 (defonce applied-note-highlights (atom nil))
+(defonce retired-synths (atom []))
+(defonce synth-settings-stale? (atom false))
+(defonce last-synth-generation-ms (atom 0))
+(defonce pending-reverb-params (atom #{}))
+(def effect-ramp-time 0.05)
+;; Slider events never create synths directly. A new synth generation is made
+;; only when a note needs it, and at most once per this interval.
+(def synth-generation-throttle-ms 150)
 
 (defn midi-note->frequency
   [note-number]
@@ -218,31 +268,228 @@
     (identical? (.-voice synth*) Tone/MonoSynth)
     (catch :default _ false)))
 
+(defn synth-settings
+  []
+  (let [settings @mono-synth-settings
+        oscillator (:oscillator settings)]
+    (-> settings
+        (dissoc :pingPong :reverb)
+        (assoc :oscillator
+               (select-keys oscillator
+                            (oscillator-setting-keys (:type oscillator)))))))
+
+(defn ping-pong-settings
+  []
+  (:pingPong @mono-synth-settings))
+
+(defn reverb-settings
+  []
+  (:reverb @mono-synth-settings))
+
+(defn active-note-entry
+  [entry]
+  (if (map? entry)
+    entry
+    {:frequency entry :synth @synth}))
+
+(defn synth-active-voices
+  [^js synth*]
+  (try
+    (or (.-activeVoices synth*) 0)
+    (catch :default _ 0)))
+
+(defn synth-referenced?
+  [synth*]
+  (some (fn [[_ entry]]
+          (identical? synth* (:synth (active-note-entry entry))))
+        @active-notes))
+
+(defn synth-busy?
+  [synth*]
+  (and synth*
+       (or (pos? (synth-active-voices synth*))
+           (boolean (synth-referenced? synth*)))))
+
+(defn any-synth-active?
+  []
+  (boolean
+   (some (fn [synth*]
+           (and synth* (pos? (synth-active-voices synth*))))
+         (cons @synth @retired-synths))))
+
+(defn dispose-node!
+  [node]
+  (when node
+    (try
+      (.dispose node)
+      (catch :default _ nil))))
+
+(defn ramp-to!
+  [^js target value]
+  (.rampTo target value effect-ramp-time))
+
+(defn cleanup-retired-synths!
+  []
+  (let [groups (group-by synth-busy? @retired-synths)]
+    (doseq [synth* (get groups false)]
+      (dispose-node! synth*))
+    (reset! retired-synths (vec (get groups true [])))))
+
 (defn dispose-synth!
   []
-  (when-let [synth* @synth]
-    (try
-      (.dispose synth*)
-      (catch :default _ nil)))
+  (doseq [synth* (cons @synth @retired-synths)]
+    (dispose-node! synth*))
+  (dispose-node! @ping-pong-delay)
+  (dispose-node! @reverb)
   (reset! synth nil)
+  (reset! retired-synths [])
+  (reset! ping-pong-delay nil)
+  (reset! reverb nil)
   (reset! active-notes {})
+  (reset! synth-settings-stale? false)
+  (reset! pending-reverb-params #{})
+  (reset! last-synth-generation-ms 0)
   (refresh-note-highlights!))
+
+(defn create-effects!
+  []
+  (let [ping-pong* (Tone/PingPongDelay. (clj->js (ping-pong-settings)))
+        reverb* (Tone/Reverb. (clj->js (reverb-settings)))]
+    (.connect ping-pong* reverb*)
+    (.toDestination reverb*)
+    (reset! ping-pong-delay ping-pong*)
+    (reset! reverb reverb*)
+    (reset! pending-reverb-params #{})))
+
+(defn configure-synth!
+  [synth*]
+  (.set synth* (clj->js (synth-settings))))
+
+(defn create-synth!
+  []
+  (let [synth* (Tone/PolySynth. Tone/MonoSynth.)]
+    (configure-synth! synth*)
+    (.connect synth* @ping-pong-delay)
+    (reset! last-synth-generation-ms (js/Date.now))
+    (reset! synth-settings-stale? false)
+    synth*))
 
 (defn ensure-synth!
   []
-  (when (and @synth (not (correct-voice? @synth)))
+  (when (and @synth
+             (or (not (correct-voice? @synth))
+                 (nil? @ping-pong-delay)
+                 (nil? @reverb)))
     (dispose-synth!))
   (when-not @synth
-    (let [synth* (-> (Tone/PolySynth. Tone/MonoSynth.)
-                     (.toDestination))]
-      (.set synth* (clj->js @mono-synth-settings))
-      (reset! synth synth*)))
+    (when (or (nil? @ping-pong-delay) (nil? @reverb))
+      (dispose-node! @ping-pong-delay)
+      (dispose-node! @reverb)
+      (create-effects!))
+    (reset! synth (create-synth!))
+    ;; Initial creation is not a settings-change generation.
+    (reset! last-synth-generation-ms 0))
   @synth)
 
-(defn apply-synth-settings!
+(defn synth-for-note!
   []
-  (when (and @synth (correct-voice? @synth))
-    (.set @synth (clj->js @mono-synth-settings))))
+  (ensure-synth!)
+  (let [current @synth]
+    (cond
+      (not @synth-settings-stale?)
+      current
+
+      (not (synth-busy? current))
+      (do
+        (configure-synth! current)
+        (reset! synth-settings-stale? false)
+        current)
+
+      (< (- (js/Date.now) @last-synth-generation-ms)
+         synth-generation-throttle-ms)
+      current
+
+      :else
+      (let [new-synth (create-synth!)]
+        (reset! synth new-synth)
+        (swap! retired-synths conj current)
+        new-synth))))
+
+(defn apply-synth-settings!
+  "Apply settings to the current synth when idle, otherwise mark it stale so
+  the next note gets a new synth generation."
+  []
+  (if-let [synth* @synth]
+    (if (synth-busy? synth*)
+      (reset! synth-settings-stale? true)
+      (do
+        (configure-synth! synth*)
+        (reset! synth-settings-stale? false)))
+    (reset! synth-settings-stale? false)))
+
+(defn apply-ping-pong-settings!
+  []
+  (when-let [^js delay* @ping-pong-delay]
+    (let [{:keys [delayTime feedback wet]} (ping-pong-settings)]
+      (ramp-to! (.-delayTime delay*) delayTime)
+      (ramp-to! (.-feedback delay*) feedback)
+      (ramp-to! (.-wet delay*) wet))))
+
+(defn apply-ping-pong-param!
+  [param-key]
+  (when-let [^js delay* @ping-pong-delay]
+    (let [{:keys [delayTime feedback wet]} (ping-pong-settings)]
+      (case param-key
+        :delayTime (ramp-to! (.-delayTime delay*) delayTime)
+        :feedback (ramp-to! (.-feedback delay*) feedback)
+        :wet (ramp-to! (.-wet delay*) wet)
+        (apply-ping-pong-settings!)))))
+
+(defn apply-reverb-settings!
+  []
+  (when-let [^js reverb* @reverb]
+    (let [{:keys [decay preDelay wet]} (reverb-settings)]
+      (ramp-to! (.-wet reverb*) wet)
+      (if (any-synth-active?)
+        (swap! pending-reverb-params #(into % [:decay :preDelay]))
+        (do
+          (set! (.-decay reverb*) decay)
+          (set! (.-preDelay reverb*) preDelay))))))
+
+(defn apply-reverb-param!
+  [param-key]
+  (when-let [^js reverb* @reverb]
+    (let [{:keys [decay preDelay wet]} (reverb-settings)]
+      (case param-key
+        :wet (ramp-to! (.-wet reverb*) wet)
+        :decay (if (any-synth-active?)
+                 (swap! pending-reverb-params conj :decay)
+                 (set! (.-decay reverb*) decay))
+        :preDelay (if (any-synth-active?)
+                    (swap! pending-reverb-params conj :preDelay)
+                    (set! (.-preDelay reverb*) preDelay))
+        (apply-reverb-settings!)))))
+
+(defn apply-pending-reverb-params!
+  []
+  (when (and @reverb
+             (seq @pending-reverb-params)
+             (not (any-synth-active?)))
+    (let [reverb* @reverb
+          {:keys [decay preDelay]} (reverb-settings)
+          pending @pending-reverb-params]
+      (when (contains? pending :decay)
+        (set! (.-decay reverb*) decay))
+      (when (contains? pending :preDelay)
+        (set! (.-preDelay reverb*) preDelay))
+      (reset! pending-reverb-params #{}))))
+
+(defn apply-setting!
+  [path]
+  (case (first path)
+    :pingPong (apply-ping-pong-param! (second path))
+    :reverb (apply-reverb-param! (second path))
+    (apply-synth-settings!)))
 
 (defn scaled-velocity
   [velocity]
@@ -252,21 +499,30 @@
 
 (defn note-on!
   [note-number velocity]
-  (let [synth* (ensure-synth!)]
-    (let [frequency (note->frequency note-number)]
-      (when-let [previous-frequency (get @active-notes note-number)]
-        (.triggerRelease synth* previous-frequency (Tone/now)))
-      (swap! active-notes assoc note-number frequency)
-      (.triggerAttack synth* frequency (Tone/now) (scaled-velocity velocity))
-      (refresh-note-highlights!))))
+  (let [synth* (synth-for-note!)
+        frequency (note->frequency note-number)]
+    (apply-pending-reverb-params!)
+    (when-let [previous (get @active-notes note-number)]
+      (let [{previous-frequency :frequency
+             previous-synth :synth} (active-note-entry previous)]
+        (when (and previous-frequency previous-synth)
+          (.triggerRelease previous-synth previous-frequency (Tone/now)))))
+    (swap! active-notes assoc note-number
+           {:frequency frequency :synth synth*})
+    (.triggerAttack synth* frequency (Tone/now) (scaled-velocity velocity))
+    (cleanup-retired-synths!)
+    (refresh-note-highlights!)))
 
 (defn note-off!
   [note-number]
-  (when-let [frequency (get @active-notes note-number)]
-    (swap! active-notes dissoc note-number)
-    (when-let [synth* @synth]
-      (.triggerRelease synth* frequency (Tone/now)))
-    (refresh-note-highlights!)))
+  (when-let [entry (get @active-notes note-number)]
+    (let [{:keys [frequency] note-synth :synth} (active-note-entry entry)]
+      (swap! active-notes dissoc note-number)
+      (when (and note-synth frequency)
+        (.triggerRelease note-synth frequency (Tone/now)))
+      (cleanup-retired-synths!)
+      (apply-pending-reverb-params!)
+      (refresh-note-highlights!))))
 
 (defn handle-note-on
   [event]
@@ -442,12 +698,32 @@
    {:path [:filterEnvelope :releaseCurve] :label "Release curve"
     :type :select :options envelope-curves :parse :string}])
 
+(def ping-pong-params
+  [{:path [:pingPong :delayTime] :label "Delay time"
+    :type :range :min 0.01 :max 1 :step 0.01 :unit " s"}
+   {:path [:pingPong :feedback] :label "Feedback"
+    :type :range :min 0 :max 0.95 :step 0.01 :unit ""}
+   {:path [:pingPong :wet] :label "Dry/wet"
+    :type :range :min 0 :max 1 :step 0.01 :unit ""}])
+
+(def reverb-params
+  [{:path [:reverb :decay] :label "Decay"
+    :type :range :min 0.1 :max 10 :step 0.1 :unit " s"}
+   {:path [:reverb :preDelay] :label "Pre-delay"
+    :type :range :min 0 :max 0.5 :step 0.001 :unit " s"}
+   {:path [:reverb :wet] :label "Dry/wet"
+    :type :range :min 0 :max 1 :step 0.01 :unit ""}])
+
 (def parameter-sections
-  [{:title "Voice" :controls voice-params}
-   {:title "Amplitude envelope" :controls amplitude-envelope-params}
-   {:title "Oscillator" :controls oscillator-params}
-   {:title "Filter" :controls filter-params}
-   {:title "Filter envelope" :controls filter-envelope-params}])
+  [{:id :voice :title "Voice" :controls voice-params}
+   {:id :amplitude-envelope :title "Amplitude envelope"
+    :controls amplitude-envelope-params}
+   {:id :oscillator :title "Oscillator" :controls oscillator-params}
+   {:id :filter :title "Filter" :controls filter-params}
+   {:id :filter-envelope :title "Filter envelope"
+    :controls filter-envelope-params}
+   {:id :ping-pong :title "Ping-pong delay" :controls ping-pong-params}
+   {:id :reverb :title "Reverb" :controls reverb-params}])
 
 (defn parse-spec-value
   [spec raw-value]
@@ -475,7 +751,7 @@
   (let [value (parse-spec-value spec raw-value)]
     (when (some? value)
       (swap! mono-synth-settings assoc-in (:path spec) value)
-      (apply-synth-settings!))))
+      (apply-setting! (:path spec)))))
 
 (defn param-input
   [{:keys [label type options unit min max step] :as spec}]
@@ -523,11 +799,21 @@
 
 (defn synth-controls
   []
-  [:div
-   [:p "MonoSynth voice. Some oscillator and filter parameters only apply to specific oscillator/filter types; the filter cutoff is driven by the filter envelope."]
-   (for [{:keys [title] :as section} parameter-sections]
-     ^{:key title}
-     [parameter-section section])])
+  (let [oscillator-type (get-in @mono-synth-settings [:oscillator :type])
+        visible-oscillator-controls
+        (filterv
+         (fn [control]
+           (contains? (oscillator-setting-keys oscillator-type)
+                      (second (:path control))))
+         oscillator-params)]
+    [:div
+     [:p "MonoSynth voice. Oscillator controls are shown according to the selected oscillator type. The filter cutoff is driven by the filter envelope. Signal chain: Synth -> Ping-pong delay -> Reverb."]
+     (for [{:keys [id title] :as section} parameter-sections]
+       ^{:key title}
+       [parameter-section
+        (if (= :oscillator id)
+          (assoc section :controls visible-oscillator-controls)
+          section)])]))
 
 (defn midi-connection-control
   []
