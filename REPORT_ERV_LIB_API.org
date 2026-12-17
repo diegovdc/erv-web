@@ -1,0 +1,166 @@
+#+TITLE: ERV library API report
+#+DATE: 2026-12-17
+#+TODO: TODO | DONE
+
+This is a running report of ERV library/JS-API friction found while using the
+library from =erv-web=. Items are marked =TODO= until resolved; completed
+items are marked =DONE=.
+
+Checked against =erv= branch =meru-explorations= at =919c318=, plus the
+current uncommitted horogram base-color/pattern helper update.
+
+* TODO [#A] Make JS BigInt compatible with =exact= / =ratios->scale=
+=gen-recurrent-series= returns JS =BigInt= values under ClojureScript.
+=erv.utils.exact/->exact=, which =ratios->scale= reaches through
+=period-reduce=, only accepts =exact= instances, native integers, or
+parseable strings. Passing the series directly to =ratios->scale= therefore
+fails:
+
+#+begin_src clojure
+(require '[erv.meru.recurrent-series :as rs]
+         '[com.gfredericks.exact :as e]
+         '[erv.utils.exact :as exact])
+
+(exact/->exact (js/BigInt 3))
+;; => Error: Don't know how to turn value into `exact` instance
+#+end_src
+
+=erv.utils.exact/->native= has the same gap: it only handles native numbers
+and =exact= integers/ratios.
+
+The app currently works around this by stringifying and reparsing every term:
+
+#+begin_src clojure
+(mapv #(e/string->integer (str %)) (take needed raw))
+#+end_src
+
+This lives in =generate-recurrent-horogram-data= in
+[[file:src/wilson_tunings/meru_catalog/core.cljs][core.cljs]].
+
+Possible directions:
+
+- Teach =erv.utils.exact/->exact= and =->native= to accept JS =BigInt=.
+- Make =gen-recurrent-series= return exact-compatible values in CLJS.
+- Standardize on a single exact-integer representation for the JS side of
+  the library.
+
+The goal is to be able to pass =gen-recurrent-series= output directly to
+=ratios->scale= without an app-level BigInt/string/exact bridge.
+
+* TODO [#A] Fix CLJS BigInt handling in =seq-ratios= / =recurrent-series=
+In [[file:../erv/src/erv/meru/recurrent_series.cljc][recurrent_series.cljc]],
+=seq-ratios= divides with =/= and then coerces with =double=; =seq-ratios*=
+also uses =/= directly. With JS BigInts this either truncates or mixes BigInts
+with numbers:
+
+#+begin_src clojure
+(require '[erv.meru.recurrent-series :as rs])
+
+(rs/seq-ratios [(js/BigInt 1) (js/BigInt 2)])
+;; => TypeError: Cannot mix BigInt and other types, use explicit conversions
+
+(rs/recurrent-series {:seed [1 1] :i1 1 :i2 2})
+;; => TypeError: Cannot mix BigInt and other types, use explicit conversions
+#+end_src
+
+The app's scale generation uses =gen-recurrent-series= and direct
+=ratios->scale= calls. Its convergence note also needs =converges-at=, so the
+app converts the series before calling it; raw BigInt input still fails.
+
+This needs an explicit CLJS path for converting BigInts into numbers/exact
+values for the convergence calculations, plus Node tests covering the JS
+implementation.
+
+The app now uses this path indirectly for the convergence note: it converts the
+series to exact before calling =converges-at=, and caps the convergence search
+at index 3000. For example, with coefficients ={5 1, 22 1}= and an all-ones
+seed, convergence lies beyond 3000; converting and searching 3010 terms took
+about 440 ms in a Node test. Also, with some all-ones seeds, =converges-at=
+reports index 0 because the first five ratios are constant; the app uses
+=:ignore-first= set to the seed length to avoid that initial false positive.
+
+* TODO Clarify =:max-len= semantics in =gen-recurrent-series=
+=:max-len= is not the maximum total length of the returned series. The loop
+appends before checking, so with seed length =L= the result grows to roughly
+=L + max-len + 2=:
+
+#+begin_src clojure
+(require '[erv.meru.recurrent-series :as rs])
+
+(count (rs/gen-recurrent-series {:params {1 1, 2 1}
+                                 :seed [1 1]
+                                 :max-len 2}))
+;; => 6
+#+end_src
+
+The app currently requests enough and then explicitly =take=s
+=index + largest-ring-size= terms. The option name suggests a total length, so
+this is easy to misuse and causes avoidable extra BigInt work.
+
+Either document the actual contract clearly, or change/rename the option so its
+meaning is unambiguous.
+
+* TODO Fix =:formula= preset support in =gen-recurrent-series=
+The =scale-formulas= presets contain =:i1=, =:i2=, and =:f=, while
+=gen-recurrent-series= expects =:params=. The computed =config*= binding is not
+actually used for the seed/params used by the generator:
+
+#+begin_src clojure
+(require '[erv.meru.recurrent-series :as rs])
+
+(rs/gen-recurrent-series {:formula :fibonacci
+                          :seed [1 1]
+                          :max-len 3})
+;; => Error: No item 2 in vector of length 2
+#+end_src
+
+The app does not use the =:formula= path; it passes the database coefficient
+map as =:params=. Still, the documented formula path is currently broken.
+
+* TODO Validate seed length in =gen-recurrent-series= and fix =recurrent-series= error
+=gen-recurrent-series= does not validate that the seed is at least as long as
+the largest lag. A short seed produces an incidental indexing error:
+
+#+begin_src clojure
+(require '[erv.meru.recurrent-series :as rs])
+
+(rs/gen-recurrent-series {:params {1 1, 2 1}
+                          :seed [1]
+                          :max-len 2})
+;; => Error: No item -1 in vector of length 1
+#+end_src
+
+The app added its own validation to show a useful user-facing error.
+
+Separately, =recurrent-series= checks =i2= but its error message says the seed
+must be at least =i1=:
+
+#+begin_src clojure
+(when (> i2 (count seed))
+  (throw (ex-info "The `seed` size must be equal or greater than `i1`" config*)))
+#+end_src
+
+The check and message should agree, and the same validation should ideally be
+shared with =gen-recurrent-series=.
+
+* TODO Remove the app BigInt-to-exact workaround after the library supports compatible values
+Once the library accepts JS BigInts in =exact=/=ratios->scale= or returns
+compatible values directly, revisit =generate-recurrent-horogram-data= in
+[[file:src/wilson_tunings/meru_catalog/core.cljs][core.cljs]] and remove the
+=string->integer= conversion loop. Add a small regression check that the
+generated recurrent series can be passed straight to =ratios->scale=.
+
+* DONE Add a public base-color / color-scheme API to the horogram renderer
+Implemented in the ERV horogram library:
+
+- =:base-cell-colors= on =draw-horogram=, vector-of-vectors per ring/cell
+- =set-base-cell-colors= for bulk runtime base updates
+- =get-cell-color= and =get-base-cell-color=, with override > base > default
+- public =default-interval-colors= and =scale->default-colors=
+- =ls-patterns->base-colors= helper for MOS L/s pattern strings
+
+=erv-web= now uses =:base-cell-colors= and the new =:Ls-pattern= field in the
+Meru analysis data, and no longer mutates internal horogram state.
+
+The handoff prompt that produced this is kept at
+[[file:PROMPT_ERV_HOROGRAM_COLOR_API.md][PROMPT_ERV_HOROGRAM_COLOR_API.md]].
