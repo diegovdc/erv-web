@@ -3,7 +3,9 @@
    [clojure.edn :as edn]
    [clojure.string :as str]
    [erv.horogram.v1.core :as horogram]
+   [erv.meru.recurrent-series :as meru-recurrent-series]
    [erv.mos.zig-zag :as zig-zag]
+   [erv.scale.scl :as scl]
    [erv.utils.conversions :as conv]
    [erv.utils.core :refer [period-reduce round2]]
    [erv.utils.exact :as exact]
@@ -27,10 +29,13 @@
 (def horogram-host-id "meru-horogram-canvas")
 (def max-horogram-rings 50)
 (def horogram-notice-threshold 30)
+(def convergence-search-limit 3000)
 (def generator-decimal-places 3)
 
 (def favorites-storage-key "wilson-tunings.meru-catalog/favorites")
 (def comments-storage-key "wilson-tunings.meru-catalog/comments")
+(def seed-favorites-storage-key
+  "wilson-tunings.meru-catalog/seed-favorites")
 (def heart-color "#ff5096")
 (defonce favorites-download-format (r/atom "edn"))
 
@@ -47,6 +52,16 @@
           raw (when storage (.getItem storage k))]
       (if raw
         (js->clj (js/JSON.parse raw))
+        fallback))
+    (catch :default _ fallback)))
+
+(defn- read-local-json-keywordized
+  [k fallback]
+  (try
+    (let [storage (local-storage)
+          raw (when storage (.getItem storage k))]
+      (if raw
+        (js->clj (js/JSON.parse raw) :keywordize-keys true)
         fallback))
     (catch :default _ fallback)))
 
@@ -104,40 +119,366 @@
                 (sort (conj (take (dec size) reduced) one))))
          (mapv #(ratios->scale period %)))))
 
+(defn scale->native
+  [scale]
+  (mapv (fn [degree]
+          (-> degree
+              (update :ratio exact/->native)
+              (update :bounded-ratio exact/->native)
+              (update :bounding-period exact/->native)))
+        scale))
+
+(defn scale-duplicate-count
+  [scale]
+  (let [size (count scale)]
+    (if (pos? size)
+      (- size (count (distinct (map :bounded-ratio scale))))
+      0)))
+
+(defn scale-has-duplicates?
+  [scale]
+  (pos? (scale-duplicate-count scale)))
+
+(defn generator-context
+  [g]
+  (let [g* (round2 generator-decimal-places g)]
+    {:generator (period-reduce 2 (exact/rationalize g*))
+     :period (exact/->exact 2)}))
+
 (defn series->horogram-data
   [{:keys [g]}]
-  (let [g* (round2 generator-decimal-places g)
-        gen* (period-reduce 2 (exact/rationalize g*))]
-    (if (= 1 gen*)
+  (let [{:keys [generator period]} (generator-context g)]
+    (if (= 1 generator)
       {:scales [] :total-rings 0}
-      (let [period (exact/->exact 2)
-            sizes (->> (zig-zag/mos-sizes gen*
+      (let [sizes (->> (zig-zag/mos-sizes generator
                                           :max-zig-zags 100
                                           :max-len 100
                                           :period 2)
                        dedupe
                        sort
                        vec)
-            total-rings (count sizes)]
-        {:scales (gen->scales gen* period (take max-horogram-rings sizes))
+            total-rings (count sizes)
+            scales (mapv scale->native
+                         (gen->scales generator period
+                                      (take max-horogram-rings sizes)))]
+        {:scales scales
          :total-rings total-rings}))))
 
+(defonce converged-horogram-cache (r/atom {}))
+
+(defn converged-cache-key
+  [g]
+  [:native g])
+
+(defn cached-converged-horogram-data
+  [g]
+  (let [cache-key (converged-cache-key g)]
+    (if-let [cached (get @converged-horogram-cache cache-key)]
+      cached
+      (let [data (series->horogram-data {:g g})]
+        (swap! converged-horogram-cache assoc cache-key data)
+        data))))
+
+(defn coefs-max-lag
+  [coefs]
+  (when (seq coefs)
+    (apply max (keys coefs))))
+
+(defn default-recurrent-seed
+  [coefs]
+  (vec (repeat (or (coefs-max-lag coefs) 0) 1)))
+
+(defn random-recurrent-seed
+  [coefs]
+  (mapv (fn [_]
+          (inc (js/Math.floor (* 30 (js/Math.random)))))
+        (range (or (coefs-max-lag coefs) 0))))
+
+(defn seed->text
+  [seed]
+  (str/join ", " seed))
+
+(defn parse-seed-text
+  [text]
+  (let [cleaned (-> (or text "")
+                    (str/trim)
+                    (str/replace #"^\[" "")
+                    (str/replace #"\]$" ""))
+        parts (->> (str/split cleaned #"[\s,]+")
+                   (remove str/blank?))]
+    (cond
+      (empty? parts)
+      {:error "Seed cannot be empty."}
+
+      (some #(not (re-matches #"-?\d+" %)) parts)
+      {:error "Seed must be a list of integers."}
+
+      :else
+      {:seed (mapv #(js/parseInt % 10) parts)})))
+
+(defn parse-start-index
+  [text]
+  (let [text (str/trim (or text ""))]
+    (if (re-matches #"\d+" text)
+      (let [index (js/parseInt text 10)]
+        (if (js/Number.isSafeInteger index)
+          {:index index}
+          {:error "Start index is too large."}))
+      {:error "Start index must be a non-negative integer."})))
+
+(defn seed-favorite-entry?
+  [entry]
+  (and (map? entry)
+       (string? (:formula entry))
+       (sequential? (:seed entry))
+       (every? integer? (:seed entry))
+       (integer? (:index entry))
+       (not (neg? (:index entry)))))
+
+(defn normalize-seed-favorite
+  [entry]
+  (update entry :seed vec))
+
+(defonce seed-favorites
+  (r/atom
+   (let [stored (read-local-json-keywordized
+                 seed-favorites-storage-key [])]
+     (if (sequential? stored)
+       (->> stored
+            (filter seed-favorite-entry?)
+            (mapv normalize-seed-favorite))
+       []))))
+
+(defn save-seed-favorites!
+  []
+  (write-local-json! seed-favorites-storage-key @seed-favorites))
+
+(defn seed-favorite?
+  [formula seed index]
+  (boolean
+   (some (fn [entry]
+           (and (= formula (:formula entry))
+                (= (vec seed) (:seed entry))
+                (= index (:index entry))))
+         @seed-favorites)))
+
+(defn seed-favorites-for-formula
+  [formula]
+  (->> @seed-favorites
+       (filter #(= formula (:formula %)))
+       (sort-by (juxt :index #(seed->text (:seed %))))
+       vec))
+
+(defn toggle-seed-favorite!
+  [formula seed index]
+  (let [seed (vec seed)]
+    (swap! seed-favorites
+           (fn [entries]
+             (if (some (fn [entry]
+                         (and (= formula (:formula entry))
+                              (= seed (:seed entry))
+                              (= index (:index entry))))
+                       entries)
+               (filterv (fn [entry]
+                          (not (and (= formula (:formula entry))
+                                    (= seed (:seed entry))
+                                    (= index (:index entry)))))
+                        entries)
+               (conj entries {:formula formula
+                              :seed seed
+                              :index index}))))
+    (save-seed-favorites!)))
+
+(defn analysis-ring-sizes
+  [series]
+  (->> (:mos/analysis series)
+       (map :size)
+       (filter #(and (integer? %) (pos? %)))
+       distinct
+       sort
+       vec))
+
+(defn analysis-ring-patterns
+  [series]
+  (into {}
+        (keep (fn [{:keys [size Ls-pattern]}]
+                (when (and (integer? size)
+                           (pos? size)
+                           (string? Ls-pattern))
+                  [size Ls-pattern])))
+        (:mos/analysis series)))
+
+;; gen-recurrent-series returns JS BigInts; ratios->scale needs exact-compatible
+;; values, so the series is converted before the ring prefixes are built.
+(defonce cached-gen-recurrent-series
+  (memoize meru-recurrent-series/gen-recurrent-series))
+
+(defonce cached-convergence-index
+  (memoize
+   (fn [coefs seed]
+     (try
+       (let [raw (cached-gen-recurrent-series
+                  {:params coefs
+                   :seed seed
+                   :max-len (+ convergence-search-limit 10)})
+             exact-series (map #(e/string->integer (str %)) raw)
+             index (meru-recurrent-series/converges-at
+                    exact-series
+                    :ignore-first (count seed))]
+         (cond
+           (nil? index)
+           {:status :error
+            :message "Could not calculate convergence."}
+
+           (> index convergence-search-limit)
+           {:status :beyond-limit
+            :limit convergence-search-limit}
+
+           :else
+           {:status :ready :index index}))
+       (catch :default error
+         {:status :error
+          :message (or (.-message error)
+                       "Could not calculate convergence.")})))))
+
+(defn generate-recurrent-horogram-data
+  [series seed index]
+  (let [coefs (:coefs series)
+        max-lag (coefs-max-lag coefs)
+        sizes (analysis-ring-sizes series)
+        shown-sizes (vec (take max-horogram-rings sizes))]
+    (cond
+      (nil? max-lag)
+      {:error "This formula has no recurrence coefficients."}
+
+      (< (count seed) max-lag)
+      {:error (str "Seed must have at least " max-lag " integers.")}
+
+      (empty? shown-sizes)
+      {:error "No MOS ring sizes are available for this series."}
+
+      :else
+      (let [largest-ring-size (apply max shown-sizes)
+            needed (+ index largest-ring-size)]
+        (try
+          (let [raw (cached-gen-recurrent-series
+                     {:params coefs
+                      :seed seed
+                      :max-len needed})
+                exact-series (mapv #(e/string->integer (str %))
+                                   (take needed raw))]
+            (if (some #(not (e/pos? %)) exact-series)
+              {:error "The recurrent series must contain only positive values."}
+              (let [taken (vec (drop index exact-series))
+                    first-term (first taken)
+                    normalized-taken (mapv #(e// % first-term) taken)]
+                {:scales (mapv (fn [size]
+                                 (scale->native
+                                  (ratios->scale (take size normalized-taken))))
+                               shown-sizes)
+                 :total-rings (count sizes)
+                 :largest-ring-size largest-ring-size
+                 :ls-patterns (let [patterns (analysis-ring-patterns series)]
+                                (mapv #(get patterns %) shown-sizes))
+                 :recurrent-series {:seed (vec seed)
+                                    :index index
+                                    :series-numbers
+                                    (mapv e/integer->string taken)}})))
+          (catch :default error
+            {:error (or (.-message error)
+                        "Could not generate the recurrent series.")}))))))
+
+(defn horogram-source-id
+  [series]
+  [(:coefs series) (:g series)])
+
+(defn matching-ring-index
+  [scales info]
+  (let [ring-index (:ring-index info)
+        ring-size (:ring-size info)]
+    (or (when (and (integer? ring-index)
+                   (some? (get scales ring-index)))
+          ring-index)
+        (when (some? ring-size)
+          (some (fn [[i scale]]
+                  (when (= ring-size (count scale)) i))
+                (map-indexed vector scales))))))
+
+(defn sync-loaded-ring!
+  [series]
+  (when (and series (seq (:scales series)))
+    (let [info @midi/loaded-scale-info
+          source-id (horogram-source-id series)]
+      (when (and info (= source-id (:source-id info)))
+        (when-let [ring-index (matching-ring-index (:scales series) info)]
+          (let [scale (get (:scales series) ring-index)]
+            (midi/set-scale! scale
+                             {:source-id source-id
+                              :ring-index ring-index
+                              :ring-size (count scale)})))))))
+
 (defn open-horogram! [series]
-  (reset! selected-horogram
-          (-> series
-              (assoc :generating? true)
-              (dissoc :scales :total-rings)))
-  (js/requestAnimationFrame
-   (fn []
-     (js/setTimeout
-      (fn []
-        (let [data (series->horogram-data series)]
-          (swap! selected-horogram
-                 (fn [current]
-                   (if (and current (= (:coefs current) (:coefs series)))
-                     (merge current data {:generating? false})
-                     current)))))
-      0))))
+  (let [clean-series (dissoc series
+                             :scales :total-rings :ls-patterns
+                             :recurrent-series :largest-ring-size)
+        cached (get @converged-horogram-cache
+                    (converged-cache-key (:g series)))]
+    (if cached
+      (let [next-series (merge clean-series cached
+                               {:generating? false :color-mode :ls-pattern})]
+        (reset! selected-horogram next-series)
+        (sync-loaded-ring! next-series))
+      (do
+        (reset! selected-horogram
+                (assoc clean-series
+                       :generating? true
+                       :color-mode :ls-pattern))
+        (js/requestAnimationFrame
+         (fn []
+           (js/setTimeout
+            (fn []
+              (let [data (cached-converged-horogram-data (:g series))
+                    updated (swap! selected-horogram
+                                   (fn [current]
+                                     (if (and current
+                                              (= (:coefs current)
+                                                 (:coefs series)))
+                                       (merge current data {:generating? false})
+                                       current)))]
+                (when (and updated
+                           (= (:coefs updated) (:coefs series)))
+                  (sync-loaded-ring! updated))))
+            0)))))))
+
+(defn revert-to-converged-horogram!
+  []
+  (when-let [series @selected-horogram]
+    (let [clean-series (dissoc series
+                               :scales :total-rings :ls-patterns
+                               :recurrent-series :largest-ring-size)
+          cached (get @converged-horogram-cache
+                    (converged-cache-key (:g series)))]
+      (if cached
+        (let [next-series (merge clean-series cached {:generating? false})]
+          (reset! selected-horogram next-series)
+          (sync-loaded-ring! next-series))
+        (do
+          (reset! selected-horogram
+                  (assoc clean-series :generating? true))
+          (js/setTimeout
+           (fn []
+             (let [data (cached-converged-horogram-data (:g series))
+                   updated (swap! selected-horogram
+                                  (fn [current]
+                                    (if (and current
+                                             (= (:coefs current)
+                                                (:coefs series)))
+                                      (merge current data {:generating? false})
+                                      current)))]
+               (when (and updated
+                          (= (:coefs updated) (:coefs series)))
+                 (sync-loaded-ring! updated))))
+           0))))))
 
 (defn load-data! []
   (-> (js/fetch "/meru-convergences-1_mos-analysis.edn")
@@ -441,7 +782,11 @@
                           :generator generator
                           :generator_cents (when (some? generator)
                                              (round2 3 (ratio->cents* generator)))
-                          :comments (get @comments formula "")}))
+                          :comments (get @comments formula "")
+                          :saved-seeds
+                          (mapv (fn [{:keys [seed index]}]
+                                  {:seed seed :index index})
+                                (seed-favorites-for-formula formula))}))
                      @favorites)
         groups (group-by #(some? (:generator %)) entries)]
     (vec (concat (sort-by :generator (get groups true []))
@@ -459,13 +804,30 @@
 
 (defn favorites->csv
   [entries]
-  (let [rows (map (fn [{:keys [formula generator generator_cents comments]}]
-                    (str/join "," [(csv-field formula)
-                                   (csv-field generator)
-                                   (csv-field generator_cents)
-                                   (csv-field comments)]))
+  (let [max-seeds (if (seq entries)
+                    (apply max (map (comp count :saved-seeds) entries))
+                    0)
+        seed-headers (mapcat (fn [i] [(str "seed_" i) (str "index_" i)])
+                             (range 1 (inc max-seeds)))
+        headers (concat ["formula" "generator" "generator_cents" "comments"]
+                        seed-headers)
+        rows (map (fn [{:keys [formula generator generator_cents comments
+                               saved-seeds]}]
+                    (let [seed-columns
+                          (mapcat (fn [i]
+                                    (let [{:keys [seed index]}
+                                          (nth saved-seeds (dec i) nil)]
+                                      [(csv-field (when seed (seed->text seed)))
+                                       (csv-field index)]))
+                                  (range 1 (inc max-seeds)))]
+                      (str/join ","
+                                (concat [(csv-field formula)
+                                         (csv-field generator)
+                                         (csv-field generator_cents)
+                                         (csv-field comments)]
+                                        seed-columns))))
                   entries)]
-    (str (str/join "\n" (cons "formula,generator,generator_cents,comments" rows)) "\n")))
+    (str (str/join "\n" (cons (str/join "," headers) rows)) "\n")))
 
 (defn download-text!
   [filename text mime-type]
@@ -552,12 +914,12 @@
      [:p {:style {:margin "8px 0 0"
                   :font-size 12
                   :color "#666"}}
-      "Each export contains formula, generator, generator_cents, and comments for every favorite. EDN also includes linked synth presets."]]))
+      "Each export contains formula, generator, generator_cents, comments, and saved seeds for every favorite. EDN also includes linked synth presets."]]))
 
 (defn main-loaded []
   (let [max-pages (Math/ceil
-                   (/ (count @display-data)
-                      display-data-page-size))]
+                    (/ (count @display-data)
+                       display-data-page-size))]
     [:div
      (filters)
      [:div {:style {:padding-top 16}}]
@@ -580,39 +942,78 @@
                      (take display-data-page-size)))
      [favorites-download]]))
 
+(defn draw-horogram-canvas!
+  [this]
+  (let [{:keys [scales source-id color-mode ls-patterns]} (r/props this)]
+    (when (seq scales)
+      (let [info @midi/loaded-scale-info
+            selected-ring-index (when (and info
+                                           (= source-id (:source-id info))
+                                           (integer? (:ring-index info)))
+                                  (:ring-index info))
+            selected? (and (integer? selected-ring-index)
+                           (some? (get scales selected-ring-index)))
+            base-colors (when (and (not= :fun color-mode)
+                                   (seq ls-patterns)
+                                   (every? string? ls-patterns))
+                          (horogram/ls-patterns->base-colors
+                           {:Ls-patterns ls-patterns}))
+            ring-border-colors (when selected?
+                                 {selected-ring-index
+                                  midi/selected-ring-border-color})
+            label-outline-colors (when selected?
+                                   {selected-ring-index
+                                    midi/selected-ring-label-outline-color})
+            state (horogram/draw-horogram
+                   {:id horogram-id
+                    :host horogram-host-id
+                    :scales scales
+                    :period 2
+                    :title "Meru horogram"
+                    :width horogram-size
+                    :height horogram-size
+                    :frame-rate 24
+                    :base-cell-colors base-colors
+                    :ring-border-colors ring-border-colors
+                    :ring-label-outline-colors label-outline-colors
+                    :on-click (fn [{:keys [scale-data index]}]
+                                ;; The callback's :note data is now
+                                ;; {:color :index}; scale loading only needs
+                                ;; the ring index and scale data.
+                                ;; With :scales, the horogram gives the
+                                ;; scale itself as :scale-data. With a
+                                ;; scale-data map, unwrap :scale.
+                                (when-let [scale* (or (:scale scale-data)
+                                                     scale-data)]
+                                  (midi/set-scale! scale*
+                                                   {:source-id source-id
+                                                    :ring-index index
+                                                    :ring-size (count scale*)})))})
+            applet (q/get-sketch-by-id horogram-host-id)]
+        (midi/register-horogram! source-id state)
+        ;; Keep the loop enabled for updates, but draw promptly first.
+        (when applet
+          (q/with-sketch applet (q/redraw)))))))
+
 (defn horogram-canvas [{:keys [scales source-id]}]
   (r/create-class
    {:component-did-mount
-    (fn [this]
-      (let [{:keys [scales source-id]} (r/props this)]
-        (when (seq scales)
-          (let [state (horogram/draw-horogram
-                       {:id horogram-id
-                        :host horogram-host-id
-                        :scales scales
-                        :period 2
-                        :title "Meru horogram"
-                        :width horogram-size
-                        :height horogram-size
-                        :frame-rate 24
-                        :on-click (fn [{:keys [scale-data index]}]
-                                    ;; The callback's :note data is now
-                                    ;; {:color :index}; scale loading only needs
-                                    ;; the ring index and scale data.
-                                    ;; With :scales, the horogram gives the
-                                    ;; scale itself as :scale-data. With a
-                                    ;; scale-data map, unwrap :scale.
-                                    (when-let [scale* (or (:scale scale-data)
-                                                         scale-data)]
-                                      (midi/set-scale! scale*
-                                                       {:source-id source-id
-                                                        :ring-index index
-                                                        :ring-size (count scale*)})))})
-                applet (q/get-sketch-by-id horogram-host-id)]
-            (midi/register-horogram! source-id state)
-            ;; Keep the loop enabled for updates, but draw promptly first.
-            (when applet
-              (q/with-sketch applet (q/redraw)))))))
+    draw-horogram-canvas!
+    :component-did-update
+    (fn [this old-argv _old-state _snapshot]
+      (let [{old-scales :scales
+             old-source-id :source-id
+             old-color-mode :color-mode
+             old-ls-patterns :ls-patterns} (first old-argv)
+            {new-scales :scales
+             new-source-id :source-id
+             new-color-mode :color-mode
+             new-ls-patterns :ls-patterns} (r/props this)]
+        (when (or (not= old-source-id new-source-id)
+                  (not (identical? old-scales new-scales))
+                  (not= old-color-mode new-color-mode)
+                  (not (identical? old-ls-patterns new-ls-patterns)))
+          (draw-horogram-canvas! this))))
     :component-will-unmount
     (fn [this]
       (midi/unregister-horogram! (:source-id (r/props this)))
@@ -648,7 +1049,7 @@
                 :color "#666"}}
     "Generating horogram..."]])
 
-(defn horogram-area [{:keys [scales source-id]}]
+(defn horogram-area [{:keys [scales source-id color-mode ls-patterns]}]
   [:div {:style {:position "relative"
                  :width horogram-size
                  :height horogram-size}}
@@ -656,10 +1057,425 @@
    (when (seq scales)
      [horogram-canvas {:key (str source-id)
                        :scales scales
-                       :source-id source-id}])])
+                       :source-id source-id
+                       :color-mode color-mode
+                       :ls-patterns ls-patterns}])])
+
+(defn convergence-note
+  [{:keys [status index limit message]}]
+  (case status
+    :computing "Finding convergence point..."
+    :ready (let [start (max 0 (- index 10))]
+             (if (< start index)
+               (str "Converges at index " index ". "
+                    "For scales that resemble the convergent one but have "
+                    "different colors, try around " start "–" index ".")
+               (str "Converges at index " index ". "
+                    "Try around index " index " for scales that resemble the "
+                    "convergent one but have different colors.")))
+    :beyond-limit (str "Convergence was not found within index " limit ". "
+                       "The search is capped at " limit " for now; calculating "
+                       "further up can take a long time.")
+    :error (str "Convergence: " message)
+    nil))
+
+(defn recurrent-series-controls
+  [{:keys [series]}]
+  (let [initial-coefs (:coefs series)
+        initial-max-lag (coefs-max-lag initial-coefs)
+        formula (when initial-coefs (coefs->formula initial-coefs))
+        seed-input (r/atom (seed->text (default-recurrent-seed initial-coefs)))
+        index-input (r/atom "0")
+        error (r/atom nil)
+        generating? (r/atom false)
+        convergence (r/atom nil)
+        convergence-request (r/atom 0)
+        convergence-timeout (r/atom nil)
+        compute-convergence!
+        (fn [seed-text]
+          (when-let [timeout @convergence-timeout]
+            (js/clearTimeout timeout))
+          (reset! convergence-timeout nil)
+          (let [{:keys [seed] :as parsed} (parse-seed-text seed-text)
+                request-id (swap! convergence-request inc)]
+            (if (or (:error parsed)
+                    (nil? initial-max-lag)
+                    (< (count seed) initial-max-lag))
+              (reset! convergence nil)
+              (do
+                (reset! convergence {:status :computing})
+                (js/setTimeout
+                 (fn []
+                   (when (= request-id @convergence-request)
+                     (reset! convergence
+                             (cached-convergence-index initial-coefs seed))))
+                 0)))))
+        schedule-convergence!
+        (fn [seed-text]
+          (swap! convergence-request inc)
+          (when-let [timeout @convergence-timeout]
+            (js/clearTimeout timeout))
+          (reset! convergence nil)
+          (reset! convergence-timeout
+                  (js/setTimeout
+                   (fn [] (compute-convergence! seed-text))
+                   500)))]
+    (js/setTimeout
+     (fn [] (schedule-convergence! @seed-input))
+     0)
+    (fn [{:keys [series]}]
+      (let [coefs (:coefs series)
+            max-lag (coefs-max-lag coefs)
+            busy? (or @generating? (:generating? series))
+            current-seed-result (parse-seed-text @seed-input)
+            current-index-result (parse-start-index @index-input)
+            current-seed (:seed current-seed-result)
+            current-index (:index current-index-result)
+            current-valid? (and formula
+                                (not (:error current-seed-result))
+                                (not (:error current-index-result))
+                                max-lag
+                                (>= (count current-seed) max-lag))
+            current-favorite? (and current-valid?
+                                   (seed-favorite? formula
+                                                   current-seed
+                                                   current-index))
+            saved-configs (when formula
+                            (seed-favorites-for-formula formula))
+            favorite-label (if current-valid?
+                             (if current-favorite?
+                               "Remove this seed and index from favorites"
+                               "Save this seed and index to favorites")
+                             "Enter a valid seed and index to save it")
+            generate!
+            (fn [_]
+              (when-not busy?
+                (let [{:keys [seed] :as seed-result} (parse-seed-text @seed-input)
+                      {:keys [index] :as index-result} (parse-start-index @index-input)]
+                  (cond
+                    (:error seed-result)
+                    (reset! error (:error seed-result))
+
+                    (:error index-result)
+                    (reset! error (:error index-result))
+
+                    (nil? max-lag)
+                    (reset! error "This formula has no recurrence coefficients.")
+
+                    (< (count seed) max-lag)
+                    (reset! error
+                            (str "Seed must have at least " max-lag " integers."))
+
+                    :else
+                    (do
+                      (reset! error nil)
+                      (reset! generating? true)
+                      (js/setTimeout
+                       (fn []
+                         (let [result (generate-recurrent-horogram-data
+                                       series seed index)]
+                           (reset! generating? false)
+                           (if (:error result)
+                             (reset! error (:error result))
+                             (let [updated
+                                   (swap! selected-horogram
+                                          (fn [current]
+                                            (if (and current
+                                                     (= (:coefs current)
+                                                        (:coefs series)))
+                                              (merge current result {:generating? false})
+                                              current)))]
+                               (when (and updated
+                                          (= (:coefs updated) (:coefs series)))
+                                 (sync-loaded-ring! updated))))))
+                       0))))))]
+        [:div {:style {:margin "0 0 12px"
+                       :padding-bottom 12
+                       :border-bottom "1px solid #ddd"}}
+         [:h4 {:style {:margin "0 0 4px" :font-size 14}}
+          "Recurrent series"]
+         [:p {:style {:margin "0 0 6px"
+                      :font-size 12
+                      :color "#666"}}
+          (str "Uses this formula's coefficients and MOS ring sizes. "
+               "Seed needs at least " (or max-lag 0) " integers; index is 0-based.")]
+         [:div {:style {:display "flex"
+                        :align-items "center"
+                        :gap 6
+                        :margin-bottom 6}}
+          [:label {:style {:font-size 12}} "Seed"]
+          [:input {:type "text"
+                   :aria-label "Seed"
+                   :value @seed-input
+                   :disabled busy?
+                   :placeholder "1, 1, 1"
+                   :style {:flex 1
+                           :min-width 0}
+                   :on-change (fn [event]
+                                (let [text (.. event -target -value)]
+                                  (reset! seed-input text)
+                                  (schedule-convergence! text)))
+                   :on-blur (fn [_]
+                              (compute-convergence! @seed-input))
+                   :on-key-down (fn [event]
+                                  (when (= "Enter" (.-key event))
+                                    (.preventDefault event)
+                                    (generate! event)))}]
+          [:button {:type "button"
+                    :disabled busy?
+                    :on-click (fn [_]
+                                (let [text (seed->text
+                                            (default-recurrent-seed coefs))]
+                                  (reset! seed-input text)
+                                  (reset! error nil)
+                                  (compute-convergence! text)))}
+           "All 1s"]
+          [:button {:type "button"
+                    :disabled busy?
+                    :on-click (fn [_]
+                                (let [text (seed->text (random-recurrent-seed coefs))]
+                                  (reset! seed-input text)
+                                  (reset! error nil)
+                                  (compute-convergence! text)))}
+           "Random"]]
+         [:div {:style {:display "flex"
+                        :align-items "center"
+                        :gap 6}}
+          [:label {:style {:font-size 12}} "Start index"]
+          [:input {:type "number"
+                   :aria-label "Start index"
+                   :min 0
+                   :step 1
+                   :value @index-input
+                   :disabled busy?
+                   :style {:width 80}
+                   :on-change (fn [event]
+                                (reset! index-input (.. event -target -value)))
+                   :on-key-down (fn [event]
+                                  (when (= "Enter" (.-key event))
+                                    (.preventDefault event)
+                                    (generate! event)))}]
+          [:button {:type "button"
+                    :disabled busy?
+                    :on-click generate!}
+           (if @generating? "Generating..." "Generate horogram")]
+          [:button {:type "button"
+                    :aria-label favorite-label
+                    :title favorite-label
+                    :disabled (or busy? (not current-valid?))
+                    :on-click (fn [event]
+                                (.stopPropagation event)
+                                (when current-valid?
+                                  (toggle-seed-favorite! formula
+                                                         current-seed
+                                                         current-index)))
+                    :style {:background "none"
+                            :border "none"
+                            :padding 0
+                            :cursor (if (and current-valid? (not busy?))
+                                      "pointer"
+                                      "default")
+                            :display "inline-flex"
+                            :align-items "center"
+                            :line-height 0
+                            :opacity (if current-valid? 1 0.35)}}
+           [heart-icon {:size 20
+                        :filled? current-favorite?
+                        :color heart-color}]]]
+         (when (some scale-has-duplicates? (:scales series))
+           [:p {:style {:margin "4px 0 0"
+                        :font-size 11
+                        :color "#666"}}
+            "Duplicate notes and black rings are normal when the series is still far from convergence. Try a start index nearer the convergence point."])
+         (when @convergence
+           [:p {:style {:margin "4px 0 0"
+                        :font-size 11
+                        :color "#666"}}
+            (convergence-note @convergence)])
+         (when @error
+           [:p {:style {:margin "6px 0 0"
+                        :font-size 12
+                        :color "red"}}
+            @error])
+         [:div {:style {:margin-top 10
+                        :padding-top 8
+                        :border-top "1px solid #eee"
+                        :display "flex"
+                        :align-items "center"
+                        :gap 12
+                        :flex-wrap "wrap"}}
+          [:label {:style {:font-size 13
+                           :display "inline-flex"
+                           :align-items "center"
+                           :gap 4}}
+           [:input {:type "checkbox"
+                    :checked (= :fun (:color-mode series))
+                    :on-change (fn [event]
+                                 (swap! selected-horogram assoc
+                                        :color-mode
+                                        (if (.. event -target -checked)
+                                          :fun
+                                          :ls-pattern)))}]
+           "Fun colors mode"]
+          [:span {:style {:font-size 11 :color "#666"}}
+           "Default colors follow the MOS L/s pattern."]]
+         (when (:recurrent-series series)
+           [:div {:style {:margin-top 6}}
+            [:button {:type "button"
+                      :disabled busy?
+                      :on-click (fn [_]
+                                  (revert-to-converged-horogram!))}
+             "Use converged horogram"]])
+         (when (seq saved-configs)
+           [:div {:style {:margin-top 8
+                          :padding-top 8
+                          :border-top "1px solid #eee"}}
+            [:h5 {:style {:margin "0 0 4px" :font-size 12}}
+             "Saved seeds + indices"]
+            (for [{:keys [seed index]} saved-configs]
+              ^{:key (str (seed->text seed) "@" index)}
+              [:div {:style {:display "flex"
+                             :align-items "center"
+                             :gap 6
+                             :margin-bottom 4}}
+               [:span {:style {:flex 1
+                               :min-width 0
+                               :font-size 12
+                               :line-height 1.3
+                               :word-break "break-word"}}
+                (str "Seed [" (seed->text seed) "] · index " index)]
+               [:button {:type "button"
+                         :disabled busy?
+                         :on-click (fn [event]
+                                     (.stopPropagation event)
+                                     (let [text (seed->text seed)]
+                                       (reset! seed-input text)
+                                       (reset! index-input (str index))
+                                       (reset! error nil)
+                                       (compute-convergence! text)
+                                       (generate! event)))}
+                "Recall"]
+               [:button {:type "button"
+                         :on-click (fn [event]
+                                     (.stopPropagation event)
+                                     (toggle-seed-favorite! formula seed index))}
+                "Remove"]])])
+]))))
+
+(defn scl-formula-part
+  [formula]
+  (-> formula
+      (str/replace #"\s+" "")
+      (str/replace #"[^A-Za-z0-9._+=\-]" "_")))
+
+(defn scl-seed-hash
+  [seed index]
+  (let [text (str (seed->text seed) "|" index)
+        hash (reduce (fn [h ch]
+                       (js/Math.imul (bit-xor h (.charCodeAt ch 0))
+                                     16777619))
+                     2166136261
+                     text)
+        unsigned (unsigned-bit-shift-right hash 0)
+        hex (.toString unsigned 16)
+        padded (str (subs "00000000" (count hex)) hex)]
+    (subs padded 0 4)))
+
+(defn scl-export-name
+  [{:keys [coefs recurrent-series]} ring-size]
+  (let [mode (if recurrent-series "seed" "gen")
+        hash (when recurrent-series
+               (scl-seed-hash (:seed recurrent-series)
+                              (:index recurrent-series)))]
+    (str "meru_" (scl-formula-part (coefs->formula coefs))
+         "_" ring-size "t_"
+         mode
+         (when hash (str "_" hash))
+         ".scl")))
+
+(defn scl-export-description
+  [series ring-index ring-size]
+  (let [{:keys [coefs g recurrent-series]} series
+        formula (coefs->formula coefs)
+        source (if recurrent-series
+                 (str "seed [" (seed->text (:seed recurrent-series))
+                      "] starting at index " (:index recurrent-series))
+                 "converged generator (gen)")
+        ring-total (count (:scales series))
+        series-numbers (take ring-size
+                             (get-in series
+                                     [:recurrent-series :series-numbers]))]
+    (str "Meru recurrent-series scale for " formula ". "
+         "Source: " source ". "
+         "Generator g = " (round2 4 g)
+         " (" (round2 3 (conv/ratio->cents g)) " cents). "
+         "Selected ring " (inc ring-index) " of " ring-total
+         " from center (" ring-size " notes)."
+         (when (seq series-numbers)
+           (str " Series numbers used: "
+                (str/join ", " series-numbers)
+                " (normalized by the first term, "
+                (first series-numbers)
+                ", when building the scale).")))))
+
+(defn selected-scl-scale
+  [series]
+  (let [info @midi/loaded-scale-info
+        source-id [(:coefs series) (:g series)]
+        ring-index (:ring-index info)]
+    (when (and info
+               (= source-id (:source-id info))
+               (integer? ring-index))
+      (when-let [scale (get (:scales series) ring-index)]
+        {:series series
+         :scale scale
+         :ring-index ring-index
+         :ring-size (count scale)}))))
+
+(defn download-selected-scl!
+  [{:keys [series scale ring-index ring-size]}]
+  (let [{:keys [filename content]}
+        (scl/make-scl-file
+         {:meta {:scl/name (scl-export-name series ring-size)
+                 :scl/description (scl-export-description series
+                                                          ring-index
+                                                          ring-size)}
+          :scale scale})]
+    (download-text! filename content "text/plain")))
+
+(defn scl-download-control
+  [{:keys [series]}]
+  (let [{:keys [scale] :as selected} (selected-scl-scale series)]
+    [:div {:style {:margin "8px 0"}}
+     [:button {:type "button"
+               :disabled (nil? scale)
+               :title (if scale
+                        "Download the selected ring's scale as a Scala .scl file"
+                        "Select a ring in the horogram first")
+               :on-click (fn [_]
+                           (when selected
+                             (download-selected-scl! selected)))}
+      "Download .scl"]
+     (when-not scale
+       [:span {:style {:margin-left 8
+                       :font-size 12
+                       :color "#666"}}
+        "Select a ring to choose a scale."])]))
+
+(defn selected-ring-duplicate-warning
+  [series]
+  (let [selected (selected-scl-scale series)]
+    (when (and selected
+               (scale-has-duplicates? (:scale selected)))
+      [:p {:style {:margin "0 0 8px"
+                   :font-size 13
+                   :font-weight "bold"
+                   :color "#b8860b"}}
+       "This ring contains duplicate notes, consider using another seed or increasing the start index."])))
 
 (defn horogram-modal []
-  (let [{:keys [coefs g scales total-rings generating?] :as series} @selected-horogram
+  (let [{:keys [coefs g scales total-rings generating?
+                color-mode ls-patterns] :as series} @selected-horogram
         source-id [coefs g]
         formula (when coefs (coefs->formula coefs))]
     (modal/modal
@@ -700,10 +1516,17 @@
             (if (> total-rings max-horogram-rings)
               (str "Showing the first " max-horogram-rings " of " total-rings " MOS rings.")
               (str "This series has " total-rings " MOS rings."))])
+         [selected-ring-duplicate-warning series]
          (if (or generating? (seq scales))
            [horogram-area {:scales scales
-                           :source-id source-id}]
+                           :source-id source-id
+                           :color-mode color-mode
+                           :ls-patterns ls-patterns}]
            [:p "No MOS scales available for this series."])
+         [selected-ring-duplicate-warning series]
+         [scl-download-control {:series series}]
+         ^{:key (str source-id)} [recurrent-series-controls
+                                  {:series series}]
          [formula-comments formula]])})))
 
 (defn main []
