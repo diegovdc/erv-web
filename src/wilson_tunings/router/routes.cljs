@@ -96,8 +96,10 @@
     {:name      :routes/meru-catalog
      :view      #'meru-library/main
      :controllers
-     [{:start (fn [_params])
-       :stop  (fn [_params])}]}]
+     [{:start (fn [_params]
+                (meru-library/set-url-sync! true))
+       :stop  (fn [_params]
+                (meru-library/set-url-sync! false))}]}]
    ["/midi-test"
     {:name      :routes/midi-test
      :view      #'midi/test-page

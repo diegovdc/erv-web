@@ -450,6 +450,36 @@
                   (sync-loaded-ring! updated))))
             0)))))))
 
+(defn open-seeded-horogram!
+  [series seed index]
+  (let [clean-series (dissoc series
+                             :scales :total-rings :ls-patterns
+                             :recurrent-series :largest-ring-size)]
+    (reset! selected-horogram
+            (assoc clean-series
+                   :generating? true
+                   :color-mode :ls-pattern
+                   :recurrent-series {:seed (vec seed)
+                                      :index index}))
+    (js/requestAnimationFrame
+     (fn []
+       (js/setTimeout
+        (fn []
+          (let [result (generate-recurrent-horogram-data series seed index)]
+            (if (:error result)
+              (open-horogram! series)
+              (let [updated (swap! selected-horogram
+                                   (fn [current]
+                                     (if (and current
+                                              (= (:coefs current)
+                                                 (:coefs series)))
+                                       (merge current result {:generating? false})
+                                       current)))]
+                (when (and updated
+                           (= (:coefs updated) (:coefs series)))
+                  (sync-loaded-ring! updated))))))
+        0)))))
+
 (defn revert-to-converged-horogram!
   []
   (when-let [series @selected-horogram]
@@ -480,13 +510,17 @@
                  (sync-loaded-ring! updated))))
            0))))))
 
+(declare open-from-url-query! url-sync?)
+
 (defn load-data! []
   (-> (js/fetch "/meru-convergences-1_mos-analysis.edn")
       (.then #(.text %))
       (.then (fn [%]
                (reset! meru-data (:data (edn/read-string %)))
                (reset! display-data @meru-data)
-               (reset! ready? true)))))
+               (reset! ready? true)
+               (when @url-sync?
+                 (js/setTimeout open-from-url-query! 0))))))
 (comment
 
   (->> @meru-data
@@ -499,6 +533,113 @@
   (let [[[b a] [d c]] (-> coefs (sort) reverse)
         as-blank (fn [x] (if (= 1 x) "" x))]
     (str "Hn = " (as-blank a) "Hn-" b " + " (as-blank c) "Hn-" d)))
+
+(defn find-series-by-formula
+  [formula]
+  (some (fn [series]
+          (when (= formula (coefs->formula (:coefs series)))
+            series))
+        @meru-data))
+
+(defn open-from-url-query!
+  []
+  (let [params (js/URLSearchParams. (.-search js/location))
+        formula (.get params "formula")
+        seed-text (.get params "seed")
+        index-text (.get params "index")]
+    (when (seq formula)
+      (when-let [series (find-series-by-formula formula)]
+        (let [seed-result (when (seq seed-text)
+                            (parse-seed-text seed-text))
+              index-result (if (seq index-text)
+                             (parse-start-index index-text)
+                             {:index 0})
+              max-lag (coefs-max-lag (:coefs series))
+              seed-valid? (and seed-result
+                               (not (:error seed-result))
+                               max-lag
+                               (>= (count (:seed seed-result)) max-lag))
+              index-valid? (and index-result
+                                (not (:error index-result)))]
+          (if (and seed-valid? index-valid?)
+            (open-seeded-horogram! series
+                                   (:seed seed-result)
+                                   (:index index-result))
+            (open-horogram! series)))))))
+
+(defn formula-share-url
+  [series]
+  (let [params (js/URLSearchParams. (.-search js/location))
+        coefs (:coefs series)
+        seed (get-in series [:recurrent-series :seed])
+        index (get-in series [:recurrent-series :index])]
+    (if coefs
+      (do
+        (.set params "formula" (coefs->formula coefs))
+        (if (seq seed)
+          (do
+            (.set params "seed" (seed->text seed))
+            (.set params "index" (str (or index 0))))
+          (do
+            (.delete params "seed")
+            (.delete params "index"))))
+      (do
+        (.delete params "formula")
+        (.delete params "seed")
+        (.delete params "index")))
+    (let [query (.toString params)]
+      (str (.-origin js/location)
+           (.-pathname js/location)
+           (when (seq query) (str "?" query))
+           (.-hash js/location)))))
+
+(defn sync-url-to-series!
+  [series]
+  (let [target (formula-share-url series)]
+    (when (not= target (.-href js/location))
+      (.replaceState js/history (.-state js/history) "" target))))
+
+(defonce url-sync? (r/atom false))
+
+(defn set-url-sync!
+  "Enable or disable updating the browser URL when a horogram is shown.
+  This app's Meru catalog route enables it; other hosts can leave it off."
+  [enabled?]
+  (reset! url-sync? (boolean enabled?)))
+
+(add-watch selected-horogram ::sync-url
+  (fn [_ _ _ series]
+    (when @url-sync?
+      (sync-url-to-series! series))))
+
+(defn share-formula-button
+  [series]
+  (let [status (r/atom nil)]
+    (fn [series]
+      (let [label (case @status
+                    "copied" "Copied!"
+                    "Share")]
+        [:button {:type "button"
+                  :aria-label "Share this formula"
+                  :title "Copy a link to this formula and series"
+                  :style {:font-size 12}
+                  :on-click (fn [event]
+                              (.stopPropagation event)
+                              (let [url (formula-share-url series)
+                                    clipboard (when (exists? js/navigator)
+                                                (.-clipboard js/navigator))]
+                                (if clipboard
+                                  (-> (.writeText clipboard url)
+                                      (.then (fn [_]
+                                               (reset! status "copied")
+                                               (js/setTimeout
+                                                (fn [] (reset! status nil))
+                                                2000)))
+                                      (.catch (fn [_]
+                                                (reset! status nil)
+                                                (js/prompt "Copy this link:" url))))
+                                  (js/prompt "Copy this link:" url))))}
+         label]))))
 
 (defn favorite-toggle-button
   [formula]
@@ -1084,8 +1225,12 @@
   (let [initial-coefs (:coefs series)
         initial-max-lag (coefs-max-lag initial-coefs)
         formula (when initial-coefs (coefs->formula initial-coefs))
-        seed-input (r/atom (seed->text (default-recurrent-seed initial-coefs)))
-        index-input (r/atom "0")
+        initial-seed (get-in series [:recurrent-series :seed])
+        seed-input (r/atom (if initial-seed
+                             (seed->text initial-seed)
+                             (seed->text (default-recurrent-seed initial-coefs))))
+        index-input (r/atom (str (or (get-in series [:recurrent-series :index])
+                                     0)))
         error (r/atom nil)
         generating? (r/atom false)
         convergence (r/atom nil)
@@ -1495,7 +1640,8 @@
                          :align-items "center"
                          :gap 8}}
            [:h3 {:style {:margin 0}} formula]
-           [favorite-toggle-button formula]]
+           [favorite-toggle-button formula]
+           [share-formula-button series]]
           [:span {:style {:font-size 14}}
            (str "g = " (round2 4 g) "...  "
                 (round2 2 (conv/ratio->cents g)) "c"
