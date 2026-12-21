@@ -1583,7 +1583,7 @@
           [:input {:type "text"
                    :aria-label "Seed"
                    :value @seed-input
-                   :disabled busy?
+                   :readOnly busy?
                    :placeholder "1, 1, 1"
                    :style {:flex 1
                            :min-width 0}
@@ -1623,7 +1623,7 @@
                    :min 0
                    :step 1
                    :value @index-input
-                   :disabled busy?
+                   :readOnly busy?
                    :style {:width 80}
                    :on-change (fn [event]
                                 (reset! index-input (.. event -target -value)))
