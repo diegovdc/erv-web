@@ -2,7 +2,7 @@
   (:require
    [clojure.edn :as edn]
    [clojure.string :as str]
-   [erv.horogram.v1.core :as horogram]
+   [erv.visualizers.horogram.v1.horogram :as horogram]
    [erv.meru.recurrent-series :as meru-recurrent-series]
    [erv.mos.zig-zag :as zig-zag]
    [erv.scale.scl :as scl]

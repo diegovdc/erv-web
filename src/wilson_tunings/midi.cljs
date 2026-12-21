@@ -5,7 +5,7 @@
    [clojure.edn :as edn]
    [clojure.string :as str]
    [erv.cps.core :as cps]
-   [erv.horogram.v1.core :as horogram]
+   [erv.visualizers.horogram.v1.horogram :as horogram]
    [erv.scale.core :as scale]
    [erv.utils.exact :as exact]
    [reagent.core :as r]
