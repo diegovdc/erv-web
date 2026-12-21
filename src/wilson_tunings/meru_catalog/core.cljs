@@ -13,13 +13,19 @@
    [com.gfredericks.exact :as e]
    [quil.core :as q :include-macros true]
    [reagent.core :as r]
+   [wilson-tunings.meru-catalog.formula-creation :as formula-creation]
    [wilson-tunings.meru-catalog.icon :refer [heart-icon horogram-icon]]
+   [wilson-tunings.meru-catalog.search :as search]
    [wilson-tunings.midi :as midi]
    [wilson-tunings.modal :as modal]))
 
 (defonce ready? (r/atom false))
 (defonce meru-data (r/atom nil))
-(defonce filter-data (r/atom {}))
+(defonce filter-data
+  (r/atom {:search-mode :filters
+           :generator-units :cents}))
+(defonce search-message (r/atom nil))
+(defonce generated-formulas (r/atom []))
 (defonce display-data (r/atom nil))
 (defonce display-data-page (r/atom 0))
 (def display-data-page-size 8)
@@ -36,6 +42,8 @@
 (def comments-storage-key "wilson-tunings.meru-catalog/comments")
 (def seed-favorites-storage-key
   "wilson-tunings.meru-catalog/seed-favorites")
+(def generated-formulas-storage-key
+  "wilson-tunings.meru-catalog/generated-formulas")
 (def heart-color "#ff5096")
 (defonce favorites-download-format (r/atom "edn"))
 
@@ -71,6 +79,32 @@
     (when-let [storage (local-storage)]
       (.setItem storage k (js/JSON.stringify (clj->js value))))
     (catch :default _ nil)))
+
+(defn- read-local-edn
+  [k fallback]
+  (try
+    (let [storage (local-storage)
+          raw (when storage (.getItem storage k))]
+      (if raw
+        (edn/read-string raw)
+        fallback))
+    (catch :default _ fallback)))
+
+(defn- write-local-edn!
+  [k value]
+  (try
+    (when-let [storage (local-storage)]
+      (.setItem storage k (pr-str value)))
+    (catch :default _ nil)))
+
+(defn- read-generated-formulas
+  []
+  (let [stored (read-local-edn generated-formulas-storage-key [])]
+    (if (sequential? stored) stored [])))
+
+(defn- write-generated-formulas!
+  []
+  (write-local-edn! generated-formulas-storage-key @generated-formulas))
 
 (defonce favorites
   (r/atom (let [stored (read-local-json favorites-storage-key [])]
@@ -271,7 +305,8 @@
 
 (defn toggle-seed-favorite!
   [formula seed index]
-  (let [seed (vec seed)]
+  (let [seed (vec seed)
+        adding? (not (seed-favorite? formula seed index))]
     (swap! seed-favorites
            (fn [entries]
              (if (some (fn [entry]
@@ -287,6 +322,8 @@
                (conj entries {:formula formula
                               :seed seed
                               :index index}))))
+    (when (and adding? (not (favorite? formula)))
+      (toggle-favorite! formula))
     (save-seed-favorites!)))
 
 (defn analysis-ring-sizes
@@ -516,11 +553,15 @@
   (-> (js/fetch "/meru-convergences-1_mos-analysis.edn")
       (.then #(.text %))
       (.then (fn [%]
-               (reset! meru-data (:data (edn/read-string %)))
-               (reset! display-data @meru-data)
-               (reset! ready? true)
-               (when @url-sync?
-                 (js/setTimeout open-from-url-query! 0))))))
+               (let [merged (search/merge-generated-formulas
+                             (vec (:data (edn/read-string %)))
+                             (read-generated-formulas))]
+                 (reset! generated-formulas (:generated merged))
+                 (reset! meru-data (:data merged))
+                 (reset! display-data (:data merged))
+                 (reset! ready? true)
+                 (when @url-sync?
+                   (js/setTimeout open-from-url-query! 0)))))))
 (comment
 
   (->> @meru-data
@@ -530,9 +571,7 @@
        frequencies))
 (defn coefs->formula
   [coefs]
-  (let [[[b a] [d c]] (-> coefs (sort) reverse)
-        as-blank (fn [x] (if (= 1 x) "" x))]
-    (str "Hn = " (as-blank a) "Hn-" b " + " (as-blank c) "Hn-" d)))
+  (search/coefs->formula coefs))
 
 (defn find-series-by-formula
   [formula]
@@ -832,82 +871,267 @@
 
 (def ratio->cents* (memoize conv/ratio->cents))
 
-(defn get-filtered-data []
-  (filter (fn [{:keys [coefs g mos/analysis]}]
-            (let [Ls-set (->> analysis (map :Ls) set)
-                  size-set (->> analysis (map :size) set)
-                  g-cents (ratio->cents* g)
-                  {:keys [g-min g-max Ls-pattern size favorites-only?]
-                   :or {g-min 0 g-max 10000}} @filter-data]
-              (and (>= g-cents g-min)
-                   (<= g-cents g-max)
-                   (if Ls-pattern (Ls-set Ls-pattern) true)
-                   (if size (size-set size) true)
-                   (if favorites-only?
-                     (favorite? (coefs->formula coefs))
-                     true))))
-          @meru-data))
+(defn add-generated-formula!
+  [formula]
+  (swap! meru-data (fn [data] (conj (vec data) formula)))
+  (swap! generated-formulas conj formula)
+  (write-generated-formulas!))
+
+(defn update-search-results!
+  [results message]
+  (reset! display-data (vec (reverse (sort-by :g results))))
+  (reset! display-data-page 0)
+  (reset! search-message message))
+
+(defn search-by-formula!
+  []
+  (let [parsed (search/parse-formula-fields @filter-data)
+        formula-text (when-let [coefs (:coefs parsed)]
+                       (search/coefs->formula coefs))]
+    (cond
+      (:error parsed)
+      (update-search-results! [] (:error parsed))
+
+      (:full? parsed)
+      ;; TODO: Create formulas from partial A/B/x/y searches in the future.
+      (if-let [existing (search/find-exact-formula @meru-data (:coefs parsed))]
+        (update-search-results! [existing] nil)
+        (let [created (:formula (formula-creation/create-formula-entry (:coefs parsed)))]
+          (if created
+            (do
+              (add-generated-formula! created)
+              (update-search-results! [created] nil))
+            (update-search-results!
+             []
+             (str "This formula doesn't converge: " formula-text ".")))))
+
+      :else
+      (let [results (search/search-formula @meru-data parsed)]
+        (update-search-results!
+         results
+         (when (empty? results) "No search results found."))))))
+
+(defn search-by-filters!
+  []
+  (let [generator (search/parse-generator-filter @filter-data)]
+    (if (:error generator)
+      (update-search-results! [] (:error generator))
+      (let [results (search/filter-results
+                     @meru-data
+                     {:generator generator
+                      :Ls-pattern (:Ls-pattern @filter-data)
+                      :size (:size @filter-data)})]
+        (update-search-results!
+         results
+         (when (empty? results) "No search results found."))))))
+
+(defn search-by-favorites!
+  []
+  (let [results (search/favorite-results @meru-data @favorites)]
+    (update-search-results!
+     results
+     (when (empty? results)
+       (if (empty? @favorites)
+         "No favorites yet."
+         "No favorites found.")))))
+
+(defn run-search!
+  []
+  (case (or (:search-mode @filter-data) :filters)
+    :formula (search-by-formula!)
+    :favorites (search-by-favorites!)
+    (search-by-filters!)))
 
 (defn filters []
-  (let [input-style {:width 100}]
+  (let [fd @filter-data
+        mode (or (:search-mode fd) :filters)
+        formula-mode? (= :formula mode)
+        filters-mode? (= :filters mode)
+        units (or (:generator-units fd) :cents)
+        ratio-units? (= units :ratio)
+        generator-placeholder (if ratio-units? "3/2 or 1.5" "e.g. 700")
+        range-placeholder (if ratio-units? "16/15 or 1.0667" "e.g. 10")
+        default-range (search/default-generator-range units)
+        range-value (or (:generator-range fd) default-range)
+        input-style {:width 100}
+        number-style {:width 100
+                      :font-family "monospace"}
+        formula-input-style {:width 52}
+        set-filter! (fn [key value]
+                      (swap! filter-data assoc key value)
+                      (reset! search-message nil))]
     [:div
-     [:input {:style input-style
-              :type "number"
-              :placeholder "g min (cents)"
-              :value (@filter-data :g-min)
-              :on-change (fn [e]
-                           (let [val (some-> e .-target .-value)]
-                             (swap! filter-data assoc :g-min (if-not (empty? val)
-                                                               (js/Number val)
-                                                               0))))}]
-     [:input {:style input-style
-              :type "number"
-              :placeholder "g max (cents)"
-              :value (@filter-data :g-max)
-              :on-change (fn [e]
-                           (let [val (some-> e .-target .-value)]
-                             (swap! filter-data assoc :g-max (if-not (empty? val)
-                                                               (js/Number val)
-                                                               10000))))}]
-     [:input {:style input-style
-              :type "text"
-              :placeholder "Ls pattern"
-              :value (@filter-data :Ls)
-              :on-change (fn [e]
-                           (let [val (some-> e .-target .-value)]
-                             (swap! filter-data assoc :Ls (if-not (empty? val) val nil))))}]
+     [:div {:style {:display "flex"
+                    :gap 12
+                    :margin-bottom 8}}
+      [:label {:style {:text-wrap "nowrap"}}
+       [:input {:type "radio"
+                :name "meru-search-mode"
+                :checked filters-mode?
+                :on-change (fn [_]
+                             (swap! filter-data assoc :search-mode :filters)
+                             (reset! search-message nil))}]
+       " Filters"]
+      [:label {:style {:text-wrap "nowrap"}}
+       [:input {:type "radio"
+                :name "meru-search-mode"
+                :checked (= :favorites mode)
+                :on-change (fn [_]
+                             (swap! filter-data assoc :search-mode :favorites)
+                             (reset! search-message nil))}]
+       " Favorites"]
+      [:label {:style {:text-wrap "nowrap"}}
+       [:input {:type "radio"
+                :name "meru-search-mode"
+                :checked formula-mode?
+                :on-change (fn [_]
+                             (swap! filter-data assoc :search-mode :formula)
+                             (reset! search-message nil))}]
+       " Formula"]]
 
-     [:span {:style {:display "inline-flex"
-                     :flex-direction "column"}}
+     [:div {:style {:display "flex"
+                    :align-items "center"
+                    :gap 6
+                    :flex-wrap "wrap"
+                    :margin-bottom 8
+                    :opacity (if formula-mode? 1 0.55)}}
+      [:span "Hn = "]
+      [:label "A "
+       [:input {:style formula-input-style
+                :type "number"
+                :step 1
+                :aria-label "Formula coefficient A"
+                :value (or (:formula-a fd) "")
+                :disabled (not formula-mode?)
+                :on-change (fn [e]
+                             (set-filter! :formula-a
+                                          (some-> e .-target .-value)))}]]
+      [:span "Hn-"]
+      [:label "x "
+       [:input {:style formula-input-style
+                :type "number"
+                :step 1
+                :min 1
+                :aria-label "Formula lag x"
+                :value (or (:formula-x fd) "")
+                :disabled (not formula-mode?)
+                :on-change (fn [e]
+                             (set-filter! :formula-x
+                                          (some-> e .-target .-value)))}]]
+      [:span "+"]
+      [:label "B "
+       [:input {:style formula-input-style
+                :type "number"
+                :step 1
+                :aria-label "Formula coefficient B"
+                :value (or (:formula-b fd) "")
+                :disabled (not formula-mode?)
+                :on-change (fn [e]
+                             (set-filter! :formula-b
+                                          (some-> e .-target .-value)))}]]
+      [:span "Hn-"]
+      [:label "y "
+       [:input {:style formula-input-style
+                :type "number"
+                :step 1
+                :min 1
+                :aria-label "Formula lag y"
+                :value (or (:formula-y fd) "")
+                :disabled (not formula-mode?)
+                :on-change (fn [e]
+                             (set-filter! :formula-y
+                                          (some-> e .-target .-value)))}]]
+      [:span {:style {:font-size 12
+                      :color "#666"}}
+       "All fields are optional."]]
+
+     [:div {:style {:display "flex"
+                    :align-items "center"
+                    :gap 6
+                    :flex-wrap "wrap"
+                    :margin-bottom 8
+                    :opacity (if filters-mode? 1 0.55)}}
+      [:span "Generator:"]
+      [:input {:style number-style
+               :type (if ratio-units? "text" "number")
+               :step (when-not ratio-units? "any")
+               :inputMode (if ratio-units? "text" "decimal")
+               :placeholder generator-placeholder
+               :aria-label "Generator center"
+               :value (or (:generator-center fd) "")
+               :disabled (not filters-mode?)
+               :on-change (fn [e]
+                            (set-filter! :generator-center
+                                         (some-> e .-target .-value)))}]
+      [:span "±"]
+      [:input {:style number-style
+               :type (if ratio-units? "text" "number")
+               :step (when-not ratio-units? "any")
+               :inputMode (if ratio-units? "text" "decimal")
+               :placeholder range-placeholder
+               :aria-label "Generator range"
+               :value range-value
+               :disabled (not filters-mode?)
+               :on-change (fn [e]
+                            (set-filter! :generator-range
+                                         (some-> e .-target .-value)))}]
+      [:select {:aria-label "Generator units"
+                :value (name units)
+                :disabled (not filters-mode?)
+                :on-change (fn [e]
+                             (set-filter! :generator-units
+                                          (keyword (some-> e .-target .-value))))}
+       [:option {:value "cents"} "cents"]
+       [:option {:value "ratio"} "ratio"]]
+      (when-let [preview (search/generator-preview fd)]
+        [:span {:style {:font-size 12
+                        :color "#666"
+                        :font-family "monospace"}
+                :aria-live "polite"}
+         preview])]
+
+     [:div {:style {:display "flex"
+                    :align-items "flex-start"
+                    :gap 6
+                    :flex-wrap "wrap"
+                    :opacity (if filters-mode? 1 0.55)}}
       [:input {:style input-style
                :type "text"
-               :placeholder "Size"
-               :value (@filter-data :size)
+               :placeholder "Ls pattern"
+               :aria-label "Ls pattern"
+               :value (:Ls-pattern fd)
+               :disabled (not filters-mode?)
                :on-change (fn [e]
                             (let [val (some-> e .-target .-value)]
-                              (swap! filter-data assoc :size (if-not (empty? val) (js/Number val) nil))))}]
-      [:label {:style {:width 100
-                       :text-wrap "nowrap"}}
-       [:input {:type "checkbox"
-                :checked (@filter-data :only-this-size?)
+                              (set-filter! :Ls-pattern
+                                           (if-not (empty? val) val nil))))}]
+
+      [:span {:style {:display "inline-flex"
+                      :flex-direction "column"}}
+       [:input {:style input-style
+                :type "text"
+                :placeholder "Size"
+                :aria-label "Size"
+                :value (:size fd)
+                :disabled (not filters-mode?)
                 :on-change (fn [e]
-                             (let [val (some-> e .-target .-checked)]
-                               (println val)
-                               (swap! filter-data assoc :only-this-size? val)))}]
-       "Only show selected size"]]
+                             (let [val (some-> e .-target .-value)]
+                               (set-filter! :size
+                                            (if-not (empty? val)
+                                              (js/Number val)
+                                              nil))))}]
+       [:label {:style {:width 100
+                        :text-wrap "nowrap"}}
+        [:input {:type "checkbox"
+                 :checked (:only-this-size? fd)
+                 :disabled (not filters-mode?)
+                 :on-change (fn [e]
+                              (set-filter! :only-this-size?
+                                           (some-> e .-target .-checked)))}]
+        "Only show selected size"]]]
 
-     [:label {:style {:margin-left 8
-                      :text-wrap "nowrap"}}
-      [:input {:type "checkbox"
-               :checked (@filter-data :favorites-only?)
-               :on-change (fn [e]
-                            (swap! filter-data assoc :favorites-only?
-                                   (some-> e .-target .-checked)))}]
-      "Favorites only"]
-
-     [:button {:on-click (fn [_]
-                           (reset! display-data (reverse (sort-by :g (get-filtered-data))))
-                           (reset! display-data-page 0))}
+     [:button {:type "button"
+               :on-click (fn [_] (run-search!))}
       "Search"]]))
 
 (defn favorite-entries
@@ -1063,20 +1287,27 @@
                        display-data-page-size))]
     [:div
      (filters)
-     [:div {:style {:padding-top 16}}]
-     [:div [:button
-            {:on-click (fn [_]
-                         (swap! display-data-page
-                                (comp #(max % 0) dec)))}
-            "<"]
-      [:span (min (inc @display-data-page) max-pages) "/" max-pages]
-      [:button
-       {:on-click (fn [_]
-                    (swap! display-data-page
-                           (comp #(min % max-pages)
-                                 inc)))}
-       ">"]]
-     [:div {:style {:padding-top 16}}]
+     (when @search-message
+       [:p {:style {:margin "0 0 8px"
+                    :font-size 13
+                    :color "#b8860b"}}
+        @search-message])
+     (when (seq @display-data)
+       [:div
+        [:div {:style {:padding-top 16}}]
+        [:div [:button
+               {:on-click (fn [_]
+                            (swap! display-data-page
+                                   (comp #(max % 0) dec)))}
+               "<"]
+         [:span (min (inc @display-data-page) max-pages) "/" max-pages]
+         [:button
+          {:on-click (fn [_]
+                       (swap! display-data-page
+                              (comp #(min % max-pages)
+                                    inc)))}
+          ">"]]
+        [:div {:style {:padding-top 16}}]])
      (data-view (->> @display-data
                      (drop (* @display-data-page
                               display-data-page-size))

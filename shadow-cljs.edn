@@ -25,4 +25,7 @@
             :devtools {:devtools {:ignore-warnings true}
                        :preloads [re-frisk-remote.preload]
                        :before-load wilson-tunings.main/stop
-                       :after-load wilson-tunings.main/start}}}}
+                       :after-load wilson-tunings.main/start}}
+  :node-test {:target :node-test
+              :output-to "target/node-tests.js"
+              :autorun true}}}

@@ -6,6 +6,7 @@
     "release:browser": "shadow-cljs release browser",
     "watch:browser": "shadow-cljs watch browser",
     "start:browser": "serve -s build/browser",
+    "test": "shadow-cljs --force-spawn compile node-test && node target/node-tests.js",
     "re-frisk-remote": "shadow-cljs run re-frisk-remote.core/start",
     "prepublishOnly": "npm run release:browser && cp build/browser/browser-main.js umd/wilson-tunings-web.js"
   },

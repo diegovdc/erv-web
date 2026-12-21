@@ -1,4 +1,4 @@
-{:paths ["src"]
+{:paths ["src" "test"]
  :deps {thheller/shadow-cljs {:mvn/version "3.6.0"}
         org.clojure/clojure {:mvn/version "1.12.6"}
         org.clojure/clojurescript {:mvn/version "1.12.145"
