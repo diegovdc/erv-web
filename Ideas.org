@@ -115,11 +115,11 @@ The scale will use the synth patch that was being used at the time of saving.
 For now let's just design the desktop interface, mobile implies more restrictions due to the amount of things that can be included in the screen at one time.
 ** Desktop
 We should work with provided images in the form of wireframes (unless otherwise suggested).
-Styling should be kept in the vein as it is now: raw and basic.
+Styling should be kept in the vein as it is now: raw and basic, but also easy to improve in the future.
 * Roadmap
 ** Groundwork
 *** =erv=
-The =erv= library is almost complete in features for this task.
+The =erv= library is almost complete in features for this task. 
 *** Tech debt of current project
 There's quite a bit of debt in this project.
 
@@ -146,9 +146,16 @@ Question: what would be the advantages or disadvantages of tackling this at this
 ***** We should create a "design system" page where all components can be visualized quickly.
 Just a simple page for now that lists the most basic HTML elements in use.
 input, h,p,b,i,u, small, button and table elements to the very least. Also colors used. Also any other element deemed important or found to be frequent.
-Question: what alternatives do we have, like =devCards= the like, which of them are compatible with a system based in reagent/re-frame. (although we really do want to be testing pure components). This will aid  with the creation of 
+Question: what alternatives do we have, like =devCards= the like, which of them are compatible with a system based in reagent/re-frame. (although we really do want to be testing pure components). This will aid  with the creation of         
 *** Adding the pitch-wheel visualizer
 Should be provided by the =erv= library.
+*** Updating lattice
+
+1. the lattice is resizeable now, so it should fit the screen.
+
+2. We want the lattice to be a component that could be reused elsewhere and where component relevant logic should be  located, this should be done in relation to the refactoring of the MIDI namespace, so as the horogram;'s logic is decoupled, then the lattice will be able to develop as follows:
+
+3. We will allow a user to load a lattice scale to the midi player. When a note is played then the lattice component should receive a message and highlight the corresponding node, on note off, the node should be dehighlighted. 
 ** Editor implementation
 This is incomplete, needs some complementation and suggestions.
 *** POC Implementing scale generators and a basic visualizer (pitchweel)
