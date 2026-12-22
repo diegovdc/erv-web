@@ -1,9 +1,7 @@
 (ns wilson-tunings.lattice-maker.core
   (:require
-   [clojure.string :as str]
-   [erv.lattice.v2 :refer [base-coords ratios->lattice-data]]
    [erv.utils.exact :as exact.utils]
-   [quil.core :as q :include-macros true]
+   [erv.visualizers.lattice.v1.lattice :as lattice]
    [reagent.core :as r]
    [wilson-tunings.modal :as modal]
    [wilson-tunings.utils :refer [set-body-scrolling!]]))
@@ -31,117 +29,52 @@
 21/11
 2/1"))
 
-(= 1 1)
+(defonce lattice-state (atom nil))
 
-(->> @scale-string
-     exact.utils/parse-ratios
-     (ratios->lattice-data base-coords)
-     exact.utils/make-readable)
+(defonce lattice-ratios
+  (atom (vec (exact.utils/parse-ratios @scale-string))))
 
-(defn make-lattice
-  [scale-string]
-  (->> scale-string
-       exact.utils/parse-ratios
-       (ratios->lattice-data base-coords)
-       exact.utils/make-readable))
+(defonce text-type (r/atom :ratios))
 
-(defonce lattice-data
-  (r/atom (make-lattice @scale-string)))
+(defn set-text-type!
+  [text-type*]
+  (reset! text-type text-type*)
+  (when-let [state @lattice-state]
+    (swap! state assoc :text-type text-type*)
+    (lattice/update-ratios! state
+                            (mapv :ratio (:data @state)))))
 
-(defonce text-type (r/atom :ratio))
-
-#_(comment
-    (-> js/window.innerWidth)
-    (-> @lattice-data)
-    (/ (-> js/window.innerWidth) (+ 29 29))
-    (/ (-> js/window.innerHeight) (+ 54 13)))
-
-(defn draw [text-type width height lattice-data]
-  (fn []
-    (let [{:keys [data edges min-x max-x min-y max-y period]} @lattice-data
-          x-length (->> [min-x max-x]
-                        (map Math/abs)
-                        (apply +))
-          y-length (->> [min-y max-y]
-                        (map Math/abs)
-                        (apply +))
-          cx (/ width 2)
-          cy (/ height 2)
-          zoom (* 0.7 (min (/ width x-length)
-                           (/ height y-length)))]
-      (q/background 0)
-      (q/translate cx cy)
-      (q/scale zoom)
-      (comment (q/stroke 255 255)
-
-               (q/rect min-x min-y x-length y-length))
-
-      (q/stroke 255 255)
-
-      (comment (q/fill 255 0)
-               (q/stroke-weight 20)
-               (q/point 0 0))
-
-      (q/fill 255 255)
-      (q/push-matrix)
-      (q/translate (- (/ (+ max-x min-x) 2))
-                   (- (/ (+ max-y min-y) 2)))
-
-      (comment
-        (q/stroke 255 255)
-        (q/fill 255 255 0 200)
-        (q/stroke-weight 2.5)
-        (q/rect min-x min-y x-length y-length))
-
-      (q/stroke-weight 2.5)
-      (q/fill 255)
-      (doseq [{:keys [coords]} data]
-        (q/point (:x coords) (:y coords)))
-      (q/stroke-weight 0.2)
-      (doseq [edge edges]
-        (let [[coords-1 coords-2] edge]
-          (q/line (:x coords-1)
-                  (:y coords-1)
-                  (:x coords-2)
-                  (:y coords-2))))
-      (q/text-font "Montserrat" 5)
-      (q/stroke-weight 0)
-      #_(q/fill 255 0 0)
-      (doseq [{:keys [ratio coords numer-factors denom-factors]} data]
-        (q/text (let [denom-factors* (str/join "*" (remove #(= period %) denom-factors))]
-                  (if (= :factors @text-type)
-                    (str (str/join "*" (let [ns (remove #(= period %) numer-factors)]
-                                         (if (seq ns) ns [1])))
-                         (when (seq denom-factors*)
-                           (str "/" denom-factors*)))
-                    ratio))
-                (+ (:x coords) 2) (- (:y coords) 0.4))))))
-
-(defn lattice []
+(defn lattice-view []
   (r/create-class
-   {:component-did-mount (fn []
-                           (let [width (- js/window.innerWidth 16)
-                                 height js/window.innerHeight
-                                 #_#_#_#_width 200
-                                     height 200]
-                             (q/defsketch lattice-tool
-                               :title "Lattice Tool"
-                               :host "lattice-canvas"
-                               :settings #(q/smooth 80)
-                               :setup (fn []
-                                        #_(q/pixel-density 2)
-                                        (q/frame-rate 24))
-                               :draw (draw text-type width height lattice-data)
-                               :size [width height])))
+   {:component-did-mount
+    (fn []
+      (let [width (- js/window.innerWidth 16)
+            height js/window.innerHeight
+            state (lattice/draw-lattice
+                   {:id :lattice-maker
+                    :host "lattice-canvas"
+                    :ratios @lattice-ratios
+                    :period 2
+                    :width width
+                    :height height
+                    :text-type @text-type
+                    :frame-rate 24})]
+        (reset! lattice-state state)))
     :reagent-render
     (fn []
       [:div {:id "lattice-canvas"}])}))
 
 (defonce scale-modal-open? (r/atom false))
 
+(defn update-lattice!
+  []
+  (let [ratios (vec (exact.utils/parse-ratios @scale-string))]
+    (when-let [state @lattice-state]
+      (lattice/update-ratios! state ratios))
+    (reset! lattice-ratios ratios)))
+
 (defn main
   []
-  (js/console.log "Lattice data" (clj->js @lattice-data))
   [:div
    [:h1 "Lattice Maker"]
    [:button {:on-click (fn [] (reset! scale-modal-open? true))} "Edit Scale"]
@@ -150,12 +83,12 @@
     "Labels  "
     [:label [:input {:type "radio"
                      :name "text"
-                     :checked (= :ratio @text-type)
-                     :on-change (fn [_] (reset! text-type :ratio))}] "Ratios"]
+                     :checked (= :ratios @text-type)
+                     :on-change (fn [_] (set-text-type! :ratios))}] "Ratios"]
     [:label [:input {:type "radio"
                      :name "text"
                      :checked (= :factors @text-type)
-                     :on-change (fn [_] (js/console.log "cick") (reset! text-type :factors))}] "Factors"]]
+                     :on-change (fn [_] (set-text-type! :factors))}] "Factors"]]
    (modal/modal {:open? @scale-modal-open?
                  :close-fn (fn [] (reset! scale-modal-open? false))
                  :children [:div
@@ -167,13 +100,12 @@
                                                              (-> ev .-target .-value)))}]
                             [:button {:on-click (fn []
                                                   (try
-                                                    (reset! lattice-data
-                                                            (make-lattice @scale-string))
-                                                    (catch js/Error e
+                                                    (update-lattice!)
+                                                    (reset! scale-modal-open? false)
+                                                    (set-body-scrolling! true)
+                                                    (catch :default e
                                                       (js/alert "There was an error generating the lattice")
-                                                      (js/console.error e)))
-                                                  (reset! scale-modal-open? false)
-                                                  (set-body-scrolling! true))}
+                                                      (js/console.error e))))}
                              "Create Lattice"]]})
    [:div {:display "flex"}]
-   [lattice]])
+   [lattice-view]])
