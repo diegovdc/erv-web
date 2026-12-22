@@ -585,7 +585,10 @@
   (let [params (js/URLSearchParams. (.-search js/location))
         formula (.get params "formula")
         seed-text (.get params "seed")
-        index-text (.get params "index")]
+        index-text (.get params "index")
+        synth-text (.get params "synth")]
+    (when (seq synth-text)
+      (midi/load-shared-synth-settings! synth-text))
     (when (seq formula)
       (when-let [series (find-series-by-formula formula)]
         (let [seed-result (when (seq seed-text)
@@ -607,30 +610,41 @@
             (open-horogram! series)))))))
 
 (defn formula-share-url
-  [series]
-  (let [params (js/URLSearchParams. (.-search js/location))
-        coefs (:coefs series)
-        seed (get-in series [:recurrent-series :seed])
-        index (get-in series [:recurrent-series :index])]
-    (if coefs
-      (do
-        (.set params "formula" (coefs->formula coefs))
-        (if (seq seed)
-          (do
-            (.set params "seed" (seed->text seed))
-            (.set params "index" (str (or index 0))))
-          (do
-            (.delete params "seed")
-            (.delete params "index"))))
-      (do
-        (.delete params "formula")
-        (.delete params "seed")
-        (.delete params "index")))
-    (let [query (.toString params)]
-      (str (.-origin js/location)
-           (.-pathname js/location)
-           (when (seq query) (str "?" query))
-           (.-hash js/location)))))
+  "Build a share URL for the series. With :include-synth? true, the current
+  synth/effect settings are embedded as base64-encoded EDN; with false, any
+  existing synth parameter is removed. Calls without options preserve an
+  existing synth parameter."
+  ([series]
+   (formula-share-url series {}))
+  ([series {:keys [include-synth?] :as options}]
+   (let [params (js/URLSearchParams. (.-search js/location))
+         coefs (:coefs series)
+         seed (get-in series [:recurrent-series :seed])
+         index (get-in series [:recurrent-series :index])]
+     (if coefs
+       (do
+         (.set params "formula" (coefs->formula coefs))
+         (if (seq seed)
+           (do
+             (.set params "seed" (seed->text seed))
+             (.set params "index" (str (or index 0))))
+           (do
+             (.delete params "seed")
+             (.delete params "index"))))
+       (do
+         (.delete params "formula")
+         (.delete params "seed")
+         (.delete params "index")))
+     (when (contains? options :include-synth?)
+       (if include-synth?
+         (.set params "synth"
+               (midi/encoded-synth-settings-for-share))
+         (.delete params "synth")))
+     (let [query (.toString params)]
+       (str (.-origin js/location)
+            (.-pathname js/location)
+            (when (seq query) (str "?" query))
+            (.-hash js/location))))))
 
 (defn sync-url-to-series!
   [series]
@@ -653,32 +667,82 @@
 
 (defn share-formula-button
   [series]
-  (let [status (r/atom nil)]
+  (let [status (r/atom nil)
+        share-open? (r/atom false)
+        include-synth? (r/atom false)]
     (fn [series]
       (let [label (case @status
                     "copied" "Copied!"
-                    "Share")]
-        [:button {:type "button"
-                  :aria-label "Share this formula"
-                  :title "Copy a link to this formula and series"
-                  :style {:font-size 12}
-                  :on-click (fn [event]
-                              (.stopPropagation event)
-                              (let [url (formula-share-url series)
-                                    clipboard (when (exists? js/navigator)
-                                                (.-clipboard js/navigator))]
-                                (if clipboard
-                                  (-> (.writeText clipboard url)
-                                      (.then (fn [_]
-                                               (reset! status "copied")
-                                               (js/setTimeout
-                                                (fn [] (reset! status nil))
-                                                2000)))
-                                      (.catch (fn [_]
-                                                (reset! status nil)
-                                                (js/prompt "Copy this link:" url))))
-                                  (js/prompt "Copy this link:" url))))}
-         label]))))
+                    "Share")
+            copy-url! (fn [include-synth?]
+                        (let [url (formula-share-url series
+                                                     {:include-synth? include-synth?})
+                              clipboard (when (exists? js/navigator)
+                                          (.-clipboard js/navigator))
+                              fallback (fn []
+                                         (reset! share-open? false)
+                                         (reset! status nil)
+                                         (js/prompt "Copy this link:" url))]
+                          (if clipboard
+                            (-> (.writeText clipboard url)
+                                (.then (fn [_]
+                                         (reset! share-open? false)
+                                         (reset! status "copied")
+                                         (js/setTimeout
+                                          (fn [] (reset! status nil))
+                                          2000)))
+                                (.catch (fn [_] (fallback))))
+                            (fallback))))]
+        [:span {:style {:display "inline-flex"
+                        :align-items "center"}}
+         [:button {:type "button"
+                   :aria-label "Share this formula"
+                   :title "Copy a link to this formula and series"
+                   :style {:font-size 12}
+                   :on-click (fn [event]
+                               (.stopPropagation event)
+                               (reset! status nil)
+                               (reset! include-synth? false)
+                               (reset! share-open? true))}
+          label]
+         [modal/modal
+          {:open? @share-open?
+           :close-fn (fn [] (reset! share-open? false))
+           :max-width "460px"
+           :z-index 1200
+           :stop-propagation? true
+           :children
+           (when @share-open?
+             [:div
+              [:h3 {:style {:margin-top 0}} "Share formula"]
+              [:p "Include the current synth configuration in the copied link?"]
+              [:label {:style {:display "flex"
+                               :align-items "center"
+                               :gap 8
+                               :margin-bottom 8}}
+               [:input {:type "checkbox"
+                        :checked @include-synth?
+                        :on-change (fn [event]
+                                     (reset! include-synth?
+                                             (.. event -target -checked)))}]
+               "Include current synth configuration"]
+              [:p {:style {:margin "0 0 12px"
+                           :font-size 12
+                           :color "#666"}}
+               "This embeds the synth settings currently in use, even if they are not saved as a preset."]
+              [:div {:style {:display "flex"
+                             :justify-content "flex-end"
+                             :gap 8}}
+               [:button {:type "button"
+                         :on-click (fn [event]
+                                     (.stopPropagation event)
+                                     (copy-url! @include-synth?))}
+                "Copy link"]
+               [:button {:type "button"
+                         :on-click (fn [event]
+                                     (.stopPropagation event)
+                                     (reset! share-open? false))}
+                "Cancel"]]])}]]))))
 
 (defn favorite-toggle-button
   [formula]

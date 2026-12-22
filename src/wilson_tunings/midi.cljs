@@ -5,6 +5,7 @@
    [clojure.edn :as edn]
    [clojure.string :as str]
    [erv.cps.core :as cps]
+   [goog.crypt.base64 :as base64]
    [erv.visualizers.horogram.v1.horogram :as horogram]
    [erv.scale.core :as scale]
    [erv.utils.exact :as exact]
@@ -466,17 +467,22 @@
        :ring-index ring-index
        :ring-size ring-size})))
 
-(defn cell-highlight-color
+(defn cell-base-color
+  "The color a cell shows when it has no transient note highlight."
   [{:keys [state ring-index]} cell-index]
+  (or (get-in @state [:base-cell-colors ring-index cell-index])
+      (get-in @state [:rings ring-index :intervals-data cell-index :color])))
+
+(defn cell-highlight-color
+  [context cell-index]
   (get note-highlight-colors
-       (get-in @state [:rings ring-index :intervals-data cell-index :color])))
+       (cell-base-color context cell-index)
+       [255 255 255]))
 
 (defn active-highlight-cells
-  [{:keys [ring-size] :as context}]
+  [{:keys [ring-size]}]
   (->> (keys @active-notes)
        (map #(mod (- % degree-zero-midi-note) ring-size))
-       set
-       (filter #(cell-highlight-color context %))
        set))
 
 (defn clear-applied-note-highlights!
@@ -616,6 +622,12 @@
         (assoc :oscillator
                (select-keys oscillator
                             (oscillator-setting-keys (:type oscillator)))))))
+
+(defn encoded-synth-settings-for-share
+  "The current synth and effect settings, including unsaved changes, as
+  base64-encoded EDN."
+  []
+  (base64/encodeString (pr-str @mono-synth-settings)))
 
 (defn ping-pong-settings
   []
@@ -842,6 +854,29 @@
     (reset! mono-synth-settings (:settings preset))
     (apply-all-settings!)
     preset))
+
+(defn- merge-synth-settings
+  [base override]
+  (merge-with
+   (fn [base-value override-value]
+     (if (and (map? base-value) (map? override-value))
+       (merge-synth-settings base-value override-value)
+       override-value))
+   base
+   override))
+
+(defn load-shared-synth-settings!
+  "Load a base64-encoded EDN synth config embedded in a shared link. Missing
+  fields fall back to the current settings."
+  [text]
+  (try
+    (let [settings (edn/read-string (base64/decodeString text))]
+      (when (map? settings)
+        (reset! mono-synth-settings
+                (merge-synth-settings @mono-synth-settings settings))
+        (apply-all-settings!)
+        true))
+    (catch :default _ nil)))
 
 (defn scaled-velocity
   [velocity]
