@@ -1,0 +1,184 @@
+#+title: Ideas
+
+* Vision
+
+The =erv= library provides a series of tools that serve to generate tunings and scales, as well as to transform scales into other scales.
+
+The current tools are focused an isolated from each other, that is good and serves certain purposes.
+
+But while these should be kept, a user should be able work with the tools in interrelation. Therefore there should be some kind of interface that allows these. This interface will sometimes be referred as /the editor/ in this document.
+
+* Editor parts 
+** Tuning/scale[fn:1] generators
+Some modules/functions from =erv= can generate tunings:
+
+- =cps/make=
+- =edo/from-pattern= (can work by itself, but also taking input from =mos/make=, secondary mos scales, marwa, modes of limited transposition)
+- =mos.v3/gen->ratios= generates vectrs of MOS scales particularly for non-edos (like meru generators, or just intonation intervals)
+- =ratios->scale= can take any numbers, usually rationals to produce custom JI scales
+- =tritriadic=
+- =cross-set=
+- =diamond=
+  
+All these generators return a =scale= which is a vector of hashmaps that in particular contain two keys =:bounded-ratio= and =:bounding-period=. These hashmaps are sorted by =:bounded-ratio=
+** Scale transformers
+Scale transformers are composable and can be called recursively, they are basically (args, Scale)->Scale functions.
+- =get-degrees= taking a =scale= and a vector of degrees (ints) can receive inputs from the following as sources of degrees. It can be called recursively
+  - =mos/make=
+  - =submos/make-all= (eventually one can get to vectors of degrees... interface needs work for user friendliness)
+  - =marwa/all-permutations= (also needs interface work)
+  - custom user defined degrees
+  - =rotate-degrees= doesn't yet exist but should, this in turn would take inputs from any of the above
+    - seems like in the UI (see [[#ui-plan]]) it should appear a control of the previous transformations
+- =rotate-scale= generates different modes of a give scale
+- add/remove note: not quite implemented yet, but partially used in the cs tool page. A user should be able to add a note either as cents or as a ratio, as an edo step.[fn:2]
+- =normalize-scale= not implemented yet, rotates a scale to a specific degree, making it the 1/1)
+*** Editing tunings and scale transformations
+:PROPERTIES:
+:CUSTOM_ID: editing-scale-transformations
+:END:
+
+Many of the scale transformers (particularly those related to =get-degrees=) depend on the scale size at the previous step, so changing the tuning to a tuning of a different size should be regarded as an operation that will invalidate all the scale transformations, same with modifying a scale transformation (of a step other than the latest) to one that returns a different number of notes. A user should be notified about this, and asked wether they want to start over (or from the transformation that returned a new number of notes) or work on another "tab" see [[#uiux-tabs]].
+*** UI/UX
+There should be some good UI/UX workflow that will allow a user to apply these transformations. For example, the MOS page/tool, has some workflow for creating a MOS, and SubMOS, and to some degree marwa, the flow is pretty smooth, just a few click and typing 2 numbers. In a transformation workflow, we could leverage this workflow and at the end the user could be able to select a MOS, subMOS or Marwa degree pattern and apply it to the current tuning/scale to create a subscale.
+
+** Scale analyzers
+- =cs/analyze=
+- =horogram=
+- =lattice=
+- =print-modal-intervalic-table!= (should be refactored/adapted so that the consumer can generate html tables)
+- pitch-wheel: needs to be added
+- pitch/chord history a user may want to see which pitches and chords they played in time, maybe they played a chord they liked, so they should be able to go back to it. (More design of this feature is necessary before any attempt to implement).
+  
+** Scale Explorers
+When a scale is selected, loaded and/or a transformation effected, then a user will be able to explore the sounds and feel of the scale via:
+- midi input
+- chord sequence generator
+- chord suggestion maker
+
+They of course make use of synths to produce their sounds.
+
+** Scale Exporting
+Handled by: =make-scl-file= and =make-kb=.
+Generated scales should be exportable to =.scl= or =.scl= + =.kbm= formats. When using only .scl, the scl contains only the notes at the end of the transformations. When exporting to scl+kbm the scl file will contain all the notes of the tuning, while the kbm will map only the degrees used at the end of the transformation.
+
+
+*** On .scl exports
+The .scl format expects the last interval to be the period. =make-scl-file= already handles this, but expects the period to be correspond to a note (=:bounded-ratio=) in the current scale. Some scale transformations can leave the scale without this note. The user should be notified about this when exporting to pure .scl.
+
+* Editor UI Plan
+:PROPERTIES:
+:CUSTOM_ID: ui-plan
+:END:
+
+Although I am still not completely clear about how this should work, the UI should be something where:
+- A user can create a tuning and immediately visualize it with the relevant analyzers (or any analyzer they choose), and immediately play with it.
+- Can transform a scale and immediately explore it and visualize it.
+- A user should be able to choose which analyzers/visualizers they want to see at every moment.
+  - Questions:
+    - Will it work in UI/UX terms for them be able to see more than one at a time? (e.g. make them smaller so that they can fit on a window)?
+    - Or can browser open a pop up window that is controlled by the state of the other window?
+      - Will this lead to good UX?
+- A user should be able add, edit or delete transformations, see [[#editing-scale-transformations]] for the implications of these operations.
+- Transformations should open a popup or show a new view (not sure) where they can configure the transformations (available for add and edit operations).
+- A user should be able to see the list of transformations, in order and open any one to edit. In the list they should be able to see relevant data and controls of the transformations:
+  - for MOS: generator (degrees) and period (scale size) and selected MOS pattern and degrees to be selected for the subscale. They should be able to rotate the degrees to apply the selection to different notes fo the scale.
+  - for subMOS: same as MOS, except user should view selected subMOS pattern as well, which is the one from which the degrees are derived.
+  - Marwa: like subMOS but Marwa patterns instead of subMOS's
+  - custom: only shows selected degrees (also has rotation controls)
+  - rotate-scale: no external view, only rotation controls
+  - add/remove degrees: no external, only shows editable input
+    
+- A scale can be named
+- A user should be able to save a scale and load it.
+- A user should be able to share it via query string (changes to a scale should be reflected in the url query string, they can be base64 encoded to reduce the qs size). =?name=My Scale Name&scale-data=base64encodedString=
+- A user should be able to explore their collection of scales.
+- A user should be able to export their collection of scales.
+  - edn and json formats
+  - zip with .scl and .kbm files
+- A user should be able to export the current scale
+  
+  
+** Tabs
+:PROPERTIES:
+:CUSTOM_ID: uiux-tabs
+:END:
+A user can have different scale editor tabs open, switching tabs will load a new scale to the analyzers and explorers.
+This is not a main feature but a refinement.
+
+** Saving
+A user should be able to save a scale on their library (localStorage) and recall it a later time (opening in a new tab or in the current editor).
+The scale will use the synth patch that was being used at the time of saving.
+
+* Design
+** Mobile
+For now let's just design the desktop interface, mobile implies more restrictions due to the amount of things that can be included in the screen at one time.
+** Desktop
+We should work with provided images in the form of wireframes (unless otherwise suggested).
+Styling should be kept in the vein as it is now: raw and basic.
+* Roadmap
+** Groundwork
+*** =erv=
+The =erv= library is almost complete in features for this task.
+*** Tech debt of current project
+There's quite a bit of debt in this project.
+
+- Ideally all of the non-performance critical stuff [[#performance-critical-features]] should be structured using =re-frame=. This will simplify architecture and allow for unit testing.
+  Currently there's a lot of state that is not centralized in re-frame's atom.
+  Question:
+  - Will relying on re-frame have performance implications for the critical stuff?
+- Updating dependencies (including reagent and re-frame).
+- Adding unit tests for at the most fundamental things (i.e. the edges of the program) and for the things that are most transcendental for implementing and developing the editor in the future.
+  This may imply refactoring of the different tools structure.
+- refactoring the midi namespace is necessary, as there is a lot of coupling there with the horogram rendering logic.
+  - Visualizers  should be their own components. The same with synths. MIDI should also be decoupled.
+- We need to decide which parts of the UI should be componentized (e.g. scale/tuning generators) and how.
+- All tools should be able to share the URL of whatever is currently on their state. A generalized query-string updater is necessary as well as implementation of this at the router level (is possible) and a homogeneous strategy for applying this to every tool including the editor.
+  Question: is there anything missing here?
+**** IDEA Using tailwind
+Not necessarily the last step of this tech debts part.
+
+
+We should add tailwind for the styling unless any performance problems could be foreseen.
+Many of the basic default styles used will be broken though (specially H headings and tables). What can we do about them?
+Maybe this can be deferred for the future.
+Question: what would be the advantages or disadvantages of tackling this at this stage?
+***** We should create a "design system" page where all components can be visualized quickly.
+Just a simple page for now that lists the most basic HTML elements in use.
+input, h,p,b,i,u, small, button and table elements to the very least. Also colors used. Also any other element deemed important or found to be frequent.
+Question: what alternatives do we have, like =devCards= the like, which of them are compatible with a system based in reagent/re-frame. (although we really do want to be testing pure components). This will aid  with the creation of 
+*** Adding the pitch-wheel visualizer
+Should be provided by the =erv= library.
+** Editor implementation
+This is incomplete, needs some complementation and suggestions.
+*** POC Implementing scale generators and a basic visualizer (pitchweel)
+- being able to switch between different types of scales/tunings and a visualizer.
+- basic UI expermentation
+*** Adding MOS transformations
+- continues basic UI expermentation
+*** Adding subsMOS transformations
+*** Adding marwa transformations
+*** Adding the rest of the transformations
+*** Adding lattice
+*** Adding exporting to .scl and .kbm files
+*** Adding saving and saved tunings explorer
+*** Adding sharing
+
+* Performance critical features
+:PROPERTIES:
+:CUSTOM_ID: performance-critical-features
+:END:
+The following requires top performance:
+- MIDI and sound should render with the least latency possible (though users should be able to adjust it -tone.js allows this-) to optimize for their own system's capacity.
+- Visualization (quil based) of notes played in pitch-wheel, lattice and horogram.
+  This is second tier priority, but should be decent and not imply UI rerendering on every note change. =r/atom= Dereferencing may be a problem here so we need to understand if dereferencing while not tied to UI (these quil based visualizers should offer their own API for applying changes) will cause problems, if that's the case perhaps using clojure.async or regular atoms with watch (or a combination of both) may be a better alternative.
+- The /pitch/chord history/ feature may render numbers into the UI, so how it does this will also need to be analyzed (rerendering the UI on every note seems like a very bad idea). More research regarding this topic is needed.
+
+=exact= numbers should be converted to native before setting scales or rendering these visualizers. For the lattice we may need think this more thoroughly. If an exact ratio is simply a map key r something (don't quite recall the impl at the moment) then this may not be a problem for rendering anything.
+
+The relation between midi input, sound rendering and visualization of the active notes (in horogram, pitch wheel and lattice) should be designed carefully. MIDI input and sound rendering are top priority, visualization tolerates small lags.
+
+* Footnotes
+[fn:2]Edo step notation uses =\=. So =7\12= is a 12edo fifth. Edosteps should be converted to ratios in the underlying representation of the scale. We need to think this further though, don't implement without considering full implications.
+
+[fn:1]Tunings as long as they are sorted are scales. So in the rest of the document they can be used interchangeably in many contexts. A scale can be a tuning or a subset of a tuning. While a scale can also be represented just a series of degrees (no ratios),  we shall think of vectors of degrees as part of the scale transformer data structures.
