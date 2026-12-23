@@ -5,13 +5,14 @@
    [wilson-tunings.constant-structure-analyzer.core :as cs-analyzer]
    [wilson-tunings.cps-colors :as cps-colors]
    [wilson-tunings.cps.core :as cps]
+   [wilson-tunings.editor.core :as editor]
    [wilson-tunings.home :as home]
    [wilson-tunings.lattice-maker.core :as lattice-maker]
    [wilson-tunings.marwa :as marwa]
    [wilson-tunings.meru-catalog.core :as meru-library]
-   [wilson-tunings.midi :as midi]
    [wilson-tunings.mos :as mos]
    [wilson-tunings.mos2 :as mos2]
+   [wilson-tunings.player :as player]
    [wilson-tunings.state :refer [state]]
    [wilson-tunings.voice-leading.core :as voice-leading]))
 
@@ -22,6 +23,12 @@
   [["/"
     {:name      :routes/home
      :view      #'home/screen
+     :controllers
+     [{:start (fn [_params])
+       :stop  (fn [_params])}]}]
+   ["/editor"
+    {:name      :routes/editor
+     :view      #'editor/main
      :controllers
      [{:start (fn [_params])
        :stop  (fn [_params])}]}]
@@ -102,7 +109,7 @@
                 (meru-library/set-url-sync! false))}]}]
    ["/midi-test"
     {:name      :routes/midi-test
-     :view      #'midi/test-page
+     :view      #'player/test-page
      :controllers
      [{:start (fn [_params])
        :stop  (fn [_params])}]}]])

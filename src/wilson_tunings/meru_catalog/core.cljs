@@ -16,8 +16,10 @@
    [wilson-tunings.meru-catalog.formula-creation :as formula-creation]
    [wilson-tunings.meru-catalog.icon :refer [heart-icon horogram-icon]]
    [wilson-tunings.meru-catalog.search :as search]
-   [wilson-tunings.midi :as midi]
-   [wilson-tunings.modal :as modal]))
+   [wilson-tunings.synth :as synth]
+   [wilson-tunings.modal :as modal]
+   [wilson-tunings.runtime :as runtime]
+   [wilson-tunings.utils :refer [format]]))
 
 (defonce ready? (r/atom false))
 (defonce meru-data (r/atom nil))
@@ -30,8 +32,13 @@
 (defonce display-data-page (r/atom 0))
 (def display-data-page-size 8)
 (defonce selected-horogram (r/atom nil))
+(defonce loaded-scale-info (r/atom nil))
+(defonce registered-horogram (atom nil))
+(defonce applied-note-highlights (atom nil))
+(defonce applied-ring-selection (atom nil))
 (def horogram-size 600)
 (def horogram-id ::meru-horogram)
+(def horogram-visualizer-id ::horogram)
 (def horogram-host-id "meru-horogram-canvas")
 (def max-horogram-rings 50)
 (def horogram-notice-threshold 30)
@@ -425,6 +432,240 @@
             {:error (or (.-message error)
                         "Could not generate the recurrent series.")}))))))
 
+(def note-highlight-colors
+  {[0 140 255] [0 190 190]    ; next cool color after blue
+   [255 135 60] [255 80 150]}) ; next warm color after orange
+
+(def selected-ring-border-color [255 220 0])
+(def selected-ring-label-outline-color [255 255 255])
+
+;; The selected ring lives in the loaded scale-data's metadata so the MIDI
+;; layer only has to care about scale data. Visualizers use the ring metadata
+;; to decide what to highlight and style.
+(defn active-scale-info
+  []
+  (let [meta (:meta (runtime/active-scale-data))]
+    (when (and (contains? meta :source-id)
+               (integer? (:ring-index meta))
+               (integer? (:ring-size meta)))
+      (select-keys meta [:source-id :ring-index :ring-size]))))
+
+(defn sync-loaded-scale-info!
+  []
+  (let [info (active-scale-info)]
+    (when (not= info @loaded-scale-info)
+      (reset! loaded-scale-info info))))
+
+(add-watch runtime/scale-context ::loaded-scale-info
+           (fn [_ _ _ _]
+             (sync-loaded-scale-info!)))
+(sync-loaded-scale-info!)
+
+(defn visual-context
+  []
+  (let [{registered-source-id :source-id
+         state :state} @registered-horogram
+        info @loaded-scale-info
+        ring-index (:ring-index info)
+        ring-size (:ring-size info)]
+    (when (and state
+               registered-source-id
+               info
+               (= registered-source-id (:source-id info))
+               (integer? ring-index)
+               (integer? ring-size)
+               (pos? ring-size)
+               (get-in @state [:rings ring-index]))
+      {:state state
+       :ring-index ring-index
+       :ring-size ring-size})))
+
+(defn cell-base-color
+  "The color a cell shows when it has no transient note highlight."
+  [{:keys [state ring-index]} cell-index]
+  (or (get-in @state [:base-cell-colors ring-index cell-index])
+      (get-in @state [:rings ring-index :intervals-data cell-index :color])))
+
+(defn cell-highlight-color
+  [context cell-index]
+  (get note-highlight-colors
+       (cell-base-color context cell-index)
+       [255 255 255]))
+
+(defn active-highlight-cells
+  [{:keys [ring-size]}]
+  (->> (keys @runtime/active-notes)
+       (map #(mod (- % runtime/degree-zero-midi-note) ring-size))
+       set))
+
+(defn clear-applied-note-highlights!
+  []
+  (when-let [{:keys [state ring-index cells]} @applied-note-highlights]
+    (doseq [cell cells]
+      (horogram/set-cell-color state ring-index cell nil)))
+  (reset! applied-note-highlights nil))
+
+(defn refresh-note-highlights!
+  []
+  (let [context (visual-context)
+        previous @applied-note-highlights]
+    (cond
+      (nil? context)
+      (clear-applied-note-highlights!)
+
+      (or (nil? previous)
+          (not (identical? (:state previous) (:state context)))
+          (not= (:ring-index previous) (:ring-index context)))
+      (do
+        (clear-applied-note-highlights!)
+        (let [cells (active-highlight-cells context)]
+          (doseq [cell cells]
+            (horogram/set-cell-color (:state context) (:ring-index context) cell
+                                     (cell-highlight-color context cell)))
+          (reset! applied-note-highlights
+                  (assoc context :cells cells))))
+
+      :else
+      (let [old-cells (:cells previous)
+            new-cells (active-highlight-cells context)
+            to-clear (remove new-cells old-cells)
+            to-set (remove old-cells new-cells)]
+        (doseq [cell to-clear]
+          (horogram/set-cell-color (:state context) (:ring-index context) cell nil))
+        (doseq [cell to-set]
+          (horogram/set-cell-color (:state context) (:ring-index context) cell
+                                   (cell-highlight-color context cell)))
+        (reset! applied-note-highlights
+                (assoc context :cells new-cells))))))
+
+(defn clear-applied-ring-selection!
+  []
+  (when-let [{:keys [state ring-index]} @applied-ring-selection]
+    (horogram/set-ring-border-color state ring-index nil)
+    (horogram/set-ring-label-outline-color state ring-index nil))
+  (reset! applied-ring-selection nil))
+
+(defn ring-selection-styled?
+  [{:keys [state ring-index]}]
+  (and (= (get-in @state [:ring-border-colors ring-index])
+          selected-ring-border-color)
+       (= (get-in @state [:ring-label-outline-colors ring-index])
+          selected-ring-label-outline-color)))
+
+(defn refresh-selected-ring!
+  []
+  (let [context (visual-context)
+        previous @applied-ring-selection]
+    (cond
+      (nil? context)
+      (clear-applied-ring-selection!)
+
+      (or (nil? previous)
+          (not (identical? (:state previous) (:state context)))
+          (not= (:ring-index previous) (:ring-index context)))
+      (do
+        (clear-applied-ring-selection!)
+        (horogram/set-ring-border-color (:state context) (:ring-index context)
+                                        selected-ring-border-color)
+        (horogram/set-ring-label-outline-color (:state context) (:ring-index context)
+                                               selected-ring-label-outline-color)
+        (reset! applied-ring-selection
+                (select-keys context [:state :ring-index])))
+
+      (ring-selection-styled? context)
+      nil
+
+      :else
+      (do
+        (clear-applied-ring-selection!)
+        (horogram/set-ring-border-color (:state context) (:ring-index context)
+                                        selected-ring-border-color)
+        (horogram/set-ring-label-outline-color (:state context) (:ring-index context)
+                                               selected-ring-label-outline-color)
+        (reset! applied-ring-selection
+                (select-keys context [:state :ring-index]))))))
+
+(defn refresh-horogram-highlights!
+  []
+  (refresh-note-highlights!)
+  (refresh-selected-ring!))
+
+(def horogram-adapter
+  {:id horogram-visualizer-id
+   :on-scale-change (fn [_]
+                      (sync-loaded-scale-info!)
+                      (refresh-horogram-highlights!))
+   :on-notes-added (fn [_]
+                     (refresh-note-highlights!))
+   :on-notes-removed (fn [_]
+                       (refresh-note-highlights!))
+   :on-notes-cleared (fn []
+                       (refresh-note-highlights!))})
+
+(defn register-horogram!
+  [source-id state]
+  (clear-applied-note-highlights!)
+  (reset! registered-horogram {:source-id source-id
+                               :state state})
+  (sync-loaded-scale-info!)
+  (refresh-horogram-highlights!)
+  (runtime/register-visualizer! horogram-adapter))
+
+(defn unregister-horogram!
+  [source-id]
+  (when (and @registered-horogram
+             (= source-id (:source-id @registered-horogram)))
+    (runtime/unregister-visualizer! horogram-visualizer-id)
+    (clear-applied-note-highlights!)
+    (clear-applied-ring-selection!)
+    (reset! registered-horogram nil)))
+
+(defn ring-scale-data
+  [scale source-id ring-index]
+  {:meta {:period (some-> scale first :bounding-period)
+          :source-id source-id
+          :ring-index ring-index
+          :ring-size (count scale)}
+   :scale scale})
+
+(defn load-scale-for-ring!
+  [source-id scale ring-index]
+  (when (seq scale)
+    (runtime/set-scale!
+     {:context [(ring-scale-data scale source-id ring-index)]
+      :active-scale 0})))
+
+(defn ordinal
+  [n]
+  (let [mod-100 (mod n 100)]
+    (cond
+      (<= 11 mod-100 13) (str n "th")
+      :else (case (mod n 10)
+              1 (str n "st")
+              2 (str n "nd")
+              3 (str n "rd")
+              (str n "th")))))
+
+(defn loaded-scale-status
+  [current-source-id]
+  (let [{:keys [source-id ring-index ring-size] :as info} @loaded-scale-info]
+    (cond
+      (and info
+           (= source-id current-source-id)
+           (number? ring-index)
+           (number? ring-size))
+      [:span {:style {:color "#070"}}
+       (str "Loaded in MIDI: " (ordinal (inc ring-index))
+            " ring from center (" ring-size " notes)")]
+
+      info
+      [:span {:style {:color "#666"}}
+       "Not loaded in MIDI (another horogram is loaded)."]
+
+      :else
+      [:span {:style {:color "#666"}}
+       "Not loaded in MIDI."])))
+
 (defn horogram-source-id
   [series]
   [(:coefs series) (:g series)])
@@ -444,15 +685,12 @@
 (defn sync-loaded-ring!
   [series]
   (when (and series (seq (:scales series)))
-    (let [info @midi/loaded-scale-info
+    (let [info (active-scale-info)
           source-id (horogram-source-id series)]
       (when (and info (= source-id (:source-id info)))
         (when-let [ring-index (matching-ring-index (:scales series) info)]
           (let [scale (get (:scales series) ring-index)]
-            (midi/set-scale! scale
-                             {:source-id source-id
-                              :ring-index ring-index
-                              :ring-size (count scale)})))))))
+            (load-scale-for-ring! source-id scale ring-index)))))))
 
 (defn open-horogram! [series]
   (let [clean-series (dissoc series
@@ -560,8 +798,16 @@
                  (reset! meru-data (:data merged))
                  (reset! display-data (:data merged))
                  (reset! ready? true)
-                 (when @url-sync?
+                (when @url-sync?
                    (js/setTimeout open-from-url-query! 0)))))))
+
+(defn ensure-data!
+  [on-ready]
+  (if @ready?
+    (when on-ready (on-ready))
+    (-> (load-data!)
+        (.then (fn [_]
+                 (when on-ready (on-ready)))))))
 (comment
 
   (->> @meru-data
@@ -588,7 +834,7 @@
         index-text (.get params "index")
         synth-text (.get params "synth")]
     (when (seq synth-text)
-      (midi/load-shared-synth-settings! synth-text))
+      (synth/load-shared-synth-settings! synth-text))
     (when (seq formula)
       (when-let [series (find-series-by-formula formula)]
         (let [seed-result (when (seq seed-text)
@@ -638,7 +884,7 @@
      (when (contains? options :include-synth?)
        (if include-synth?
          (.set params "synth"
-               (midi/encoded-synth-settings-for-share))
+               (synth/encoded-synth-settings-for-share))
          (.delete params "synth")))
      (let [query (.toString params)]
        (str (.-origin js/location)
@@ -807,8 +1053,8 @@
   (let [saving? (r/atom false)]
     (fn [formula]
       (let [is-favorite? (favorite? formula)
-            linked (midi/presets-for-formula formula)
-            matches (midi/matching-presets)
+            linked (synth/presets-for-formula formula)
+            matches (synth/matching-presets)
             unlinked-matches (remove (fn [preset]
                                        (some #{formula} (:formulas preset)))
                                      matches)]
@@ -822,7 +1068,7 @@
              [:div
               (for [preset linked]
                 ^{:key (:id preset)}
-                [midi/preset-row {:preset preset
+                [synth/preset-row {:preset preset
                                   :formula formula
                                   :allow-delete? true
                                   :allow-unlink? true}])]
@@ -842,7 +1088,7 @@
                             :style {:margin-right 4}
                             :on-click (fn [event]
                                         (.stopPropagation event)
-                                        (midi/link-preset-to-formula!
+                                        (synth/link-preset-to-formula!
                                          (:id preset) formula))}
                    (str "Link " (:name preset))])]
 
@@ -861,12 +1107,12 @@
                                         (reset! saving? true))}
                    "Save current synth & link"])
                 (when @saving?
-                  [midi/preset-details-form
-                   {:default-name (midi/default-preset-name)
+                  [synth/preset-details-form
+                   {:default-name (synth/default-preset-name)
                     :submit-label "Save & link"
                     :on-submit (fn [{:keys [name tags]}]
-                                 (let [preset (midi/save-preset! name tags)]
-                                   (midi/link-preset-to-formula!
+                                 (let [preset (synth/save-preset! name tags)]
+                                   (synth/link-preset-to-formula!
                                     (:id preset) formula)
                                    (reset! saving? false)
                                    preset))
@@ -879,7 +1125,7 @@
 
 (defn data-view [data]
   (let [fd @filter-data
-        loaded-source-id (some-> @midi/loaded-scale-info :source-id)]
+        loaded-source-id (some-> @loaded-scale-info :source-id)]
     (map
      (fn [{:keys [coefs g mos/analysis] :as series}]
        [:div {:key (str coefs)
@@ -943,9 +1189,17 @@
 
 (defn update-search-results!
   [results message]
-  (reset! display-data (vec (reverse (sort-by :g results))))
-  (reset! display-data-page 0)
-  (reset! search-message message))
+  (let [favorites-only? (:favorites-only? @filter-data)
+        results (if favorites-only?
+                  (let [favorite-formulas @favorites]
+                    (filter (fn [series]
+                              (contains? favorite-formulas
+                                         (coefs->formula (:coefs series))))
+                            results))
+                  results)]
+    (reset! display-data (vec (reverse (sort-by :g results))))
+    (reset! display-data-page 0)
+    (reset! search-message message)))
 
 (defn search-by-formula!
   []
@@ -999,6 +1253,34 @@
          "No favorites yet."
          "No favorites found.")))))
 
+(defn- favorite-series-data
+  []
+  (let [favorite-formulas @favorites]
+    (filter (fn [series]
+              (contains? favorite-formulas
+                         (coefs->formula (:coefs series))))
+            @meru-data)))
+
+(defn search-favorites-with-filters!
+  []
+  (let [fd @filter-data
+        generator (when-not (str/blank?
+                             (some-> (:generator-center fd) str str/trim))
+                    (search/parse-generator-filter fd))]
+    (if (and generator (:error generator))
+      (update-search-results! [] (:error generator))
+      (let [results (search/filter-results
+                     (favorite-series-data)
+                     {:generator (when (and generator
+                                            (not (:error generator)))
+                                   generator)
+                      :Ls-pattern (:Ls-pattern fd)
+                      :size (:size fd)})]
+        (update-search-results!
+         results
+         (when (empty? results)
+           "No favorites match these filters."))))))
+
 (defn run-search!
   []
   (case (or (:search-mode @filter-data) :filters)
@@ -1006,9 +1288,14 @@
     :favorites (search-by-favorites!)
     (search-by-filters!)))
 
-(defn filters []
+(defn filters
+  ([] (filters {}))
+  ([{:keys [hide-search-mode? on-search]}]
   (let [fd @filter-data
-        mode (or (:search-mode fd) :filters)
+        mode (if hide-search-mode?
+               :filters
+               (or (:search-mode fd) :filters))
+        search-fn (or on-search run-search!)
         formula-mode? (= :formula mode)
         filters-mode? (= :filters mode)
         units (or (:generator-units fd) :cents)
@@ -1025,7 +1312,13 @@
                       (swap! filter-data assoc key value)
                       (reset! search-message nil))]
     [:div
-     [:div {:style {:display "flex"
+     (when (:favorites-only? fd)
+       [:p {:style {:margin "0 0 8px"
+                    :font-size 12
+                    :color "#666"}}
+        "Showing favorites only."])
+     (when-not hide-search-mode?
+       [:div {:style {:display "flex"
                     :gap 12
                     :margin-bottom 8}}
       [:label {:style {:text-wrap "nowrap"}}
@@ -1051,9 +1344,10 @@
                 :on-change (fn [_]
                              (swap! filter-data assoc :search-mode :formula)
                              (reset! search-message nil))}]
-       " Formula"]]
+       " Formula"]])
 
-     [:div {:style {:display "flex"
+     (when-not hide-search-mode?
+       [:div {:style {:display "flex"
                     :align-items "center"
                     :gap 6
                     :flex-wrap "wrap"
@@ -1107,7 +1401,7 @@
                                           (some-> e .-target .-value)))}]]
       [:span {:style {:font-size 12
                       :color "#666"}}
-       "All fields are optional."]]
+       "All fields are optional."]])
 
      [:div {:style {:display "flex"
                     :align-items "center"
@@ -1195,8 +1489,8 @@
         "Only show selected size"]]]
 
      [:button {:type "button"
-               :on-click (fn [_] (run-search!))}
-      "Search"]]))
+               :on-click (fn [_] (search-fn))}
+      "Search"]])))
 
 (defn favorite-entries
   []
@@ -1274,13 +1568,13 @@
   []
   (let [favorites (mapv
                    (fn [entry]
-                     (let [linked (->> (midi/presets-for-formula (:formula entry))
+                     (let [linked (->> (synth/presets-for-formula (:formula entry))
                                        (sort-by :name))]
                        (assoc entry :presets (mapv :id linked))))
                    (favorite-entries))
         linked (->> favorites
                     (mapcat (fn [favorite]
-                              (midi/presets-for-formula (:formula favorite))))
+                              (synth/presets-for-formula (:formula favorite))))
                     (reduce (fn [acc preset]
                               (assoc acc (:id preset) preset))
                             {})
@@ -1288,7 +1582,7 @@
                     (sort-by :name)
                     vec)]
     {:preset/version 1
-     :presets (midi/presets-by-id linked)
+     :presets (synth/presets-by-id linked)
      :favorites favorites}))
 
 (defn download-favorites!
@@ -1345,17 +1639,12 @@
                   :color "#666"}}
       "Each export contains formula, generator, generator_cents, comments, and saved seeds for every favorite. EDN also includes linked synth presets."]]))
 
-(defn main-loaded []
+(defn paged-data-view
+  []
   (let [max-pages (Math/ceil
                     (/ (count @display-data)
                        display-data-page-size))]
     [:div
-     (filters)
-     (when @search-message
-       [:p {:style {:margin "0 0 8px"
-                    :font-size 13
-                    :color "#b8860b"}}
-        @search-message])
      (when (seq @display-data)
        [:div
         [:div {:style {:padding-top 16}}]
@@ -1375,14 +1664,25 @@
      (data-view (->> @display-data
                      (drop (* @display-data-page
                               display-data-page-size))
-                     (take display-data-page-size)))
-     [favorites-download]]))
+                     (take display-data-page-size)))]))
+
+(defn main-loaded []
+  [:div
+   (filters)
+   (when @search-message
+     [:p {:style {:margin "0 0 8px"
+                  :font-size 13
+                  :color "#b8860b"}}
+      @search-message])
+   [paged-data-view]
+   [favorites-download]])
 
 (defn draw-horogram-canvas!
   [this]
-  (let [{:keys [scales source-id color-mode ls-patterns]} (r/props this)]
+  (let [{:keys [scales source-id color-mode ls-patterns size]
+         :or {size horogram-size}} (r/props this)]
     (when (seq scales)
-      (let [info @midi/loaded-scale-info
+      (let [info @loaded-scale-info
             selected-ring-index (when (and info
                                            (= source-id (:source-id info))
                                            (integer? (:ring-index info)))
@@ -1396,18 +1696,22 @@
                            {:Ls-patterns ls-patterns}))
             ring-border-colors (when selected?
                                  {selected-ring-index
-                                  midi/selected-ring-border-color})
+                                  selected-ring-border-color})
             label-outline-colors (when selected?
                                    {selected-ring-index
-                                    midi/selected-ring-label-outline-color})
+                                    selected-ring-label-outline-color})
             state (horogram/draw-horogram
                    {:id horogram-id
                     :host horogram-host-id
-                    :scales scales
-                    :period 2
+                    :scale-data (mapv (fn [scale]
+                                        {:meta {:period (some-> scale
+                                                                first
+                                                                :bounding-period)}
+                                         :scale scale})
+                                      scales)
                     :title "Meru horogram"
-                    :width horogram-size
-                    :height horogram-size
+                    :width size
+                    :height size
                     :frame-rate 24
                     :base-cell-colors base-colors
                     :ring-border-colors ring-border-colors
@@ -1421,17 +1725,16 @@
                                 ;; scale-data map, unwrap :scale.
                                 (when-let [scale* (or (:scale scale-data)
                                                      scale-data)]
-                                  (midi/set-scale! scale*
-                                                   {:source-id source-id
-                                                    :ring-index index
-                                                    :ring-size (count scale*)})))})
+                                  (load-scale-for-ring! source-id
+                                                        scale*
+                                                        index)))})
             applet (q/get-sketch-by-id horogram-host-id)]
-        (midi/register-horogram! source-id state)
+        (register-horogram! source-id state)
         ;; Keep the loop enabled for updates, but draw promptly first.
         (when applet
           (q/with-sketch applet (q/redraw)))))))
 
-(defn horogram-canvas [{:keys [scales source-id]}]
+(def horogram-canvas
   (r/create-class
    {:component-did-mount
     draw-horogram-canvas!
@@ -1444,23 +1747,28 @@
             {new-scales :scales
              new-source-id :source-id
              new-color-mode :color-mode
-             new-ls-patterns :ls-patterns} (r/props this)]
+             new-ls-patterns :ls-patterns
+             new-size :size} (r/props this)
+            old-size (or (:size (first old-argv)) horogram-size)
+            new-size (or new-size horogram-size)]
         (when (or (not= old-source-id new-source-id)
                   (not (identical? old-scales new-scales))
                   (not= old-color-mode new-color-mode)
-                  (not (identical? old-ls-patterns new-ls-patterns)))
+                  (not (identical? old-ls-patterns new-ls-patterns))
+                  (not= old-size new-size))
           (draw-horogram-canvas! this))))
     :component-will-unmount
     (fn [this]
-      (midi/unregister-horogram! (:source-id (r/props this)))
+      (unregister-horogram! (:source-id (r/props this)))
       (horogram/close-horogram! horogram-id))
     :reagent-render
-    (fn [_]
+    (fn [props]
+      (let [size (or (:size props) horogram-size)]
       [:div {:id horogram-host-id
              :style {:position "relative"
                      :z-index 1
-                     :width horogram-size
-                     :height horogram-size}}])}))
+                     :width size
+                     :height size}}]))}))
 
 (defn horogram-loader []
   [:div {:style {:position "absolute"
@@ -1485,17 +1793,20 @@
                 :color "#666"}}
     "Generating horogram..."]])
 
-(defn horogram-area [{:keys [scales source-id color-mode ls-patterns]}]
+(defn horogram-area
+  [{:keys [scales source-id color-mode ls-patterns size]
+    :or {size horogram-size}}]
   [:div {:style {:position "relative"
-                 :width horogram-size
-                 :height horogram-size}}
+                 :width size
+                 :height size}}
    [horogram-loader]
    (when (seq scales)
-     [horogram-canvas {:key (str source-id)
+     [horogram-canvas {:key (str source-id "-" size)
                        :scales scales
                        :source-id source-id
                        :color-mode color-mode
-                       :ls-patterns ls-patterns}])])
+                       :ls-patterns ls-patterns
+                       :size size}])])
 
 (defn convergence-note
   [{:keys [status index limit message]}]
@@ -1516,7 +1827,8 @@
     nil))
 
 (defn recurrent-series-controls
-  [{:keys [series]}]
+  [{:keys [series show-extra-controls?]
+    :or {show-extra-controls? true}}]
   (let [initial-coefs (:coefs series)
         initial-max-lag (coefs-max-lag initial-coefs)
         formula (when initial-coefs (coefs->formula initial-coefs))
@@ -1722,7 +2034,8 @@
            [heart-icon {:size 20
                         :filled? current-favorite?
                         :color heart-color}]]]
-         (when (some scale-has-duplicates? (:scales series))
+         (when (and show-extra-controls?
+                    (some scale-has-duplicates? (:scales series)))
            [:p {:style {:margin "4px 0 0"
                         :font-size 11
                         :color "#666"}}
@@ -1737,28 +2050,29 @@
                         :font-size 12
                         :color "red"}}
             @error])
-         [:div {:style {:margin-top 10
-                        :padding-top 8
-                        :border-top "1px solid #eee"
-                        :display "flex"
-                        :align-items "center"
-                        :gap 12
-                        :flex-wrap "wrap"}}
-          [:label {:style {:font-size 13
-                           :display "inline-flex"
-                           :align-items "center"
-                           :gap 4}}
-           [:input {:type "checkbox"
-                    :checked (= :fun (:color-mode series))
-                    :on-change (fn [event]
-                                 (swap! selected-horogram assoc
-                                        :color-mode
-                                        (if (.. event -target -checked)
-                                          :fun
-                                          :ls-pattern)))}]
-           "Fun colors mode"]
-          [:span {:style {:font-size 11 :color "#666"}}
-           "Default colors follow the MOS L/s pattern."]]
+         (when show-extra-controls?
+           [:div {:style {:margin-top 10
+                          :padding-top 8
+                          :border-top "1px solid #eee"
+                          :display "flex"
+                          :align-items "center"
+                          :gap 12
+                          :flex-wrap "wrap"}}
+            [:label {:style {:font-size 13
+                             :display "inline-flex"
+                             :align-items "center"
+                             :gap 4}}
+             [:input {:type "checkbox"
+                      :checked (= :fun (:color-mode series))
+                      :on-change (fn [event]
+                                   (swap! selected-horogram assoc
+                                          :color-mode
+                                          (if (.. event -target -checked)
+                                            :fun
+                                            :ls-pattern)))}]
+             "Fun colors mode"]
+            [:span {:style {:font-size 11 :color "#666"}}
+             "Default colors follow the MOS L/s pattern."]])
          (when (:recurrent-series series)
            [:div {:style {:margin-top 6}}
             [:button {:type "button"
@@ -1860,7 +2174,7 @@
 
 (defn selected-scl-scale
   [series]
-  (let [info @midi/loaded-scale-info
+  (let [info @loaded-scale-info
         source-id [(:coefs series) (:g series)]
         ring-index (:ring-index info)]
     (when (and info
@@ -1913,62 +2227,84 @@
                    :color "#b8860b"}}
        "This ring contains duplicate notes, consider using another seed or increasing the start index."])))
 
-(defn horogram-modal []
+(defn horogram-formula-title
+  [{:keys [series show-favorite? show-share?]}]
+  (let [formula (when-let [coefs (:coefs series)]
+                  (coefs->formula coefs))]
+    [:div {:style {:display "flex"
+                   :align-items "center"
+                   :gap 8}}
+     [:h3 {:style {:margin 0}} formula]
+     (when show-favorite?
+       [favorite-toggle-button formula])
+     (when show-share?
+       [share-formula-button series])]))
+
+(defn horogram-generator-summary
+  [{:keys [g total-rings]}]
+  [:span {:style {:font-size 14}}
+   (format "g = %s...  %s c%s"
+           (round2 4 g)
+           (round2 2 (conv/ratio->cents g))
+           (if total-rings
+             (format "  %d MOS" total-rings)
+             ""))])
+
+(defn horogram-detail
+  [{:keys [series]}]
   (let [{:keys [coefs g scales total-rings generating?
-                color-mode ls-patterns] :as series} @selected-horogram
+                color-mode ls-patterns]} series
         source-id [coefs g]
         formula (when coefs (coefs->formula coefs))]
+    [:div
+     [:div {:style {:display "flex"
+                    :justify-content "space-between"
+                    :align-items "center"
+                    :gap 16
+                    :margin-bottom 8
+                    :padding-right 24}}
+      [horogram-formula-title {:series series
+                               :show-favorite? true
+                               :show-share? true}]
+      [horogram-generator-summary series]]
+     [:div {:style {:margin "0 0 8px"
+                    :font-size 13}}
+      [loaded-scale-status source-id]]
+     ^{:key formula} [formula-synth-links formula]
+     [:p {:style {:margin "0 0 8px"
+                  :font-size 13
+                  :color "#666"}}
+      "Click a colored cell in a ring to load its scale into MIDI."]
+     (when (and total-rings (> total-rings horogram-notice-threshold))
+       [:p {:style {:margin "0 0 8px"
+                    :font-size 13
+                    :color "#666"}}
+        (if (> total-rings max-horogram-rings)
+          (str "Showing the first " max-horogram-rings " of " total-rings " MOS rings.")
+          (str "This series has " total-rings " MOS rings."))])
+     [selected-ring-duplicate-warning series]
+     (if (or generating? (seq scales))
+       [horogram-area {:scales scales
+                       :source-id source-id
+                       :color-mode color-mode
+                       :ls-patterns ls-patterns}]
+       [:p "No MOS scales available for this series."])
+     [selected-ring-duplicate-warning series]
+     [scl-download-control {:series series}]
+     ^{:key (str source-id)} [recurrent-series-controls
+                              {:series series}]
+     [formula-comments formula]]))
+
+(defn horogram-modal
+  []
+  (let [series @selected-horogram]
     (modal/modal
      {:open? (boolean series)
       :close-fn (fn [] (reset! selected-horogram nil))
       :max-width "640px"
       :children
       (when series
-        [:div
-         [:div {:style {:display "flex"
-                        :justify-content "space-between"
-                        :align-items "center"
-                        :gap 16
-                        :margin-bottom 8
-                        :padding-right 24}}
-          [:div {:style {:display "flex"
-                         :align-items "center"
-                         :gap 8}}
-           [:h3 {:style {:margin 0}} formula]
-           [favorite-toggle-button formula]
-           [share-formula-button series]]
-          [:span {:style {:font-size 14}}
-           (str "g = " (round2 4 g) "...  "
-                (round2 2 (conv/ratio->cents g)) "c"
-                (when total-rings
-                  (str "  " total-rings " MOS")))]]
-         [:div {:style {:margin "0 0 8px"
-                        :font-size 13}}
-          [midi/loaded-scale-status source-id]]
-         ^{:key formula} [formula-synth-links formula]
-         [:p {:style {:margin "0 0 8px"
-                      :font-size 13
-                      :color "#666"}}
-          "Click a ring to load its scale into MIDI."]
-         (when (and total-rings (> total-rings horogram-notice-threshold))
-           [:p {:style {:margin "0 0 8px"
-                        :font-size 13
-                        :color "#666"}}
-            (if (> total-rings max-horogram-rings)
-              (str "Showing the first " max-horogram-rings " of " total-rings " MOS rings.")
-              (str "This series has " total-rings " MOS rings."))])
-         [selected-ring-duplicate-warning series]
-         (if (or generating? (seq scales))
-           [horogram-area {:scales scales
-                           :source-id source-id
-                           :color-mode color-mode
-                           :ls-patterns ls-patterns}]
-           [:p "No MOS scales available for this series."])
-         [selected-ring-duplicate-warning series]
-         [scl-download-control {:series series}]
-         ^{:key (str source-id)} [recurrent-series-controls
-                                  {:series series}]
-         [formula-comments formula]])})))
+        [horogram-detail {:series series}])})))
 
 (defn main []
   (r/create-class

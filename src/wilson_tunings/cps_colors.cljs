@@ -1,13 +1,12 @@
 (ns wilson-tunings.cps-colors
-  (:require [goog.string :as gstr]
-            [goog.string.format]
-            ["react-color" :refer [ChromePicker]]
+  (:require ["react-color" :refer [ChromePicker]]
             ["color-blend" :as blend]
             ["rgb2hex" :as rgb2hex]
             [erv.cps.core :as cps]
             [reagent.core :as r]
             [clojure.set :as set]
-            [clojure.string :as str]))
+            [clojure.string :as str]
+            [wilson-tunings.utils :refer [format]]))
 
 (defn factor-names [total-factors]
   (map (comp keyword js/String.fromCharCode)
@@ -24,11 +23,11 @@
 (defonce selected-blend-mode (r/atom "multiply"))
 
 (defn get-color-string [color]
-  (gstr/format "rgba(%s, %s,  %s, %s)"
-               (get color "r")
-               (get color "g")
-               (get color "b")
-               (get color "a" 1)))
+  (format "rgba(%s, %s,  %s, %s)"
+          (get color "r")
+          (get color "g")
+          (get color "b")
+          (get color "a" 1)))
 
 (defn rgb->hex [color]
   (rgb2hex (get-color-string color)))

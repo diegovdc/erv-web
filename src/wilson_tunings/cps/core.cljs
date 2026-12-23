@@ -4,7 +4,6 @@
    [clojure.math.combinatorics :as combo]
    [clojure.set :as set]
    [clojure.string :as str]
-   [com.gfredericks.exact :as e]
    [erv.cps.core :as cps]
    [erv.scale.core :as scale]
    [erv.scale.scl :as scl]
@@ -14,16 +13,10 @@
    [time-time.dynacan.players.gen-poly :as gp]
    [wilson-tunings.cps.analysis :as cps-analysis]
    [wilson-tunings.cps.common :refer [scale-table]]
+   [wilson-tunings.cps-inputs :as cps-inputs]
    [wilson-tunings.state :refer [state]]
    [wilson-tunings.utils :refer [y-space]]))
 
-(defn parse-factors [factors]
-  (-> factors (str/split #",")
-      (->> (map (comp js/Number str/trim))
-           (remove #(or (= % nil?)
-                        (= % 0)
-                        (js/Number.isNaN %)))
-           sort)))
 (defn parse-degrees [degrees]
   (-> degrees (str/split #",")
       (->> (map (comp js/Number str/trim))
@@ -36,40 +29,6 @@
                                    (= % 0)
                                    (js/Number.isNaN %)))))]
     (or (seq durs) [1])))
-
-(defn dedupe-scale* [scale]
-  (->>  scale
-        (group-by :bounded-ratio)
-        (map (fn [[_ notes]]
-               (let [sets (map :set notes)
-                     archi-sets (map :archi-set notes)]
-                 (-> notes first
-                     ;; (dissoc :set :archi-set)
-                     (assoc :sets (set sets)
-                            :archi-sets (set archi-sets))))))
-        (sort-by :bounded-ratio)
-        (into [])))
-
-(defn dedupe-scale [cps]
-  (let [updated-cps (update cps :scale dedupe-scale*)]
-    (println "deduping" (= (:scale cps) (:scale updated-cps)))
-    (if (= (:scale cps) (:scale updated-cps))
-      cps
-      (assoc-in updated-cps [:meta :cps/deduped?] true))))
-
-(comment
-  (-> @state :cps/cps-scale :scale
-      dedupe-scale*))
-
-(defn get-scale-data [set-size factors period]
-  (let [gens (parse-factors factors)]
-    (dedupe-scale (cps/make (int set-size) gens
-                            :period period
-                            :norm-fac (->> gens
-                                           sort
-                                           reverse
-                                           (take (int set-size))
-                                           (apply *))))))
 
 (defn make-tidal-scale [scale-data]
   (let [scale (scale-data :scale)
@@ -124,7 +83,7 @@
         degrees (->> @player :degrees parse-degrees)
         current-deg (->> @player :current-degree)
         shared-factors 2]
-    (get-rand-note scale degrees current-deg shared-factors)))
+    (get-rand-degree scale degrees current-deg shared-factors)))
 
 (def synth (.toDestination (Tone/Synth.)))
 
@@ -263,34 +222,23 @@
    [:small "This is a work in progress, currenlty focusing on creating scales for use on Tidal Cycles."]
    [:form
     [:h2 "Input:"]
-    [:label [:span "Factors" [:small " (comma separated numbers, prefably prime or co-prime)"]]
-     [:input {:style {:display "block"}
-              :placeholder "1,3,5,7"
-              :value (@state :factors)
-              :on-change #(swap! state assoc :factors (-> % .-target .-value))}]]
-    [:label [:span "Set size" [:small " (determines the number of degrees in the scale)"]]
-     [:input {:style {:display "block"}
-              :placeholder "2"
-              :type "number"
-              :value (@state :set-size)
-              :on-change #(swap! state assoc :set-size (-> % .-target .-value))}]]
-    [:label [:span "Period" [:small " (harmonic at which the scale repeats - use 2 for octave"]]
-     [:input {:style {:display "block"}
-              :placeholder "2"
-              :type "number"
-              :value (@state :period)
-              :min "1"
-              :on-change #(swap! state assoc :period (-> % .-target .-value js/Number))}]]
+    [cps-inputs/inputs
+     {:factors (@state :factors)
+      :set-size (@state :set-size)
+      :period (@state :period)
+      :on-factors-change #(swap! state assoc :factors %)
+      :on-set-size-change #(swap! state assoc :set-size %)
+      :on-period-change #(swap! state assoc :period %)}]
     [:button
      {:on-click #(let [{:keys [factors set-size period]} @state]
                    (js/console.log @state)
                    (.preventDefault %)
-                   (when (and (> (count factors) 0)
-                              (> (count set-size) 0)
-                              (> period 1))
-                     (let [scale-data (get-scale-data set-size
-                                                      factors
-                                                      period)]
+                   (when (cps-inputs/valid-inputs? set-size
+                                                   factors
+                                                   period)
+                     (let [scale-data (cps-inputs/generate set-size
+                                                           factors
+                                                           period)]
                        (swap! state assoc :cps/cps-scale scale-data)
                        (swap! player assoc :min-shared-factors 0))))}
      "Generate CPS"]]

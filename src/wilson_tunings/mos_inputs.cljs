@@ -1,0 +1,36 @@
+(ns wilson-tunings.mos-inputs
+  (:require [erv.mos.core :as mos]))
+
+(defn inputs
+  [{:keys [period generator on-period-change on-generator-change
+           period-read-only? period-help nil-on-empty-generator?]
+    :or {period-read-only? false
+         period-help " (determines the number of degrees in the scale)"
+         nil-on-empty-generator? false}}]
+  [:div
+   [:label [:span "Period" [:small period-help]]
+    [:input (cond-> {:class "wt__mos-form-input"
+                     :placeholder "12"
+                     :read-only period-read-only?
+                     :value period}
+              period-read-only?
+              (assoc :style {:background "#eee" :cursor "default"})
+              (not period-read-only?)
+              (assoc :on-change (fn [event]
+                                  (on-period-change
+                                   (-> event .-target .-value js/Number)))))]]
+   [:label [:span "Generator"]
+    [:input {:class "wt__mos-form-input"
+             :placeholder "4"
+             :value (or generator "")
+             :on-change (fn [event]
+                          (let [value (-> event .-target .-value)]
+                            (on-generator-change
+                             (if (and nil-on-empty-generator?
+                                      (empty? value))
+                               nil
+                               (js/Number value)))))}]]])
+
+(defn generate
+  [period generator]
+  (mos/make-mos (int period) (int generator)))

@@ -1,27 +1,29 @@
 (ns wilson-tunings.mos
   (:require
    [clojure.string :as str]
-   [erv.mos.mos :as mos]
-   [erv.mos.submos :as submos]
-   [goog.string :refer [format]]
+   [erv.mos.core :as mos]
+   [erv.mos.degrees :as degrees]
    [reitit.frontend.easy :as rtfe]
    [wilson-tunings.marwa :as marwa]
-   [wilson-tunings.state :refer [state]]))
+   [wilson-tunings.mos-inputs :as mos-inputs]
+   [wilson-tunings.state :refer [state]]
+   [wilson-tunings.utils :refer [format]]))
 
 (defn calculate-mos [state]
-  (let [state-map @state]
-    (swap! state assoc :mos/mos
-           (mos/make-mos (int (state-map :mos/period))
-                         (int (state-map :mos/generator))))))
+  (let [state-map @state
+        data (mos-inputs/generate (state-map :mos/period)
+                                  (state-map :mos/generator))]
+    (swap! state assoc :mos/mos data)
+    data))
 
 (defn calculate-sub-mos [i state]
   (let [state-map @state
         selected-mos (nth (state-map :mos/mos) i)]
     (swap! state assoc
            :mos/selected-mos selected-mos
-           :mos/submos-data (submos/make-all-submos selected-mos
-                                                    (int (state-map :mos/generator))
-                                                    (state-map :mos/mos)))))
+           :mos/submos-data (mos/make-all (int (state-map :mos/generator))
+                                          selected-mos
+                                          (state-map :mos/mos)))))
 
 (defn render-mos-table [state mos]
   (let [unit (->> mos first (apply +) (/ 500) Math/round)]
@@ -60,10 +62,10 @@
 
 (defn order-submos-using-generator-strategy
   "Attemps to order the submos modes with the generator
-   by using the `mos/get-mos-points` function"
+   by using the `degrees/get-mos-points` function"
   [generator submos]
   (let [submos-size (count submos)
-        indexes (drop-last 1 (mos/get-mos-points submos-size  generator))
+        indexes (drop-last 1 (degrees/get-mos-points submos-size generator))
         res (map #(nth submos %) indexes)]
     (if (= (count res) submos-size) res submos)))
 
@@ -169,16 +171,11 @@
     "Developed by: " [:a {:href "https://echoic.space"} "Diego Villaseñor"] " with guidance by Kraig Grady and Billy Stiltner. "
     [:a {:href "https://github.com/diegovdc/erv-web"} "Source code"]]
    [:div {:class "wt__mos-form"}
-    [:label [:span "Period" [:small " (determines the number of degrees in the scale)"]]
-     [:input {:class "wt__mos-form-input"
-              :placeholder "12"
-              :value (@state :mos/period)
-              :on-change #(swap! state assoc :mos/period (-> % .-target .-value js/Number))}]]
-    [:label [:span "Generator"]
-     [:input {:class "wt__mos-form-input"
-              :placeholder "4"
-              :value (@state :mos/generator)
-              :on-change #(swap! state assoc :mos/generator (-> % .-target .-value js/Number))}]]
+    [mos-inputs/inputs
+     {:period (@state :mos/period)
+      :generator (@state :mos/generator)
+      :on-period-change #(swap! state assoc :mos/period %)
+      :on-generator-change #(swap! state assoc :mos/generator %)}]
     [:button {:class "wt__mos-form-button"
               :style {:margin-top 5}
               :on-click #(calculate-mos state)} "Calculate"]]

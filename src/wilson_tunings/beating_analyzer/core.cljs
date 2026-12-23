@@ -3,13 +3,12 @@
    ["tone" :as Tone]
    [clojure.string :as str]
    [erv.beating-analyzer.v1 :as ba]
-   [erv.cps.core :refer [format]]
    [erv.utils.exact :as eu :refer [parse-ratios]]
    [re-frame.core :as rf]
    [wilson-tunings.beating-analyzer.synths :as bas]
    [wilson-tunings.modal :refer [modal]]
    [wilson-tunings.synthesis :as wt.s]
-   [wilson-tunings.utils :refer [parse-integers]]))
+   [wilson-tunings.utils :refer [format parse-integers]]))
 
 (def ^:private preset-scales
   (->> [{:name "Meta-meantone (Wilson)"

@@ -1,7 +1,7 @@
 (ns wilson-tunings.meru-catalog.search
   (:require
    [clojure.string :as str]
-   [erv.mos.v3.core :as mos]
+   [erv.mos.ratios :as mos]
    [erv.utils.conversions :as conv]
    [erv.utils.core :refer [round2]]
    [erv.utils.exact :as exact]))
@@ -327,7 +327,7 @@
 (defn build-mos-analysis
   [g]
   (let [generator (exact/rationalize (round2 3 g))]
-    (->> (mos/gen->mos-ratios generator 2 :max-len 100)
+    (->> (mos/gen->scale-data-vec generator 2 :max-len 100)
          (map (comp analysis-from-meta :meta))
          (sort-by :size)
          vec)))

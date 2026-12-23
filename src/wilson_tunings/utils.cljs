@@ -1,5 +1,15 @@
 (ns wilson-tunings.utils
-  (:require [reitit.frontend.easy :as rfe]))
+  (:require [goog.string :as gstr]
+            [goog.string.format]
+            [reitit.frontend.easy :as rfe]))
+
+(defn format
+  "Clojure-style format string for ClojureScript.
+
+  Delegates to `goog.string/format`, which supports the common printf
+  specifiers used by `clojure.core/format` in this app."
+  [fmt & args]
+  (apply gstr/format fmt args))
 
 (defn href
   "Return relative url for given route. Url can be used in HTML links."

@@ -1,0 +1,220 @@
+(ns wilson-tunings.player
+  "Performance bridge between MIDI input, synth audio, and runtime visualizers."
+  (:require
+   [erv.cps.core :as cps]
+   [erv.scale.core :as scale]
+   [reagent.core :as r]
+   [shadow.resource :as resource]
+   [wilson-tunings.midi :as midi]
+   [wilson-tunings.modal :as modal]
+   [wilson-tunings.runtime :as runtime]
+   [wilson-tunings.synth :as synth]))
+
+(defonce settings-open?
+  (r/atom false))
+
+(defonce velocity-range
+  (r/atom 0.5))
+
+(defn midi-note->frequency
+  [note-number]
+  (* 440 (Math/pow 2 (/ (- note-number 69) 12))))
+
+(def degree-zero-midi-note
+  runtime/degree-zero-midi-note)
+
+(def base-frequency
+  (midi-note->frequency degree-zero-midi-note))
+
+(def test-scale
+  (:scale (cps/make 2 [1 3 5 7])))
+
+(defn scale->scale-data
+  [scale]
+  {:meta {:period (some-> scale first :bounding-period)}
+   :scale scale})
+
+(when (nil? @runtime/scale-context)
+  (runtime/set-scale!
+   {:context [(scale->scale-data test-scale)]
+    :active-scale 0}))
+
+(defn note->frequency
+  [note-number]
+  (let [scale* @runtime/player-scale]
+    (if (seq scale*)
+      (scale/deg->freq scale*
+                       base-frequency
+                       (- note-number degree-zero-midi-note))
+      (midi-note->frequency note-number))))
+
+(defn scaled-velocity
+  [velocity]
+  (let [range* (max 0 (min 1 @velocity-range))
+        velocity* (max 0 (min 1 velocity))]
+    (+ (- 1 range*) (* range* velocity*))))
+
+(defn note-on!
+  [note-number velocity]
+  (let [frequency (note->frequency note-number)]
+    (synth/note-on! note-number frequency (scaled-velocity velocity))
+    (runtime/note-started! note-number velocity)))
+
+(defn note-off!
+  [note-number]
+  (synth/note-off! note-number)
+  (runtime/note-ended! note-number))
+
+(defn install-midi-handlers!
+  "Register this namespace's note handlers with the MIDI input layer."
+  []
+  (midi/set-note-handler! {:note-on note-on!
+                           :note-off note-off!}))
+
+(defn enable!
+  "Start audio and enable MIDI in the same user gesture."
+  []
+  (install-midi-handlers!)
+  (midi/enable! (synth/start!)))
+
+(defn play-test-note!
+  []
+  (-> (synth/start!)
+      (.then (fn []
+               (note-on! 60 0.8)
+               (js/setTimeout (fn [] (note-off! 60)) 500)))
+      (.catch (fn [error]
+                (js/console.error error)
+                (swap! midi/status assoc
+                       :state :error
+                       :error (or (.-message error) (str error)))))))
+
+(defn velocity-range-control
+  []
+  (let [range* @velocity-range]
+    [:label {:style {:display "block"
+                     :margin-bottom 8
+                     :font-size 13}}
+     "MIDI velocity range: "
+     [:input {:type "range"
+              :min 0
+              :max 1
+              :step 0.01
+              :value range*
+              :on-change (fn [event]
+                           (reset! velocity-range
+                                   (js/parseFloat (.. event -target -value))))}]
+     [:span {:style {:margin-left 8}}
+      (str (.toFixed range* 2))]
+     [:div {:style {:font-size 11 :color "#666"}}
+      "0 = max amplitude always; 1 = full MIDI velocity range"]]))
+
+(defn settings-panel
+  []
+  (let [{:keys [state inputs error]} @midi/status]
+    [:div
+     [:p "Connect a MIDI controller, enable MIDI, then play some notes."]
+     [:p
+      [:button {:type "button"
+                :disabled (= state :enabling)
+                :on-click (fn [_] (enable!))}
+       (case state
+         :enabling "Enabling..."
+         :enabled "Refresh MIDI inputs"
+         "Enable MIDI")]]
+     (when error
+       [:p {:style {:color "red"}}
+        "Error: " error])
+     (when (= state :enabled)
+       [:div
+        [:p "MIDI is enabled."]
+        (if (seq inputs)
+          [:div
+           [:p "Inputs:"]
+           (into [:ul]
+                 (for [input-name inputs]
+                   [:li {:key input-name} input-name]))]
+          [:p "No MIDI inputs detected. Connect a controller and click \"Refresh MIDI inputs\"."])])
+     [:div {:style {:margin-top 20}}
+      [:h2 "Performance"]
+      [velocity-range-control]]
+     [:div {:style {:margin-top 20}}
+      [:h2 "Synth (MonoSynth)"]
+      [synth/synth-controls]]
+     [:p
+      [:button {:type "button"
+                :on-click (fn [_] (play-test-note!))}
+       "Test note"]]
+     [:div {:style {:margin-top 20}}
+      [:h2 "Presets"]
+      [synth/preset-management]]]))
+
+(defn piano-icon
+  []
+  [:img {:src (str "data:image/svg+xml;charset=utf-8,"
+                   (js/encodeURIComponent (resource/inline "./midi-piano-icon.svg")))
+         :width 56
+         :height 42
+         :alt ""}])
+
+(defn settings-button
+  []
+  (let [enabled? (= :enabled (:state @midi/status))
+        label (if enabled? "MIDI settings (MIDI enabled)" "MIDI settings")]
+    [:button {:type "button"
+              :aria-label label
+              :title label
+              :on-click (fn [_] (reset! settings-open? true))
+              :style {:position "fixed"
+                      :top 8
+                      :right 8
+                      :z-index 1000
+                      :padding 0
+                      :border "none"
+                      :background "transparent"
+                      :cursor "pointer"
+                      :line-height 0}}
+     [piano-icon]
+     (when enabled?
+       [:span {:aria-hidden "true"
+               :title "MIDI enabled"
+               :style {:position "absolute"
+                       :top 3
+                       :right 3
+                       :width 11
+                       :height 11
+                       :border-radius "50%"
+                       :background-color "lightgreen"
+                       :border "1px solid #1e001e"
+                       :box-sizing "border-box"
+                       :pointer-events "none"}}])]))
+
+(defn settings-modal
+  []
+  (let [open? @settings-open?]
+    [modal/modal
+     {:open? open?
+      :close-fn (fn [] (reset! settings-open? false))
+      :max-width "640px"
+      :z-index 1100
+      :stop-propagation? true
+      :children
+      (when open?
+        [:div
+         [:h2 {:style {:margin-top 0}} "MIDI Settings"]
+         [settings-panel]])}]))
+
+(defn test-page
+  []
+  (let [scale* @runtime/player-scale]
+    [:div
+     [:h1 "MIDI Test"]
+     [:p (if (seq scale*)
+           (str "Current scale: " (count scale*) " degrees. "
+                "MIDI note " degree-zero-midi-note " is degree 0; "
+                "base frequency " (Math/round base-frequency) " Hz.")
+           "No scale loaded.")]
+     [settings-panel]]))
+
+(install-midi-handlers!)
+(synth/set-on-reset! runtime/clear-active-notes!)

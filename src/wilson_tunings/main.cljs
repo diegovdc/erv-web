@@ -3,7 +3,7 @@
    [re-frame.core :as rf]
    [reagent.dom :as dom]
    [taoensso.timbre :as timbre]
-   [wilson-tunings.midi :as midi]
+   [wilson-tunings.player :as player]
    [wilson-tunings.router.routes :as routes]
    [wilson-tunings.router.setup :as router.setup]
    [wilson-tunings.state :refer [state]]
@@ -16,8 +16,8 @@
     [:div
      (when current-route
        [(-> current-route :data :view)])
-     [midi/midi-settings-button]
-     [midi/midi-settings-modal]]))
+     [player/settings-button]
+     [player/settings-modal]]))
 
 (defn ^:dev/after-load start
   ([] (start "wilson-tunings-calculator"))
@@ -25,6 +25,7 @@
    (rf/clear-subscription-cache!)
    (let [root-el (.getElementById js/document element-id)
          _router (router.setup/init! routes/routes)]
+     (player/install-midi-handlers!)
      #_(dom/unmount-component-at-node root-el)
      (dom/render [root-component] root-el))))
 
