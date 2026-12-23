@@ -27,12 +27,13 @@ Scale transformers are composable and can be called recursively, they are basica
   - [ ] =mos/make=
   - [ ] =submos/make-all= (eventually one can get to vectors of degrees... interface needs work for user friendliness)
   - [ ] =marwa/all-permutations= (also needs interface work)
-  - [ ] custom user defined degrees
-  - [ ] =rotate-degrees= doesn't yet exist but should, this in turn would take inputs from any of the above
+  - [ ] custom user defined degrees (Select degrees): takes a text input list of degrees to keep
+  - [ ] =rotate-degrees= doesn't yet exist but should, this in turn would take inputs from any of the above (deferred for now)
     - [ ] seems like in the UI (see [[#ui-plan]]) it should appear a control of the previous transformations
 - [ ] =rotate-scale= generates different modes of a give scale
-- [ ] add/remove note: not quite implemented yet, but partially used in the cs tool page. A user should be able to add a note either as cents or as a ratio, as an edo step.[fn:2]
-- [ ] =normalize-scale= not implemented yet, rotates a scale to a specific degree, making it the 1/1)
+- [ ] Add notes: textarea accepting one or several notes. Values can be ratios/floats or cents values written like =700c=, and are absolute from 1/1. Added notes are reduced into the current period, sorted, and deduplicated against existing notes. (Partially used in the cs tool page.)[fn:2]
+- [ ] Remove degrees: takes a text input list of degrees to remove.
+- [ ] =normalize-scale= not implemented yet, rotates a scale to a specific degree, making it the 1/1. The user can select a note in the tuning or enter a custom ratio or cents value; divide the scale ratios by that value and call =ratios->scale=, preserving the current period.
 *** Editing tunings and scale transformations
 :PROPERTIES:
 :CUSTOM_ID: editing-scale-transformations
@@ -80,6 +81,8 @@ Although I am still not completely clear about how this should work, the UI shou
     - [ ] Or can browser open a pop up window that is controlled by the state of the other window?
       - [ ] Will this lead to good UX?
 - [ ] A user should be able add, edit or delete transformations, see [[#editing-scale-transformations]] for the implications of these operations.
+  - [ ] Each transformation is created as a step of its own type. A step cannot be switched to a different transformation type (at least for now).
+  - [ ] Adding a step opens a popup to choose the transformation type; the type is shown read-only in the step.
 - [ ] Transformations should open a popup or show a new view (not sure) where they can configure the transformations (available for add and edit operations).
 - [ ] A user should be able to see the list of transformations, in order and open any one to edit. In the list they should be able to see relevant data and controls of the transformations:
   - [ ] for MOS: generator (degrees) and period (scale size) and selected MOS pattern and degrees to be selected for the subscale. They should be able to rotate the degrees to apply the selection to different notes fo the scale.
@@ -130,6 +133,7 @@ There's quite a bit of debt in this project.
 - [ ] Updating dependencies (including reagent and re-frame).
 - [ ] Adding unit tests for at the most fundamental things (i.e. the edges of the program) and for the things that are most transcendental for implementing and developing the editor in the future.
   This may imply refactoring of the different tools structure.
+- [ ] Ratio parsing consolidation: the library has (or had) a ratio-parsing helper; generator inputs should use that same helper instead of duplicating parsing logic. Ensure there is only one, most-robust ratio parser.
 - [ ] refactoring the midi namespace is necessary, as there is a lot of coupling there with the horogram rendering logic.
   - [ ] Visualizers  should be their own components. The same with synths. MIDI should also be decoupled.
 - [ ] We need to decide which parts of the UI should be componentized (e.g. scale/tuning generators) and how.

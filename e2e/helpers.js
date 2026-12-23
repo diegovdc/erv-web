@@ -34,9 +34,14 @@ async function useEdo(page, options = {}) {
   )).toBeVisible();
 }
 
+async function addStep(page, typeLabel) {
+  await page.getByRole('button', { name: '+ Add new step' }).click();
+  await page.getByRole('button', { name: typeLabel, exact: true }).click();
+}
+
 async function prepareTransformer(page) {
   await useEdo(page, { divisions: 12, period: 1200 });
-  await page.getByRole('button', { name: '+ Add new step' }).click();
+  await addStep(page, 'MOS transformation');
   await page.locator('.wt__mos-form')
     .getByLabel('Generator', { exact: true })
     .fill('5');
@@ -51,5 +56,6 @@ module.exports = {
   chooseGenerator,
   generateEdo,
   useEdo,
+  addStep,
   prepareTransformer,
 };

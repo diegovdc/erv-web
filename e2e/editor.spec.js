@@ -3,6 +3,8 @@ const {
   openEditor,
   chooseGenerator,
   generateEdo,
+  useEdo,
+  addStep,
   prepareTransformer,
 } = require('./helpers');
 
@@ -10,9 +12,18 @@ test.beforeEach(async ({ page }) => {
   await openEditor(page);
 });
 
-test('generator menu exposes EDO, Ratio MOS, CPS, and Meru', async ({ page }) => {
+test('generator menu exposes every generator type', async ({ page }) => {
   await expect(page.locator('#editor-generator-type option'))
-    .toHaveText(['EDO', 'Ratio MOS', 'CPS', 'Meru']);
+    .toHaveText([
+      'EDO',
+      'Ratio MOS',
+      'CPS',
+      'Custom (ratios->scale)',
+      'Tritriadic',
+      'Cross-set',
+      'Diamond',
+      'Meru',
+    ]);
   await expect(page.locator('#editor-generator-type option[value="mos"]'))
     .toHaveCount(0);
 });
@@ -80,6 +91,175 @@ test('CPS preview controls load the preview without committing early', async ({ 
     'CPS set 2 · [1, 3, 5, 7] · period 2 · 6 notes',
     { exact: true },
   )).toBeVisible();
+});
+
+test('Custom ratios mix integers and fractions without adding 1/1', async ({ page }) => {
+  await chooseGenerator(page, 'custom-ratios');
+  const modal = page.locator('[data-wilson-modal]');
+
+  await expect(modal.getByLabel('Ratios', { exact: true })).toHaveValue('1, 3, 5/4');
+  await expect(modal.getByLabel('Period', { exact: true })).toHaveValue('2');
+
+  await modal.getByLabel('Ratios', { exact: true }).fill('3 5/4');
+  await modal.getByRole('button', { name: 'Generate Custom' }).click();
+
+  await expect(modal.locator('table tbody tr')).toHaveCount(2);
+  await expect(modal.locator('table tbody')).not.toContainText('1.000000');
+
+  await modal.getByRole('button', { name: 'Use this scale' }).click();
+  await expect(page.getByText(
+    'Custom (ratios->scale) 3 5/4 · period 2 · 2 notes',
+    { exact: true },
+  )).toBeVisible();
+});
+
+test('Tritriadic generates its default seven-note scale', async ({ page }) => {
+  await chooseGenerator(page, 'tritriadic');
+  const modal = page.locator('[data-wilson-modal]');
+
+  await expect(modal.getByLabel('Triad ratios', { exact: true })).toHaveValue('1, 7/6, 3/2');
+  await expect(modal.getByLabel('Period', { exact: true })).toHaveValue('2');
+  await modal.getByRole('button', { name: 'Generate Tritriadic' }).click();
+
+  await expect(modal.locator('table tbody tr')).toHaveCount(7);
+  await modal.getByRole('button', { name: 'Use this scale' }).click();
+  await expect(page.getByText(
+    'Tritriadic 1, 7/6, 3/2 · period 2 · 7 notes',
+    { exact: true },
+  )).toBeVisible();
+});
+
+test('Cross-set generates the default three-set scale', async ({ page }) => {
+  await chooseGenerator(page, 'cross-set');
+  const modal = page.locator('[data-wilson-modal]');
+
+  await expect(modal.getByLabel('Ratio set 1', { exact: true })).toHaveValue('1, 3, 9');
+  await expect(modal.getByLabel('Ratio set 2', { exact: true })).toHaveValue('1, 5, 25');
+  await expect(modal.getByLabel('Ratio set 3', { exact: true })).toHaveValue('1, 7, 49');
+  await expect(modal.getByLabel('Period', { exact: true })).toHaveValue('2');
+
+  await modal.getByRole('button', { name: '+ Add ratio set' }).click();
+  await expect(modal.getByLabel('Ratio set 4', { exact: true })).toBeVisible();
+  await modal.getByRole('button', { name: 'Remove' }).last().click();
+  await expect(modal.getByLabel('Ratio set 4', { exact: true })).toHaveCount(0);
+
+  await modal.getByRole('button', { name: 'Generate Cross-set' }).click();
+  await expect(modal.locator('table tbody tr')).toHaveCount(27);
+  await modal.getByRole('button', { name: 'Use this scale' }).click();
+  await expect(page.getByText(
+    'Cross-set 3 sets · period 2 · 27 notes',
+    { exact: true },
+  )).toBeVisible();
+});
+
+test('Diamond generates the default factor scale', async ({ page }) => {
+  await chooseGenerator(page, 'diamond');
+  const modal = page.locator('[data-wilson-modal]');
+
+  await expect(modal.getByLabel('Factors', { exact: true })).toHaveValue('1, 3, 5, 7, 9');
+  await expect(modal.getByLabel('Period', { exact: true })).toHaveValue('2');
+  await modal.getByRole('button', { name: 'Generate Diamond' }).click();
+
+  await expect(modal.locator('table tbody tr')).toHaveCount(19);
+  await modal.getByRole('button', { name: 'Use this scale' }).click();
+  await expect(page.getByText(
+    'Diamond 1, 3, 5, 7, 9 · period 2 · 19 notes',
+    { exact: true },
+  )).toBeVisible();
+});
+
+test('Add step popup creates a fixed-type transformation step', async ({ page }) => {
+  await useEdo(page, { divisions: 12, period: 1200 });
+  await page.getByRole('button', { name: '+ Add new step' }).click();
+
+  const picker = page.locator('[data-wilson-modal]');
+  await expect(picker.getByRole('heading', { name: 'Add transformation step' }))
+    .toBeVisible();
+  await expect(picker.getByRole('button', { name: 'MOS transformation', exact: true }))
+    .toBeVisible();
+  await expect(picker.getByRole('button', { name: 'Add notes', exact: true }))
+    .toBeVisible();
+
+  await picker.getByRole('button', { name: 'Add notes', exact: true }).click();
+  await expect(page.locator('[data-wilson-modal]')).toHaveCount(0);
+  await expect(page.getByText('Transformation type', { exact: true })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Transformation type' }))
+    .toHaveCount(0);
+});
+
+test('Add notes accepts cents and deduplicates existing notes', async ({ page }) => {
+  await chooseGenerator(page, 'custom-ratios');
+  const generatorModal = page.locator('[data-wilson-modal]');
+  await generatorModal.getByRole('button', { name: 'Generate Custom' }).click();
+  await generatorModal.getByRole('button', { name: 'Use this scale' }).click();
+
+  await expect(page.getByText(
+    'Custom (ratios->scale) 1, 3, 5/4 · period 2 · 3 notes',
+    { exact: true },
+  )).toBeVisible();
+  await expect(page.getByTestId('scale-ratios-entry')).toHaveCount(3);
+
+  await addStep(page, 'Add notes');
+  await page.getByLabel('Notes', { exact: true }).fill('5/4, 1.5, 700c');
+  await page.getByRole('button', { name: 'Transform', exact: true }).click();
+
+  await expect(page.getByTestId('scale-ratios-entry')).toHaveCount(4);
+  await expect(page.getByText('Add notes: 5/4, 1.5, 700c', { exact: true }).first())
+    .toBeVisible();
+});
+
+test('Select degrees keeps only the listed degrees', async ({ page }) => {
+  await useEdo(page, { divisions: 12, period: 1200 });
+  await addStep(page, 'Select degrees');
+  await page.getByLabel('Degrees', { exact: true }).fill('0, 2, 5');
+  await page.getByRole('button', { name: 'Transform', exact: true }).click();
+
+  await expect(page.getByTestId('scale-ratios-entry')).toHaveCount(3);
+  await expect(page.getByText('Select degrees: 0, 2, 5', { exact: true }).first())
+    .toBeVisible();
+});
+
+test('Remove degrees removes the listed degrees', async ({ page }) => {
+  await useEdo(page, { divisions: 12, period: 1200 });
+  await addStep(page, 'Remove degrees');
+  await page.getByLabel('Degrees', { exact: true }).fill('1, 3');
+  await page.getByRole('button', { name: 'Transform', exact: true }).click();
+
+  await expect(page.getByTestId('scale-ratios-entry')).toHaveCount(10);
+  await expect(page.getByText('Remove degrees: 1, 3', { exact: true }).first())
+    .toBeVisible();
+});
+
+test('Normalize scale uses a selected note', async ({ page }) => {
+  await useEdo(page, { divisions: 12, period: 1200 });
+  await addStep(page, 'Normalize scale');
+  await page.getByRole('combobox', { name: 'Note to normalize' })
+    .selectOption('7');
+
+  await expect(page.getByText(
+    'Normalize to degree 7 · 1.498307',
+    { exact: true },
+  ).first()).toBeVisible();
+
+  await page.getByRole('button', { name: 'Transform', exact: true }).click();
+  await expect(page.getByTestId('scale-ratios-entry')).toHaveCount(12);
+  await expect(page.getByTestId('scale-ratios-entry').first())
+    .toHaveText('0: 1.000000');
+});
+
+test('Normalize scale accepts a custom cents value', async ({ page }) => {
+  await useEdo(page, { divisions: 12, period: 1200 });
+  await addStep(page, 'Normalize scale');
+  await page.getByRole('combobox', { name: 'Note to normalize' })
+    .selectOption('custom');
+  await page.getByLabel('Custom ratio or cents', { exact: true }).fill('700c');
+
+  await page.getByRole('button', { name: 'Transform', exact: true }).click();
+  await expect(page.getByTestId('scale-ratios-entry')).toHaveCount(12);
+  await expect(page.getByTestId('scale-ratios-entry').first())
+    .toHaveText('0: 1.000000');
+  await expect(page.getByText('Normalize to custom 700c', { exact: true }).first())
+    .toBeVisible();
 });
 
 test('Meru favorites can select a ring by clicking the horogram', async ({ page }) => {
