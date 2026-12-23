@@ -2,30 +2,42 @@
   (:require
    [clojure.string :as str]
    [erv.edo.core :as edo]
+   [erv.mos.core :as mos]
+   [erv.utils.conversions :as conv]
    [erv.utils.exact :as exact]
    [reagent.core :as r]
    [wilson-tunings.cps-inputs :as cps-inputs]
    [wilson-tunings.cps.common :as cps-common]
    [wilson-tunings.editor.transform :as transform]
+   [wilson-tunings.marwa :as marwa]
    [wilson-tunings.meru-catalog.core :as meru]
    [wilson-tunings.meru-picker :as meru-picker]
    [wilson-tunings.modal :as modal]
    [wilson-tunings.mos-inputs :as mos-inputs]
    [wilson-tunings.player :as player]
    [wilson-tunings.runtime :as runtime]
+   [wilson-tunings.scale-preview :as scale-preview]
    [wilson-tunings.utils :refer [format]]
    [wilson-tunings.visualizers.pitch-wheel :as pitch-wheel]))
 
 (defonce editor-state
   (r/atom
-   {:generator-type :mos
+   {:generator-type :edo
     :open-item :generator
     :generator-modal-open? false
     :meru-favorites-open? false
     :scale-panel-open? true
-    :mos {:period 12
-          :generator 5
-          :result nil}
+    :edo {:divisions "12"
+          :period "1200"
+          :result nil
+          :error nil
+          :preview? false}
+    :ratio-mos {:generator "3/2"
+                :period "2"
+                :results []
+                :selected-index nil
+                :error nil
+                :preview? false}
     :cps {:factors "1,3,5,7"
           :set-size "2"
           :period 2
@@ -45,10 +57,6 @@
     (cond-> scale-data
       period (assoc-in [:meta :period] period))))
 
-(defn- pattern->scale-data
-  [pattern]
-  (normalize-scale-data (edo/from-pattern (vec pattern))))
-
 (defn- ratio->number
   [ratio]
   (if (exact/exact? ratio)
@@ -62,6 +70,28 @@
      {:context [scale-data]
       :active-scale 0})
     (runtime/clear-scale!)))
+
+(defn- stop-generator-preview!
+  []
+  (let [preview? (some (fn [key]
+                         (get-in @editor-state [key :preview?]))
+                       [:cps :edo :ratio-mos])]
+    (when preview?
+      (swap! editor-state
+             (fn [state*]
+               (-> state*
+                   (assoc-in [:cps :preview?] false)
+                   (assoc-in [:edo :preview?] false)
+                   (assoc-in [:ratio-mos :preview?] false))))
+      (sync-scale-to-runtime!))))
+
+(defn- preview-scale!
+  [generator-key scale-data]
+  (stop-generator-preview!)
+  (swap! editor-state assoc-in [generator-key :preview?] true)
+  (runtime/set-scale!
+   {:context [scale-data]
+    :active-scale 0}))
 
 (defn- selected-summary
   [{:keys [summary period generator pattern]}]
@@ -94,25 +124,189 @@
     (open-meru-favorites!)
     (open-generator!)))
 
-(defn- generate-mos!
+(defn- parse-whole-number
+  [value]
+  (let [text (str/trim (str value))]
+    (when (re-matches #"\d+" text)
+      (js/parseInt text 10))))
+
+(defn- parse-cents
+  [value]
+  (let [number (js/Number (str/trim (str value)))]
+    (when (and (not (js/Number.isNaN number))
+               (js/Number.isFinite number))
+      number)))
+
+(defn- parse-rational-input
+  [value]
+  (let [text (str/trim (str value))]
+    (when (seq text)
+      (try
+        (if (re-matches #"-?\d+(/-?\d+)?" text)
+          (exact/parse-ratio text)
+          (let [number (js/Number text)]
+            (when (and (not (js/Number.isNaN number))
+                       (js/Number.isFinite number))
+              (exact/rationalize number))))
+        (catch :default _ nil)))))
+
+(defn- positive-rational-greater-than-one?
+  [ratio]
+  (and ratio
+       (> (ratio->number ratio) 1)))
+
+(defn- ls-pattern-text
+  [meta*]
+  (let [pattern (:mos/pattern meta*)
+        pattern-name (:mos/pattern.name meta*)]
+    (if (string? pattern)
+      (format "%dL%ds"
+              (count (filter #(= \L %) pattern))
+              (count (filter #(= \s %) pattern)))
+      (or pattern-name ""))))
+
+(defn- ratio-mos-label
+  [{:keys [meta]}]
+  (let [ratio (:mos/sL-ratio meta)]
+    (format "%s - %s - L:s %sc"
+            (:size meta)
+            (ls-pattern-text meta)
+            (if ratio
+              (.toFixed (conv/ratio->cents ratio) 1)
+              "?"))))
+
+(defn- ratio-mos-selected
+  [state]
+  (let [{:keys [results selected-index]} (:ratio-mos state)]
+    (when (and (some? selected-index)
+               (<= 0 selected-index)
+               (< selected-index (count results)))
+      (nth results selected-index))))
+
+(defn- generate-edo!
   []
-  (let [{:keys [period generator]} (:mos @editor-state)]
-    (if (and (number? period)
-             (number? generator)
-             (not (js/Number.isNaN period))
-             (not (js/Number.isNaN generator))
-             (pos? (int period))
-             (pos? (int generator)))
-      (let [period* (int period)
-            generator* (int generator)
-            patterns (vec (mos-inputs/generate period* generator*))]
-        (swap! editor-state update :mos assoc
-               :result {:period period*
-                        :generator generator*
-                        :patterns patterns}
-               :error nil))
-      (swap! editor-state assoc-in [:mos :error]
-             "Period and generator must be positive numbers."))))
+  (let [{:keys [divisions period]} (:edo @editor-state)
+        divisions* (parse-whole-number divisions)
+        period-cents (parse-cents period)]
+    (stop-generator-preview!)
+    (if (and divisions* (>= divisions* 2)
+             period-cents (> period-cents 0))
+      (let [result (normalize-scale-data
+                    (-> (edo/from-pattern (repeat divisions* 1)
+                                          (conv/cents->ratio period-cents))
+                        (assoc-in [:meta :edo/period-cents] period-cents)))]
+        (swap! editor-state
+               (fn [state*]
+                 (-> state*
+                     (assoc-in [:edo :result] result)
+                     (assoc-in [:edo :error] nil)
+                     (assoc-in [:edo :preview?] false))))
+        result)
+      (do
+        (swap! editor-state
+               (fn [state*]
+                 (-> state*
+                     (assoc-in [:edo :result] nil)
+                     (assoc-in [:edo :error]
+                               "Enter a whole number of divisions, 2 or greater, and a period in cents greater than 0.")
+                     (assoc-in [:edo :preview?] false))))
+        nil))))
+
+(defn- set-edo-divisions!
+  [value]
+  (stop-generator-preview!)
+  (swap! editor-state
+         (fn [state*]
+           (-> state*
+               (assoc-in [:edo :divisions] value)
+               (assoc-in [:edo :result] nil)
+               (assoc-in [:edo :error] nil)
+               (assoc-in [:edo :preview?] false)))))
+
+(defn- set-edo-period!
+  [value]
+  (stop-generator-preview!)
+  (swap! editor-state
+         (fn [state*]
+           (-> state*
+               (assoc-in [:edo :period] value)
+               (assoc-in [:edo :result] nil)
+               (assoc-in [:edo :error] nil)
+               (assoc-in [:edo :preview?] false)))))
+
+(defn- generate-ratio-mos!
+  []
+  (let [{:keys [generator period]} (:ratio-mos @editor-state)
+        generator* (parse-rational-input generator)
+        period* (parse-rational-input period)]
+    (stop-generator-preview!)
+    (if (and (positive-rational-greater-than-one? generator*)
+             (positive-rational-greater-than-one? period*))
+      (try
+        (let [results (vec (mos/gen->scale-data-vec generator* period*))]
+          (if (seq results)
+            (do
+              (swap! editor-state
+                     (fn [state*]
+                       (-> state*
+                           (assoc-in [:ratio-mos :results] results)
+                           (assoc-in [:ratio-mos :selected-index] 0)
+                           (assoc-in [:ratio-mos :error] nil)
+                           (assoc-in [:ratio-mos :preview?] false))))
+              results)
+            (do
+              (swap! editor-state
+                     (fn [state*]
+                       (-> state*
+                           (assoc-in [:ratio-mos :results] [])
+                           (assoc-in [:ratio-mos :selected-index] nil)
+                           (assoc-in [:ratio-mos :error]
+                                     "No ratio MOS scales found for those inputs.")
+                           (assoc-in [:ratio-mos :preview?] false))))
+              nil)))
+        (catch :default error
+          (swap! editor-state
+                 (fn [state*]
+                   (-> state*
+                       (assoc-in [:ratio-mos :results] [])
+                       (assoc-in [:ratio-mos :selected-index] nil)
+                       (assoc-in [:ratio-mos :error]
+                                 (str "Could not generate ratio MOS scales: "
+                                      (or (.-message error) error)))
+                       (assoc-in [:ratio-mos :preview?] false))))
+          nil))
+      (do
+        (swap! editor-state
+               (fn [state*]
+                 (-> state*
+                     (assoc-in [:ratio-mos :results] [])
+                     (assoc-in [:ratio-mos :selected-index] nil)
+                     (assoc-in [:ratio-mos :error]
+                               "Enter a generator ratio greater than 1 and a period greater than 1.")
+                     (assoc-in [:ratio-mos :preview?] false))))
+        nil))))
+
+(defn- set-ratio-mos-input!
+  [key value]
+  (stop-generator-preview!)
+  (swap! editor-state
+         (fn [state*]
+           (-> state*
+               (assoc-in [:ratio-mos key] value)
+               (assoc-in [:ratio-mos :results] [])
+               (assoc-in [:ratio-mos :selected-index] nil)
+               (assoc-in [:ratio-mos :error] nil)
+               (assoc-in [:ratio-mos :preview?] false)))))
+
+(defn- set-ratio-mos-selection!
+  [index]
+  (stop-generator-preview!)
+  (swap! editor-state
+         (fn [state*]
+           (-> state*
+               (assoc-in [:ratio-mos :selected-index] index)
+               (assoc-in [:ratio-mos :error] nil)
+               (assoc-in [:ratio-mos :preview?] false)))))
 
 (defn- toggle-open-item!
   [item]
@@ -150,10 +344,117 @@
              (valid-generator? generator))
     (mapv vec (mos-inputs/generate (int period) (int generator)))))
 
-(defn- step-pattern
+(defn- step-parent-pattern
   [step]
   (when-let [index (:pattern-index step)]
-    (nth (:patterns step) index)))
+    (when (< index (count (:patterns step)))
+      (nth (:patterns step) index))))
+
+(defn- submos-options
+  [generator parent-pattern]
+  (when (and parent-pattern (valid-generator? generator))
+    (let [entries (mos/make-all (int generator) (vec parent-pattern))
+          options (mapcat
+                   (fn [{:keys [type pattern generator] :as entry}]
+                     (map (fn [sub]
+                            {:type type
+                             :mos (vec (:mos sub))
+                             :degree (:degree sub)
+                             :search-pattern (vec pattern)
+                             :search-generator generator})
+                          (:submos entry)))
+                   entries)]
+      (->> options
+           (reduce
+            (fn [{:keys [seen options]} option]
+              (let [key [(:type option) (:mos option)]]
+                (if (contains? seen key)
+                  {:seen seen :options options}
+                  {:seen (conj seen key)
+                   :options (conj options option)})))
+            {:seen #{} :options []})
+           :options
+           vec))))
+
+(defn- marwa-sequence-options
+  [parent-pattern]
+  (when (seq parent-pattern)
+    (vec (marwa/best-generator-sequences (vec parent-pattern)))))
+
+(defn- marwa-permutation-options
+  [parent-pattern sequence-data remove-unisons?]
+  (when (and parent-pattern sequence-data)
+    (vec (:options (marwa/permutation-options
+                    (vec parent-pattern)
+                    sequence-data
+                    remove-unisons?)))))
+
+(defn- normalize-submos-type
+  [options selected-type]
+  (let [types (set (map :type options))]
+    (cond
+      (contains? types selected-type) selected-type
+      (contains? types :secondary) :secondary
+      (contains? types :traverse) :traverse
+      :else :secondary)))
+
+(defn- compute-workflow-data
+  [step]
+  (let [workflow (:workflow step)
+        parent-pattern (step-parent-pattern step)
+        base (assoc step
+                    :submos []
+                    :submos-index nil
+                    :marwa-sequences []
+                    :marwa-sequence-index nil
+                    :marwa-permutations []
+                    :marwa-permutation-index nil)]
+    (case workflow
+      :submos
+      (let [options (or (submos-options (:generator step) parent-pattern) [])]
+        (assoc base
+               :submos options
+               :submos-type (normalize-submos-type options (:submos-type step))))
+
+      :marwa
+      (assoc base
+             :marwa-sequences (or (marwa-sequence-options parent-pattern) []))
+
+      base)))
+
+(defn- step-submos-of-type
+  [step]
+  (filter #(= (:submos-type step) (:type %)) (:submos step)))
+
+(defn- step-selected-submos
+  [step]
+  (when-let [index (:submos-index step)]
+    (let [options (vec (step-submos-of-type step))]
+      (when (and (<= 0 index) (< index (count options)))
+        (nth options index)))))
+
+(defn- selected-marwa-sequence
+  [step]
+  (when-let [index (:marwa-sequence-index step)]
+    (when (< index (count (:marwa-sequences step)))
+      (nth (:marwa-sequences step) index))))
+
+(defn- step-selected-marwa-permutation
+  [step]
+  (when-let [index (:marwa-permutation-index step)]
+    (when (< index (count (:marwa-permutations step)))
+      (nth (:marwa-permutations step) index))))
+
+(defn- step-pattern
+  [step]
+  (case (:workflow step)
+    :submos
+    (some-> (step-selected-submos step) :mos vec)
+
+    :marwa
+    (some-> (step-selected-marwa-permutation step) :scale vec)
+
+    (step-parent-pattern step)))
 
 (defn- step-degrees
   [step]
@@ -163,9 +464,13 @@
 (defn- step-summary
   [step]
   (if-let [pattern (step-pattern step)]
-    (str "MOS [" (str/join ", " pattern) "] → degrees ["
+    (str (case (:workflow step)
+           :submos "SubMOS "
+           :marwa "Marwa "
+           "MOS ")
+         "[" (str/join ", " pattern) "] → degrees ["
          (str/join ", " (step-degrees step)) "]")
-    "No MOS pattern selected."))
+    "No pattern selected."))
 
 (defn- step-applied-and-current?
   [step]
@@ -205,9 +510,18 @@
                      (update :steps conj
                              {:id id
                               :type :mos
+                              :workflow :mos
                               :generator nil
                               :patterns []
                               :pattern-index nil
+                              :submos []
+                              :submos-type :secondary
+                              :submos-index nil
+                              :marwa-sequences []
+                              :marwa-sequence-index nil
+                              :marwa-permutations []
+                              :marwa-permutation-index nil
+                              :remove-unisons? false
                               :rotation 0
                               :result nil
                               :error nil})
@@ -228,11 +542,12 @@
                      (fn [steps*]
                        (mapv (fn [step]
                                (if (= id (:id step))
-                                 (assoc step
-                                        :generator generator
-                                        :patterns patterns
-                                        :pattern-index nil
-                                        :error nil)
+                                 (compute-workflow-data
+                                  (assoc step
+                                         :generator generator
+                                         :patterns patterns
+                                         :pattern-index nil
+                                         :error nil))
                                  step))
                              steps*)))))))
 
@@ -240,7 +555,69 @@
   [id pattern-index]
   (update-step! id
                 (fn [step]
-                  (assoc step :pattern-index pattern-index :error nil))))
+                  (compute-workflow-data
+                   (assoc step :pattern-index pattern-index :error nil)))))
+
+(defn- set-step-workflow!
+  [id workflow]
+  (update-step! id
+                (fn [step]
+                  (compute-workflow-data
+                   (assoc step :workflow workflow :error nil)))))
+
+(defn- set-step-submos-type!
+  [id submos-type]
+  (update-step! id
+                (fn [step]
+                  (assoc step
+                         :submos-type submos-type
+                         :submos-index nil
+                         :error nil))))
+
+(defn- set-step-submos-index!
+  [id submos-index]
+  (update-step! id
+                (fn [step]
+                  (assoc step :submos-index submos-index :error nil))))
+
+(defn- refresh-marwa-permutations
+  [step]
+  (let [sequence-data (selected-marwa-sequence step)
+        parent-pattern (step-parent-pattern step)
+        permutations (or (marwa-permutation-options
+                          parent-pattern
+                          sequence-data
+                          (:remove-unisons? step))
+                         [])]
+    (assoc step
+           :marwa-permutations permutations
+           :marwa-permutation-index nil)))
+
+(defn- set-step-marwa-sequence-index!
+  [id sequence-index]
+  (update-step! id
+                (fn [step]
+                  (-> step
+                      (assoc :marwa-sequence-index sequence-index
+                             :error nil)
+                      refresh-marwa-permutations))))
+
+(defn- set-step-marwa-permutation-index!
+  [id permutation-index]
+  (update-step! id
+                (fn [step]
+                  (assoc step
+                         :marwa-permutation-index permutation-index
+                         :error nil))))
+
+(defn- set-step-remove-unisons!
+  [id remove-unisons?]
+  (update-step! id
+                (fn [step]
+                  (-> (assoc step
+                             :remove-unisons? remove-unisons?
+                             :error nil)
+                      refresh-marwa-permutations))))
 
 (defn- set-step-rotation!
   [id rotation]
@@ -306,12 +683,15 @@
               (recompute-applied-chain steps scale-data))]
         (swap! editor-state
                (fn [state*]
-                 (cond-> (assoc state*
-                                :selected selected
-                                :generator-scale-data scale-data
-                                :generator-type (:type selected)
-                                :generator-modal-open? false
-                                :meru-favorites-open? false)
+                 (cond-> (-> state*
+                             (assoc :selected selected
+                                    :generator-scale-data scale-data
+                                    :generator-type (:type selected)
+                                    :generator-modal-open? false
+                                    :meru-favorites-open? false)
+                             (assoc-in [:cps :preview?] false)
+                             (assoc-in [:edo :preview?] false)
+                             (assoc-in [:ratio-mos :preview?] false))
                    (or (empty? steps) clear-steps?)
                    (assoc :scale-data scale-data)
                    clear-steps?
@@ -327,21 +707,6 @@
                         scale-data)]
             :active-scale 0}))
         true))))
-
-(defn- use-mos-step!
-  [result pattern]
-  (let [pattern (vec pattern)]
-    (apply-generator-scale!
-     (pattern->scale-data pattern)
-     {:type :mos
-      :period (:period result)
-      :generator (:generator result)
-      :pattern pattern
-      :summary (format "MOS %s/%s · %d notes · [%s]"
-                       (:period result)
-                       (:generator result)
-                       (count pattern)
-                       (str/join ", " pattern))})))
 
 (defn- cps-selected-summary
   [scale-data]
@@ -362,6 +727,27 @@
     (when applied?
       (swap! editor-state assoc-in [:cps :preview?] false))
     applied?))
+
+(defn- use-edo-scale!
+  [scale-data]
+  (apply-generator-scale!
+   scale-data
+   {:type :edo
+    :summary (format "EDO %s · period %sc · %d notes"
+                     (get-in scale-data [:meta :edo/divisions])
+                     (get-in scale-data [:meta :edo/period-cents])
+                     (count (:scale scale-data)))}))
+
+(defn- use-ratio-mos-scale!
+  [scale-data]
+  (let [{:keys [generator period]} (:ratio-mos @editor-state)]
+    (apply-generator-scale!
+     scale-data
+     {:type :ratio-mos
+      :summary (format "Ratio MOS %s · period %s · %s"
+                       (str/trim (str generator))
+                       (str/trim (str period))
+                       (ratio-mos-label scale-data))})))
 
 (defn- use-meru-ring!
   [{:keys [series scale ring-index ring-size]}]
@@ -387,23 +773,10 @@
       :ring-size ring-size
       :summary summary})))
 
-(defn- stop-cps-preview!
-  []
-  (when (get-in @editor-state [:cps :preview?])
-    (swap! editor-state assoc-in [:cps :preview?] false)
-    (sync-scale-to-runtime!)))
-
-(defn- preview-cps!
-  [result]
-  (swap! editor-state assoc-in [:cps :preview?] true)
-  (runtime/set-scale!
-   {:context [result]
-    :active-scale 0}))
-
 (defn- generate-cps!
   []
   (let [{:keys [factors set-size period]} (:cps @editor-state)]
-    (stop-cps-preview!)
+    (stop-generator-preview!)
     (if (cps-inputs/valid-inputs? set-size factors period)
       (let [result (cps-inputs/generate set-size factors period)]
         (swap! editor-state
@@ -425,7 +798,7 @@
 
 (defn- set-cps-input!
   [key value]
-  (stop-cps-preview!)
+  (stop-generator-preview!)
   (swap! editor-state
          (fn [state*]
            (-> state*
@@ -436,7 +809,7 @@
 
 (defn- close-generator-modal!
   []
-  (stop-cps-preview!)
+  (stop-generator-preview!)
   (swap! editor-state assoc :generator-modal-open? false))
 
 (defn- apply-step!
@@ -451,7 +824,7 @@
                 (nil? step) "Transformation step not found."
                 (nil? input-scale-data) "The previous step has no scale."
                 (not (seq (:scale input-scale-data))) "The previous step has no notes."
-                (nil? pattern) "Select a MOS pattern."
+                (nil? pattern) "Select a pattern for the chosen workflow."
                 :else nil)]
     (if error
       (when step
@@ -547,22 +920,6 @@
                {:context [scale-data]
                 :active-scale 0}))))))))
 
-(defn- pattern-bars
-  [pattern total]
-  (let [unit (max 1 (Math/round (/ 260 (max 1 total))))]
-    [:span {:style {:display "inline-block"
-                    :white-space "nowrap"}}
-     (map-indexed
-      (fn [i interval]
-        [:span {:key i
-                :style {:display "inline-block"
-                        :width (* unit interval)
-                        :border-bottom "1px solid black"}}
-         [:span {:style {:border-left "1px solid black"
-                         :padding-left 3}}
-          interval]])
-      pattern)]))
-
 (defn- scale-ratios-panel
   []
   (let [scale-data (:scale-data @editor-state)]
@@ -631,15 +988,18 @@
                                 (swap! editor-state assoc
                                        :generator-type
                                        (keyword (.. event -target -value))))}
-          [:option {:value "mos"} "MOS"]
+          [:option {:value "edo"} "EDO"]
+          [:option {:value "ratio-mos"} "Ratio MOS"]
           [:option {:value "cps"} "CPS"]
           [:option {:value "meru"} "Meru"]]
          [:button {:type "button"
                    :on-click (fn [_] (open-generator-picker!))}
           (case (:generator-type state)
+            :edo "Open EDO generator"
+            :ratio-mos "Open Ratio MOS generator"
             :cps "Open CPS generator"
             :meru "Open Meru favorites"
-            "Open MOS generator")]]])]))
+            "Open generator")]]])]))
 
 (defn- step-header-summary
   [step]
@@ -652,12 +1012,162 @@
   [index pattern]
   (str index " · [" (str/join ", " pattern) "] · " (count pattern) " notes"))
 
+(defn- workflow-controls
+  [step]
+  (let [id (:id step)
+        workflow (:workflow step)
+        patterns (:patterns step)
+        pattern-index (:pattern-index step)
+        submos-types (->> (:submos step)
+                          (map :type)
+                          distinct
+                          (sort-by #(case % :secondary 0 :traverse 1 2))
+                          vec)
+        submos-options (vec (step-submos-of-type step))
+        submos-index (:submos-index step)
+        sequences (:marwa-sequences step)
+        sequence-index (:marwa-sequence-index step)
+        permutations (:marwa-permutations step)
+        permutation-index (:marwa-permutation-index step)]
+    [:div
+     [:label [:span "Workflow"]
+      [:select {:style {:display "block"
+                        :width "100%"}
+                :value (name workflow)
+                :on-change (fn [event]
+                             (set-step-workflow!
+                              id
+                              (keyword
+                               (.. event -target -value))))}
+       [:option {:value "mos"} "MOS"]
+       [:option {:value "submos"} "SubMOS"]
+       [:option {:value "marwa"} "Marwa"]]]
+     [:label [:span (if (= workflow :mos) "MOS pattern" "Parent MOS")]
+      [:select {:style {:display "block"
+                        :width "100%"}
+                :disabled (empty? patterns)
+                :value (if (some? pattern-index)
+                         (str pattern-index)
+                         "")
+                :on-change (fn [event]
+                             (let [value (.. event -target -value)]
+                               (set-step-pattern!
+                                id
+                                (when (seq value)
+                                  (js/parseInt value 10)))))}
+       [:option {:value ""}
+        (if (empty? patterns)
+          "No MOS patterns. Check the generator."
+          "Select a MOS pattern")]
+       (for [[index pattern] (map-indexed vector patterns)]
+         ^{:key index}
+         [:option {:value (str index)}
+          (pattern-label index pattern)])]]
+     (when (= workflow :submos)
+       [:div
+        (if (seq submos-types)
+          [:label [:span "SubMOS type"]
+           [:select {:style {:display "block"
+                             :width "100%"}
+                     :value (name (:submos-type step))
+                     :on-change (fn [event]
+                                  (set-step-submos-type!
+                                   id
+                                   (keyword
+                                    (.. event -target -value))))}
+            (for [type submos-types]
+              ^{:key type}
+              [:option {:value (name type)}
+               (case type
+                 :secondary "Secondary MOS"
+                 :traverse "Traverse MOS"
+                 (name type))])]]
+          [:p {:style {:font-size 12 :color "#666"}}
+           "Choose a parent MOS and generator to search SubMOS."])
+        (when (seq submos-options)
+          [:label [:span "SubMOS"]
+           [:select {:style {:display "block"
+                             :width "100%"}
+                     :disabled (empty? submos-options)
+                     :value (if (some? submos-index)
+                              (str submos-index)
+                              "")
+                     :on-change (fn [event]
+                                  (let [value (.. event -target -value)]
+                                    (set-step-submos-index!
+                                     id
+                                     (when (seq value)
+                                       (js/parseInt value 10)))))}
+            [:option {:value ""} "Select a subMOS"]
+            (for [[index option] (map-indexed vector submos-options)]
+              ^{:key index}
+              [:option {:value (str index)}
+               (format "%d notes · [%s]"
+                       (count (:mos option))
+                       (str/join " " (:mos option)))])]])])
+     (when (= workflow :marwa)
+       [:div
+        [:label [:span "Generator sequence"]
+         [:select {:style {:display "block"
+                           :width "100%"}
+                   :disabled (empty? sequences)
+                   :value (if (some? sequence-index)
+                            (str sequence-index)
+                            "")
+                   :on-change (fn [event]
+                                (let [value (.. event -target -value)]
+                                  (set-step-marwa-sequence-index!
+                                   id
+                                   (when (seq value)
+                                     (js/parseInt value 10)))))}
+          [:option {:value ""}
+           (if (empty? sequences)
+             "No generator sequences"
+             "Select a generator sequence")]
+          (for [[index sequence-data] (map-indexed vector sequences)]
+            ^{:key index}
+            [:option {:value (str index)}
+             (format "%s · [%s]"
+                     (:generator sequence-data)
+                     (str/join " " (:sequence sequence-data)))])]]
+        [:label [:span "Permutation"]
+         [:select {:style {:display "block"
+                           :width "100%"}
+                   :disabled (empty? permutations)
+                   :value (if (some? permutation-index)
+                            (str permutation-index)
+                            "")
+                   :on-change (fn [event]
+                                (let [value (.. event -target -value)]
+                                  (set-step-marwa-permutation-index!
+                                   id
+                                   (when (seq value)
+                                     (js/parseInt value 10)))))}
+          [:option {:value ""}
+           (if (empty? permutations)
+             "Select a generator sequence first"
+             "Select a permutation")]
+          (for [[index option] (map-indexed vector permutations)]
+            ^{:key index}
+            [:option {:value (str index)}
+             (if (:original? option)
+               (format "Original · [%s]"
+                       (str/join " " (:scale option)))
+               (format "Permutation %d · [%s]"
+                       index
+                       (str/join " " (:scale option))))])]]
+        [:label [:span "Remove unisons"]
+         [:input {:type "checkbox"
+                  :checked (:remove-unisons? step)
+                  :on-change (fn [event]
+                               (set-step-remove-unisons!
+                                id
+                                (.. event -target -checked)))}]]])]))
+
 (defn- transformation-step
   [step input-scale open?]
   (let [id (:id step)
-        period (some-> input-scale :scale count)
-        patterns (:patterns step)
-        pattern-index (:pattern-index step)]
+        period (some-> input-scale :scale count)]
     [:div {:style {:border "1px solid #999"
                    :padding 8
                    :margin-top 8
@@ -725,27 +1235,7 @@
            :period-read-only? true
            :period-help " (scale size from the previous step)"
            :nil-on-empty-generator? true}]]
-        [:label [:span "MOS pattern"]
-         [:select {:style {:display "block"
-                           :width "100%"}
-                   :disabled (empty? patterns)
-                   :value (if (some? pattern-index)
-                            (str pattern-index)
-                            "")
-                   :on-change (fn [event]
-                                (let [value (.. event -target -value)]
-                                  (set-step-pattern!
-                                   id
-                                   (when (seq value)
-                                     (js/parseInt value 10)))))}
-          [:option {:value ""}
-           (if (empty? patterns)
-             "No MOS patterns. Check the generator."
-             "Select a MOS pattern")]
-          (for [[index pattern] (map-indexed vector patterns)]
-            ^{:key index}
-            [:option {:value (str index)}
-             (pattern-label index pattern)])]]
+        [workflow-controls step]
         [:label [:span "Rotate scale"]
          [:input {:type "number"
                   :style {:display "block"
@@ -820,58 +1310,146 @@
                     :color "#111"}}
    [stairs-icon]])
 
-(defn- mos-generator-content
+(defn- preview-controls
+  [{:keys [generator-key scale-data preview? on-use]}]
+  [:div
+   [:div {:style {:display "flex"
+                  :gap 8
+                  :flex-wrap "wrap"
+                  :align-items "center"
+                  :margin "8px 0"}}
+    [:button {:type "button"
+              :on-click (fn [_] (preview-scale! generator-key scale-data))}
+     "Preview scale"]
+    [:button {:type "button"
+              :disabled (not preview?)
+              :on-click (fn [_] (player/play-test-note!))}
+     "Test note"]
+    [:button {:type "button"
+              :on-click (fn [_] (on-use scale-data))}
+     "Use this scale"]]
+   [:p {:style {:margin "0 0 8px"
+                :font-size 12
+                :color "#666"}}
+    (if preview?
+      "Preview loaded into MIDI. Press Test note to listen, or play your MIDI controller."
+      "To listen, press Preview scale, then Test note or play your MIDI controller.")]])
+
+(defn- edo-generator-content
   []
-  (let [{:keys [period generator result error]} (:mos @editor-state)]
+  (let [{:keys [divisions period result error preview?]} (:edo @editor-state)]
     [:div
-     [:h2 {:style {:margin-top 0}} "MOS generator"]
-     [:div {:class "wt__mos-form"}
-      [mos-inputs/inputs
-       {:period period
-        :generator generator
-        :on-period-change (fn [value]
-                            (swap! editor-state
-                                   (fn [state*]
-                                     (-> state*
-                                         (assoc-in [:mos :period] value)
-                                         (assoc-in [:mos :error] nil)))))
-        :on-generator-change (fn [value]
-                               (swap! editor-state
-                                      (fn [state*]
-                                        (-> state*
-                                            (assoc-in [:mos :generator] value)
-                                            (assoc-in [:mos :error] nil)))))}]]
+     [:h2 {:style {:margin-top 0}} "EDO generator"]
+     [:div {:style {:display "flex"
+                    :gap 8
+                    :flex-wrap "wrap"
+                    :align-items "flex-end"
+                    :margin "0 0 8px"}}
+      [:label [:span "Divisions"]
+       [:input {:type "number"
+                :min 2
+                :step 1
+                :style {:display "block" :width 90}
+                :value divisions
+                :on-change (fn [event]
+                             (set-edo-divisions!
+                              (.. event -target -value)))}]]
+      [:label [:span "Period (cents)"]
+       [:input {:type "number"
+                :step "any"
+                :style {:display "block" :width 110}
+                :value period
+                :on-change (fn [event]
+                             (set-edo-period!
+                              (.. event -target -value)))}]]]
      [:button {:type "button"
-               :on-click (fn [_] (generate-mos!))}
-      "Generate"]
+               :on-click (fn [_] (generate-edo!))}
+      "Generate EDO"]
      (when error
        [:p {:style {:color "red"}} error])
      (if result
        [:div
-        [:h3 (str "Step patterns for period " (:period result)
-                  ", generator " (:generator result))]
-        [:div
-         (for [pattern (:patterns result)]
-           (let [pattern (vec pattern)]
-             ^{:key (pr-str pattern)}
-             [:div {:style {:display "flex"
-                            :align-items "center"
-                            :gap 12
-                            :padding "8px 0"
-                            :border-top "1px solid #eee"}}
-              [:span {:style {:width 70
-                              :flex-shrink 0
-                              :font-size 12}}
-               (str (count pattern) " notes")]
-              [:div {:style {:flex 1}}
-               [pattern-bars pattern (:period result)]]
-              [:button {:type "button"
-                        :on-click (fn [_]
-                                    (use-mos-step! result pattern))}
-               "Use step"]]))]]
+        [:h3 (format "%s-EDO · %sc preview"
+                     (get-in result [:meta :edo/divisions])
+                     (get-in result [:meta :edo/period-cents]))]
+        [:div {:style {:overflow "auto"
+                       :max-height 480}}
+         [scale-preview/scale-table result]]
+        [preview-controls
+         {:generator-key :edo
+          :scale-data result
+          :preview? preview?
+          :on-use use-edo-scale!}]]
        [:p {:style {:color "#666"
                     :font-size 12}}
-        "Enter a period and generator, then press Generate."])]))
+        "Enter the number of equal divisions and the period in cents, then press Generate EDO."])]))
+
+(defn- ratio-mos-generator-content
+  []
+  (let [{:keys [generator period results selected-index error preview?]}
+        (:ratio-mos @editor-state)
+        selected (ratio-mos-selected @editor-state)]
+    [:div
+     [:h2 {:style {:margin-top 0}} "Ratio MOS generator"]
+     [:div {:style {:display "flex"
+                    :gap 8
+                    :flex-wrap "wrap"
+                    :align-items "flex-end"
+                    :margin "0 0 8px"}}
+      [:label [:span "Generator ratio"]
+       [:input {:type "text"
+                :placeholder "3/2"
+                :style {:display "block" :width 120}
+                :value generator
+                :on-change (fn [event]
+                             (set-ratio-mos-input!
+                              :generator
+                              (.. event -target -value)))}]]
+      [:label [:span "Period"]
+       [:input {:type "text"
+                :placeholder "2"
+                :style {:display "block" :width 80}
+                :value period
+                :on-change (fn [event]
+                             (set-ratio-mos-input!
+                              :period
+                              (.. event -target -value)))}]]
+      [:button {:type "button"
+                :on-click (fn [_] (generate-ratio-mos!))}
+       "Generate Ratio MOS"]]
+     (when error
+       [:p {:style {:color "red"}} error])
+     (if (seq results)
+       [:div
+        [:label [:span "Scale"]
+         [:select {:style {:display "block"
+                           :width "100%"}
+                   :value (if (some? selected-index)
+                            (str selected-index)
+                            "")
+                   :on-change (fn [event]
+                                (let [value (.. event -target -value)]
+                                  (set-ratio-mos-selection!
+                                   (when (seq value)
+                                     (js/parseInt value 10)))))}
+          (for [[index scale-data] (map-indexed vector results)]
+            ^{:key index}
+            [:option {:value (str index)}
+             (ratio-mos-label scale-data)])]]
+        (when selected
+          [:div
+           [:h3 "Preview"]
+           [:div {:style {:overflow "auto"
+                          :max-height 480}}
+            [scale-preview/scale-table selected]]
+           [preview-controls
+            {:generator-key :ratio-mos
+             :scale-data selected
+             :preview? preview?
+             :on-use use-ratio-mos-scale!}]])]
+       [:p {:style {:color "#666"
+                    :font-size 12}}
+        "Enter a generator ratio and period, then press Generate Ratio MOS."])]))
 
 (defn- cps-generator-content
   []
@@ -896,27 +1474,11 @@
         [:div {:style {:overflow "auto"
                        :max-height 480}}
          [cps-common/scale-table result]]
-        [:div {:style {:display "flex"
-                       :gap 8
-                       :flex-wrap "wrap"
-                       :align-items "center"
-                       :margin "8px 0"}}
-         [:button {:type "button"
-                   :on-click (fn [_] (preview-cps! result))}
-          "Preview scale"]
-         [:button {:type "button"
-                   :disabled (not preview?)
-                   :on-click (fn [_] (player/play-test-note!))}
-          "Test note"]
-         [:button {:type "button"
-                   :on-click (fn [_] (use-cps-scale! result))}
-          "Use this scale"]]
-        [:p {:style {:margin "0 0 8px"
-                     :font-size 12
-                     :color "#666"}}
-         (if preview?
-           "Preview loaded into MIDI. Press Test note to listen, or play your MIDI controller."
-           "To listen, press Preview scale, then Test note or play your MIDI controller.")]]
+        [preview-controls
+         {:generator-key :cps
+          :scale-data result
+          :preview? preview?
+          :on-use use-cps-scale!}]]
        [:p {:style {:color "#666"
                     :font-size 12}}
         "Enter factors, a set size, and a period, then press Generate CPS."])]))
@@ -933,9 +1495,11 @@
       :stop-propagation? true
       :children
       (when (:generator-modal-open? state)
-        (if (= :cps generator-type)
-          [cps-generator-content]
-          [mos-generator-content]))})))
+        (case generator-type
+          :edo [edo-generator-content]
+          :ratio-mos [ratio-mos-generator-content]
+          :cps [cps-generator-content]
+          [:p "Select a generator type."]))})))
 
 (defn- editor-layout
   []
@@ -1003,7 +1567,9 @@
                (-> state*
                    (assoc :generator-modal-open? false
                           :meru-favorites-open? false)
-                   (assoc-in [:cps :preview?] false))))
+                   (assoc-in [:cps :preview?] false)
+                   (assoc-in [:edo :preview?] false)
+                   (assoc-in [:ratio-mos :preview?] false))))
       (reset! meru/selected-horogram nil)
       (swap! meru/filter-data assoc :favorites-only? false)
       (sync-scale-to-runtime!))

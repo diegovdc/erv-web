@@ -22,6 +22,36 @@
            :marwa/possible-generator-sequences gen-seqs
            :marwa/selected-generator-sequence-data best-seq)))
 
+(defn best-generator-sequences
+  [input-scale]
+  (->> (marwa/get-possible-generator-sequences input-scale)
+       (filter :best-sequence?)))
+
+(defn permutation-options
+  "Options for the Marwa workflow, including the rotated original scale."
+  [input-scale selected-data remove-unisons?]
+  (when-let [sequence (:sequence selected-data)]
+    (let [scale-size (apply + input-scale)
+          [gen-interval closing-interval]
+          (:sorted-generators-by-high-freq selected-data)
+          base-perms (marwa/base-permutations (count sequence)
+                                              gen-interval
+                                              closing-interval)
+          scale-rotation (marwa/intervals->scale scale-size sequence)
+          rotated? (not= input-scale scale-rotation)
+          perms* (marwa/all-permutations scale-size base-perms)
+          perms (if remove-unisons?
+                  (remove #(some zero? (:scale %)) perms*)
+                  perms*)]
+      {:scale-rotation scale-rotation
+       :rotated? rotated?
+       :permutations (vec perms)
+       :options
+       (into [{:scale scale-rotation
+               :generator-seq sequence
+               :original? true}]
+             (map #(assoc % :original? false) perms))})))
+
 (defn set-marwa-mos-pattern-str!
   [pattern-str]
   (swap! state assoc :marwa/mos-str pattern-str))
@@ -95,28 +125,13 @@
 (defn permutations [state]
   (let [input-scale (@state :marwa/input-scale)
         remove-unisons? (@state :marwa/remove-unisons?)
-        scale-size (apply + input-scale)
-        {:keys [sequence
-                generator-freqs
-                sorted-generators-by-high-freq]
-         :as data}
-        (@state :marwa/selected-generator-sequence-data {})
-
-        ;; TODO fix this, for generator lists that are not `best-sequence?`
-        [gen-interval closing-interval] sorted-generators-by-high-freq
-        base-perms (marwa/base-permutations (count sequence)
-                                            gen-interval
-                                            closing-interval)
-        scale-rotation (marwa/intervals->scale scale-size sequence)
-        rotated? (not= input-scale scale-rotation)
-        perms* (marwa/all-permutations scale-size base-perms)
-        perms (if remove-unisons?
-                (remove #(some zero? (:scale %)) perms*)
-                perms*)]
-
+        selected-data (@state :marwa/selected-generator-sequence-data {})
+        sequence (:sequence selected-data)
+        {:keys [permutations scale-rotation rotated?]}
+        (permutation-options input-scale selected-data remove-unisons?)]
     (when sequence
       [:div
-       [:h2 "Permutations" [:small " (" (count perms) ")"]]
+       [:h2 "Permutations" [:small " (" (count permutations) ")"]]
        [:div [:label "Remove unisons: "
               [:input {:type "checkbox"
                        :checked (@state :marwa/remove-unisons?)
@@ -142,7 +157,7 @@
                   [:td (str generator-seq)]
                   [:td #_(demo-button scale)]
                   [:td]])
-               perms))]]])))
+               permutations))]]])))
 
 (defn main []
   [:div

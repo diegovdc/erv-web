@@ -201,7 +201,6 @@
       :close-fn on-close
       :max-width "760px"
       :z-index 1000
-      :stop-propagation? true
       :children
       [picker-content props]})))
 
