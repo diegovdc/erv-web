@@ -13,3 +13,7 @@ umd/
 /**/.DS_Store
 .cider-repl-history
 build/browser/browser-main.js.map
+.npm-cache/
+.playwright-browsers/
+test-results/
+playwright-report/

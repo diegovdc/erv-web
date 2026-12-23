@@ -87,6 +87,26 @@ Start a REPL connected to current running program, `app` for the `:build-id`:
 npx shadow-cljs cljs-repl app
 ```
 
+### Tests
+
+Run the unit tests:
+
+```bash
+npm test
+```
+
+Install the Playwright Chromium browser once, then run the browser end-to-end
+tests. The end-to-end suite covers editor UI workflows only; audio output and
+MIDI hardware are not exercised.
+
+```bash
+npm run test:e2e:install
+npm run test:e2e
+```
+
+`test:e2e` rebuilds the browser release first. To rerun against an existing
+build, use `npm run test:e2e:run`.
+
 ### License
 
 MIT
