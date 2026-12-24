@@ -130,6 +130,8 @@ Configure the function environment in Netlify:
 
 - `MONGODB_URI` (required) is the MongoDB connection string.
 - `MONGODB_DB` (optional) selects the database; it defaults to `erv-web`.
+- `MONGODB_URI` includes the credentials; separate `MONGODB_USERNAME` and
+  `MONGODB_PASSWORD` variables are not read by the function.
 - Production Netlify contexts use `scale_links_prod` and
   `session_links_prod`.
 - Other contexts (local, deploy previews, branch deploys) use

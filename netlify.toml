@@ -3,6 +3,11 @@
   publish = "build/browser"
   functions = "netlify/functions"
 
+[build.environment]
+  # The database name is not a secret and appears in the app and bundle.
+  # Keep this narrowly scoped; do not add credential keys here.
+  SECRETS_SCAN_OMIT_KEYS = "MONGODB_DB"
+
 [[redirects]]
   from = "/api/*"
   to = "/.netlify/functions/:splat"
