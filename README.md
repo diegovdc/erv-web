@@ -115,6 +115,23 @@ npm run test:e2e
 `test:e2e` rebuilds the browser release first. To rerun against an existing
 build, use `npm run test:e2e:run`.
 
+### Editor workflow
+
+- Every tuning generator can be rotated from the Tuning generator box. The
+  Scale Archive keeps its rotation input in the inline archive browser; other
+  generators expose the same rotation control after a scale is selected.
+  Rotation commits immediately and recomputes transformation steps.
+- MOS transformations include a Rotate degrees control that cyclically rotates
+  the selected degree pattern before applying it.
+- Invert scale reflects each note through the period using its reciprocal.
+  Normalize scale can target a listed degree or a custom ratio/cents interval.
+- The Scale library modal is a Scale explorer with size, name/description, and
+  rational filters plus pagination for saved scales.
+- The scale ratios panel shows exact ratios with their cents values; intervals
+  without an exact ratio are displayed as cents only.
+- The visualizer selector includes a Pitch wheel + lattice mode. The pitch
+  wheel is a compact inset in the top-left of the lattice view.
+
 ### Shared links and MongoDB
 
 Shared scale and session links are generated only when the user requests them

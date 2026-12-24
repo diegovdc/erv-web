@@ -64,7 +64,19 @@
                                  {:pattern [2 3]
                                   :rotation 1})]
         (is (= [1 3]
-               (mapv :rotated-scale/original-degree (:scale scale-data))))))))
+               (mapv :rotated-scale/original-degree (:scale scale-data))))))
+
+    (testing "Degrees rotation rotates the selected pattern"
+      (let [{:keys [degrees scale-data]}
+            (transform/apply-mos parent
+                                 {:pattern [2 3]
+                                  :rotation 0
+                                  :degrees-rotation 1})]
+        (is (= [0 3] degrees))
+        (is (= [0 3]
+               (mapv :rotated-scale/original-degree (:scale scale-data))))
+        (is (= 1 (get-in scale-data
+                         [:meta :editor/degrees-rotation])))))))
 
 (deftest add-notes-test
   (let [result (transform/add-notes
@@ -104,6 +116,24 @@
     (is (= 2 (get-in result [:scale-data :meta :period])))
     (is (= :normalize-scale
            (get-in result [:scale-data :meta :editor/transform-type])))))
+
+(deftest invert-scale-test
+  (let [result (transform/invert-scale (scale-data [1 1.25 1.5]))
+        ratios (bounded-ratios result)]
+    (is (= 3 (count ratios)))
+    (is (every? true?
+                (map approx= ratios [1 (/ 4 3) (/ 8 5)])))
+    (is (= 2 (get-in result [:scale-data :meta :period])))
+    (is (= :invert-scale
+           (get-in result [:scale-data :meta :editor/transform-type]))))
+  (let [parent (scale-data [1 1.25 1.5])
+        added (transform/add-notes parent [(exact/parse-ratio "7/4")])
+        result (transform/invert-scale (:scale-data added))]
+    (is (every? true?
+                (map approx= (bounded-ratios result)
+                     [1 (/ 8 7) (/ 4 3) (/ 8 5)])))
+    (is (every? true?
+                (map approx= (added-ratios result) [(/ 8 7)])))))
 
 (deftest normalize-scale-preserves-exact-ratios-test
   (let [parent {:meta {:period 2}

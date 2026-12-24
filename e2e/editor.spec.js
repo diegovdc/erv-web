@@ -256,7 +256,7 @@ test('Normalize scale uses a selected note', async ({ page }) => {
   await page.getByRole('button', { name: 'Transform', exact: true }).click();
   await expect(page.getByTestId('scale-ratios-entry')).toHaveCount(12);
   await expect(page.getByTestId('scale-ratios-entry').first())
-    .toHaveText('0: 1.000000');
+    .toHaveText('0: 0.00c');
 });
 
 test('Normalize scale accepts a custom cents value', async ({ page }) => {
@@ -269,7 +269,7 @@ test('Normalize scale accepts a custom cents value', async ({ page }) => {
   await page.getByRole('button', { name: 'Transform', exact: true }).click();
   await expect(page.getByTestId('scale-ratios-entry')).toHaveCount(12);
   await expect(page.getByTestId('scale-ratios-entry').first())
-    .toHaveText('0: 1.000000');
+    .toHaveText('0: 0.00c');
   await expect(page.getByText('Normalize to custom 700c', { exact: true }).first())
     .toBeVisible();
 });
@@ -282,9 +282,11 @@ test('Lattice is disabled for non-ratio scales and enabled for ratio scales', as
   });
   await expect(visualizer).toHaveValue('pitch-wheel');
   await expect(visualizer.locator('option[value="lattice"]')).toBeDisabled();
+  await expect(visualizer.locator('option[value="both"]')).toBeDisabled();
 
   await useCustomRatios(page);
   await expect(visualizer.locator('option[value="lattice"]')).toBeEnabled();
+  await expect(visualizer.locator('option[value="both"]')).toBeEnabled();
 });
 
 test('Lattice switches back to pitch wheel when the scale is not ratio based', async ({ page }) => {
@@ -567,4 +569,96 @@ test('Marwa workflow applies a generator-sequence permutation', async ({ page })
   await expect(page.locator('body')).toContainText(
     'Marwa [1, 2, 1, 2, 2, 2, 2] → degrees [0, 1, 3, 4, 6, 8, 10]',
   );
+});
+
+test('Scale ratios show exact ratio strings with cents and cents-only intervals', async ({ page }) => {
+  await useCustomRatios(page, {
+    ratios: '1, 3/2, 5/4',
+    period: '2',
+  });
+  const entries = page.getByTestId('scale-ratios-entry');
+  await expect(entries).toHaveCount(3);
+  await expect(entries.nth(0)).toHaveText('0: 1 · 0.00c');
+  await expect(entries.nth(1)).toHaveText('1: 5/4 · 386.31c');
+  await expect(entries.nth(2)).toHaveText('2: 3/2 · 701.96c');
+
+  await useEdo(page, { divisions: 12, period: 1200 });
+  await expect(page.getByTestId('scale-ratios-entry').first())
+    .toHaveText('0: 0.00c');
+});
+
+test('Invert scale reflects intervals within the period', async ({ page }) => {
+  await useCustomRatios(page, {
+    ratios: '1, 3/2, 5/4',
+    period: '2',
+  });
+  await addStep(page, 'Invert scale');
+  await page.getByRole('button', { name: 'Transform', exact: true }).click();
+  const entries = page.getByTestId('scale-ratios-entry');
+  await expect(entries).toHaveCount(3);
+  await expect(entries.nth(1)).toHaveText('1: 4/3 · 498.04c');
+  await expect(entries.nth(2)).toHaveText('2: 8/5 · 813.69c');
+});
+
+test('Normalize scale accepts a custom ratio', async ({ page }) => {
+  await useCustomRatios(page, {
+    ratios: '1, 3/2, 5/4',
+    period: '2',
+  });
+  await addStep(page, 'Normalize scale');
+  await page.getByRole('combobox', { name: 'Note to normalize' })
+    .selectOption('custom');
+  await page.getByLabel('Custom ratio or cents', { exact: true }).fill('3/2');
+  await page.getByRole('button', { name: 'Transform', exact: true }).click();
+  await expect(page.getByText('Normalize to custom 3/2', { exact: true })
+    .first()).toBeVisible();
+  await expect(page.getByTestId('scale-ratios-entry').first())
+    .toHaveText('0: 1 · 0.00c');
+});
+
+test('Tuning generator rotation input commits a rotated generator scale', async ({ page }) => {
+  await useCustomRatios(page, {
+    ratios: '1, 3/2, 5/4',
+    period: '2',
+  });
+  const rotation = page.getByTestId('editor-generator-rotation');
+  await expect(rotation).toBeVisible();
+  await rotation.fill('1');
+  await expect(rotation).toHaveValue('1');
+  const entries = page.getByTestId('scale-ratios-entry');
+  await expect(entries.nth(1)).toHaveText('1: 6/5 · 315.64c');
+  await expect(entries.nth(2)).toHaveText('2: 8/5 · 813.69c');
+});
+
+test('MOS transformer rotates the selected degree pattern', async ({ page }) => {
+  await prepareTransformer(page);
+  await page.getByRole('combobox', {
+    name: 'MOS pattern',
+    exact: true,
+  }).selectOption('4');
+  await page.getByLabel('Rotate degrees', { exact: true }).fill('1');
+  await page.getByRole('button', { name: 'Transform', exact: true }).click();
+  await expect(page.locator('body')).toContainText(
+    'MOS [2, 2, 1, 2, 2, 2, 1] → degrees [0, 2, 4, 5, 7, 9, 11]',
+  );
+});
+
+test('Pitch wheel and lattice can be viewed together', async ({ page }) => {
+  await useCustomRatios(page);
+  const visualizer = page.getByRole('combobox', {
+    name: 'Visualizer',
+    exact: true,
+  });
+  await visualizer.selectOption('both');
+  await expect(page.locator('#editor-lattice canvas')).toBeVisible();
+  await expect(page.locator('#editor-pitch-wheel canvas')).toBeVisible();
+  await expect(page.getByTestId('pitch-wheel-inset')).toBeVisible();
+  await expect(page.getByTestId('editor-pitch-wheel-compact')).toBeVisible();
+  await expect(page.getByTestId('lattice-error')).toHaveCount(0);
+  const box = await page.getByTestId('editor-pitch-wheel-compact').boundingBox();
+  expect(box.width).toBeLessThan(300);
+
+  await visualizer.selectOption('pitch-wheel');
+  await expect(page.locator('#editor-lattice canvas')).toHaveCount(0);
+  await expect(page.locator('#editor-pitch-wheel canvas')).toBeVisible();
 });

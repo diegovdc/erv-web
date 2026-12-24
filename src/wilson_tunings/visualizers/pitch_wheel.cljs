@@ -97,5 +97,15 @@
       (pitch-wheel/close-pitch-wheel! pitch-wheel-id)
       (reset! wheel-state nil))
     :reagent-render
-    (fn [_]
-      [:div {:id host-id}])}))
+    (fn [props]
+      (if (:compact? props)
+        [:div {:data-testid "editor-pitch-wheel-compact"
+               :style {:width 240
+                       :height 240
+                       :overflow "hidden"}}
+         [:div {:id host-id
+                :style {:width 600
+                        :height 600
+                        :transform "scale(0.4)"
+                        :transform-origin "top left"}}]]
+        [:div {:id host-id}]))}))

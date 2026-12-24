@@ -9,6 +9,14 @@
   [intervals]
   (vec (scale/scale-steps->degrees intervals)))
 
+(defn rotate-pattern
+  [pattern rotation]
+  (vec (erv-core/rotate (vec pattern) (or rotation 0))))
+
+(defn mos-degrees
+  [pattern degrees-rotation]
+  (intervals->degrees (rotate-pattern pattern degrees-rotation)))
+
 (defn scale-period
   [scale-data]
   (or (get-in scale-data [:meta :period])
@@ -132,9 +140,9 @@
    :scale (vec scale*)})
 
 (defn apply-mos
-  [scale-data {:keys [pattern rotation]}]
+  [scale-data {:keys [pattern rotation degrees-rotation]}]
   (let [pattern (vec pattern)
-        degrees (intervals->degrees pattern)
+        degrees (mos-degrees pattern degrees-rotation)
         rotation* (or rotation 0)
         period (scale-period scale-data)
         old-supertuning (supertuning-notes scale-data)
@@ -157,7 +165,8 @@
      (-> (transformed-scale-data :mos period selected supertuning added-ratios*)
          (assoc-in [:meta :editor/mos-pattern] pattern)
          (assoc-in [:meta :editor/mos-degrees] degrees)
-         (assoc-in [:meta :editor/rotation] rotation))}))
+         (assoc-in [:meta :editor/rotation] rotation)
+         (assoc-in [:meta :editor/degrees-rotation] (or degrees-rotation 0)))}))
 
 (defn add-notes
   [scale-data ratios*]
@@ -230,6 +239,41 @@
                                        exact-mode?
                                        added-ratios)]
     {:scale-data (transformed-scale-data :normalize-scale
+                                         period
+                                         scale*
+                                         supertuning*
+                                      added*)}))
+
+(defn- invert-ratio
+  [period ratio]
+  (erv-core/period-reduce
+   period
+   (erv-core/interval ratio period)))
+
+(defn- invert-notes
+  [period notes]
+  (ratios/ratios->scale
+   period
+   (map (fn [note]
+          (invert-ratio period (:bounded-ratio note)))
+        notes)))
+
+(defn- invert-added-ratios
+  [period added-ratios]
+  (->> added-ratios
+       (map (fn [ratio]
+              (invert-ratio period ratio)))
+       sorted-deduped-ratios))
+
+(defn invert-scale
+  [scale-data]
+  (let [period (scale-period scale-data)
+        supertuning (supertuning-notes scale-data)
+        added-ratios (added-note-ratios scale-data)
+        scale* (invert-notes period (:scale scale-data))
+        supertuning* (invert-notes period supertuning)
+        added* (invert-added-ratios period added-ratios)]
+    {:scale-data (transformed-scale-data :invert-scale
                                          period
                                          scale*
                                          supertuning*

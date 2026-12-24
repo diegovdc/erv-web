@@ -32,7 +32,7 @@ async function openScaleLibrary(page) {
     .click();
   const dialog = editorModal(page);
   await expect(dialog.getByRole('heading', {
-    name: 'Scale library',
+    name: 'Scale explorer',
     exact: true,
   })).toBeVisible();
   return dialog;
@@ -508,4 +508,48 @@ test('Short shared links restore full state and do not carry saved libraries', a
   }
 
   expect(browserErrors).toEqual([]);
+});
+
+test('Scale explorer filters saved scales by size, text, and rational status', async ({
+  page,
+}) => {
+  await useEdo(page, { divisions: 12, period: 1200 });
+  await page.getByLabel('Scale name').fill('EDO Explorer');
+  await saveScale(page, 'Equal divisions');
+
+  await useCustomRatios(page, {
+    ratios: '1, 3/2, 5/4',
+    period: '2',
+  });
+  await page.getByLabel('Scale name').fill('JI Explorer');
+  await saveScale(page, 'Just scale');
+
+  const explorer = await openScaleLibrary(page);
+  await expect(explorer.getByTestId('scale-explorer-count'))
+    .toHaveText('2 matching scales');
+
+  await explorer.getByLabel('Name or description', { exact: true }).fill('just');
+  await expect(explorer.locator('[data-testid^="scale-library-entry-"]'))
+    .toHaveCount(1);
+  await expect(explorer.getByTestId('scale-library-entry-0'))
+    .toContainText('JI Explorer');
+  await expect(explorer.getByTestId('scale-library-entry-0'))
+    .toContainText('rational');
+
+  await explorer.getByLabel('Name or description', { exact: true }).fill('');
+  await explorer.getByLabel('Size', { exact: true }).fill('12');
+  await expect(explorer.locator('[data-testid^="scale-library-entry-"]'))
+    .toHaveCount(1);
+  await expect(explorer.getByTestId('scale-library-entry-0'))
+    .toContainText('EDO Explorer');
+  await expect(explorer.getByTestId('scale-library-entry-0'))
+    .toContainText('non-rational');
+
+  await explorer.getByLabel('Size', { exact: true }).fill('');
+  await explorer.getByLabel('Rational?', { exact: true })
+    .selectOption({ label: 'Rational' });
+  await expect(explorer.locator('[data-testid^="scale-library-entry-"]'))
+    .toHaveCount(1);
+  await expect(explorer.getByTestId('scale-library-entry-0'))
+    .toContainText('JI Explorer');
 });

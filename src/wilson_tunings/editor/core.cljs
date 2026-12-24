@@ -22,6 +22,7 @@
    [wilson-tunings.player :as player]
    [wilson-tunings.runtime :as runtime]
    [wilson-tunings.scale-archive :as scale-archive]
+   [wilson-tunings.scale-explorer :as scale-explorer]
    [wilson-tunings.scale-preview :as scale-preview]
    [wilson-tunings.utils :refer [format]]
    [wilson-tunings.visualizers.lattice :as lattice-view]
@@ -136,6 +137,9 @@
 
 (defonce scale-save-dialog (r/atom nil))
 (defonce scale-library-open? (r/atom false))
+(defonce scale-explorer-filters
+  (r/atom {:size "" :text "" :rational :any}))
+(defonce scale-explorer-page (r/atom 0))
 (defonce session-save-dialog (r/atom nil))
 (defonce session-library-open? (r/atom false))
 (defonce share-dialog-open? (r/atom false))
@@ -173,6 +177,9 @@
    {:type :remove-degrees
     :label "Remove degrees"
     :description "Remove the listed degrees."}
+   {:type :invert-scale
+    :label "Invert scale"
+    :description "Reflect each note by its reciprocal within the period."}
    {:type :normalize-scale
     :label "Normalize scale"
     :description "Choose a note to become 1/1."}])
@@ -184,6 +191,7 @@
     :add-notes "Add notes"
     :select-degrees "Select degrees"
     :remove-degrees "Remove degrees"
+    :invert-scale "Invert scale"
     :normalize-scale "Normalize scale"
     "Transformation"))
 
@@ -404,6 +412,12 @@
     (reset! scale-library-open? false)
     (reset! scale-save-dialog nil)
     true))
+
+(defn- open-scale-explorer!
+  []
+  (reset! scale-explorer-filters {:size "" :text "" :rational :any})
+  (reset! scale-explorer-page 0)
+  (reset! scale-library-open? true))
 
 (defn- load-session-entry!
   [entry]
@@ -1169,16 +1183,43 @@
 
     (step-parent-pattern step)))
 
+(defn- step-effective-pattern
+  [step]
+  (when-let [pattern (step-pattern step)]
+    (transform/rotate-pattern pattern (:degrees-rotation step))))
+
 (defn- step-degrees
   [step]
   (when-let [pattern (step-pattern step)]
-    (transform/intervals->degrees pattern)))
+    (transform/mos-degrees pattern (:degrees-rotation step))))
 
 (defn- ratio-display
   [ratio]
   (if (exact/exact? ratio)
     (exact/exact->string ratio)
     (format "%.6f" ratio)))
+
+(defn- note-cents
+  [note]
+  (or (:cents note)
+      (some-> (:bounded-ratio note) conv/ratio->cents)))
+
+(defn- ratio-entry-text
+  [index note]
+  (let [ratio (:bounded-ratio note)
+        cents (note-cents note)
+        ratio-text (when (exact/exact? ratio)
+                     (exact/exact->string ratio))
+        cents-text (when (some? cents)
+                     (str (.toFixed cents 2) "c"))
+        degree (or (:edo/degree note)
+                   (:degree note)
+                   index)]
+    (if ratio-text
+      (str degree ": " ratio-text
+           (when cents-text
+             (str " · " cents-text)))
+      (str degree ": " (or cents-text "")))))
 
 (defn- non-empty-text
   [value]
@@ -1200,7 +1241,7 @@
   [step input-scale]
   (case (step-type step)
     :mos
-    (if-let [pattern (step-pattern step)]
+    (if-let [pattern (step-effective-pattern step)]
       (str (case (:workflow step)
              :submos "SubMOS "
              :marwa "Marwa "
@@ -1223,6 +1264,9 @@
     (if-let [text (non-empty-text (:degrees step))]
       (str "Remove degrees: " text)
       "No degrees selected.")
+
+    :invert-scale
+    "Reflect notes by reciprocals within the period."
 
     :normalize-scale
     (if (= :custom (:normalize-mode step))
@@ -1249,7 +1293,9 @@
            :mos
            (and (= (:generator result) (:generator step))
                 (= (:mos-pattern result) (step-pattern step))
-                (= (:rotation result) (:rotation step)))
+                (= (:rotation result) (:rotation step))
+                (= (:degrees-rotation result)
+                   (:degrees-rotation step)))
 
            :add-notes
            (= (:notes result) (:notes step))
@@ -1259,6 +1305,9 @@
 
            :remove-degrees
            (= (:degrees result) (:degrees step))
+
+           :invert-scale
+           true
 
            :normalize-scale
            (and (= (:normalize-mode result) (:normalize-mode step))
@@ -1305,6 +1354,7 @@
      :marwa-permutation-index nil
      :remove-unisons? false
      :rotation 0
+     :degrees-rotation 0
      :result nil
      :error nil}
 
@@ -1326,6 +1376,12 @@
     {:id id
      :type :remove-degrees
      :degrees ""
+     :result nil
+     :error nil}
+
+    :invert-scale
+    {:id id
+     :type :invert-scale
      :result nil
      :error nil}
 
@@ -1498,6 +1554,12 @@
                 (fn [step]
                   (assoc step :rotation rotation :error nil))))
 
+(defn- set-step-degrees-rotation!
+  [id rotation]
+  (update-step! id
+                (fn [step]
+                  (assoc step :degrees-rotation rotation :error nil))))
+
 (defn- step-transform
   [step input-scale]
   (case (step-type step)
@@ -1505,12 +1567,15 @@
     (if-let [pattern (step-pattern step)]
       (let [result (transform/apply-mos input-scale
                                          {:pattern pattern
-                                          :rotation (:rotation step)})]
+                                          :rotation (:rotation step)
+                                          :degrees-rotation
+                                          (:degrees-rotation step)})]
         {:result (assoc result
                         :type :mos
                         :generator (:generator step)
                         :mos-pattern pattern
-                        :rotation (:rotation step))})
+                        :rotation (:rotation step)
+                        :degrees-rotation (:degrees-rotation step))})
       {:error "Select a pattern for the chosen workflow."})
 
     :add-notes
@@ -1562,6 +1627,11 @@
                       :scale-data scale-data}}
             {:error "Removing those degrees leaves no notes."}))))
 
+    :invert-scale
+    (let [result (transform/invert-scale input-scale)]
+      {:result {:type :invert-scale
+                :scale-data (:scale-data result)}})
+
     :normalize-scale
     (if-let [reference (normalize-reference step input-scale)]
       (let [result (transform/normalize-scale input-scale reference)]
@@ -1595,7 +1665,8 @@
       (let [transformed (transform/apply-mos
                          input-scale
                          {:pattern (:mos-pattern result)
-                          :rotation (:rotation result)})]
+                          :rotation (:rotation result)
+                          :degrees-rotation (:degrees-rotation result)})]
         (assoc step :result
                (assoc result
                       :mos-degrees (:degrees transformed)
@@ -1612,6 +1683,10 @@
       :remove-degrees
       (assoc-in step [:result :scale-data]
                 (:scale-data (transform/remove-degrees input-scale (:degree-indices result))))
+
+      :invert-scale
+      (assoc-in step [:result :scale-data]
+                (:scale-data (transform/invert-scale input-scale)))
 
       :normalize-scale
       (let [reference (normalize-reference-from-result result input-scale)
@@ -1695,6 +1770,60 @@
                         scale-data)]
             :active-scale 0}))
         true))))
+
+(defn- generator-rotation
+  [scale-data]
+  (if-let [note-count (some-> scale-data :scale count)]
+    (if (pos? note-count)
+      (mod (or (get-in scale-data [:meta :generator/rotation])
+               (get-in scale-data [:meta :scale-archive/rotation])
+               0)
+           note-count)
+      0)
+    0))
+
+(defn- set-generator-rotation!
+  [rotation]
+  (let [state @editor-state
+        scale-data (:generator-scale-data state)
+        scale (:scale scale-data)
+        selected (:selected state)
+        note-count (count scale)]
+    (when (and selected (pos? note-count))
+      (let [current (generator-rotation scale-data)
+            target (mod rotation note-count)]
+        (when (not= target current)
+          (let [delta (mod (- target current) note-count)
+                rotated (scale-utils/rotate-scale delta scale)
+                scale* (-> scale-data
+                           (assoc :scale rotated)
+                           (assoc-in [:meta :generator/rotation] target)
+                           (assoc-in [:meta :scale-archive/rotation] target)
+                           normalize-scale-data)]
+            (apply-generator-scale! scale* selected)))))))
+
+(defn- generator-rotation-control
+  []
+  (let [state @editor-state
+        scale-data (:generator-scale-data state)
+        rotation (generator-rotation scale-data)]
+    [:label {:style {:display "block"
+                     :margin-top 8}}
+     [:span "Rotation"]
+     [:input {:type "number"
+              :data-testid "editor-generator-rotation"
+              :title "Rotate the current generator scale; transformations are recomputed"
+              :style {:display "block"
+                      :width "100%"}
+              :value rotation
+              :on-change (fn [event]
+                           (let [value (js/parseInt
+                                        (.. event -target -value)
+                                        10)]
+                             (set-generator-rotation!
+                              (if (js/Number.isNaN value)
+                                0
+                                value))))}]]))
 
 (defn- cps-selected-summary
   [scale-data]
@@ -1999,11 +2128,7 @@
         (for [[index note] (map-indexed vector (:scale scale-data))]
           ^{:key index}
           [:div {:data-testid "scale-ratios-entry"}
-           (format "%d: %.6f"
-                   (or (:edo/degree note)
-                       (:degree note)
-                       index)
-                   (ratio->number (:bounded-ratio note)))])
+           (ratio-entry-text index note)])
         [:span {:style {:color "#666"}} "No scale selected."])]]))
 
 (defn- generator-block
@@ -2069,6 +2194,9 @@
             :meru "Open Meru favorites"
             :scale-archive "Open Scale Archive"
             "Open generator")]]
+        (when (and (not= :scale-archive (:generator-type state))
+                   (some? (:generator-scale-data state)))
+          [generator-rotation-control])
         (when (= :scale-archive (:generator-type state))
           [scale-archive/mini-browser
            {:on-commit commit-scale-archive-scale!}])])]))
@@ -2264,7 +2392,23 @@
                                id
                                (if (js/Number.isNaN rotation)
                                 0
-                                 rotation))))}]]]))
+                                rotation))))}]]
+     [:label {:style {:display "block" :margin-top 8}}
+      [:span "Rotate degrees"]
+      [:input {:type "number"
+               :title "Cyclically rotate the selected degree pattern before applying it"
+               :style {:display "block"
+                       :width "100%"}
+               :value (:degrees-rotation step)
+               :on-change (fn [event]
+                            (let [rotation (js/parseInt
+                                            (.. event -target -value)
+                                            10)]
+                              (set-step-degrees-rotation!
+                               id
+                               (if (js/Number.isNaN rotation)
+                                0
+                                rotation))))}]]]))
 
 (defn- add-notes-step-controls
   [step]
@@ -2370,6 +2514,11 @@
     :remove-degrees [degree-step-controls
                      step
                      "Degree numbers to remove, separated by commas or spaces."]
+    :invert-scale
+    [:p {:style {:margin 0
+                 :font-size 12
+                 :color "#666"}}
+     "Reflects each note by its reciprocal within the scale period."]
     :normalize-scale [normalize-step-controls step input-scale]
     nil))
 
@@ -3350,7 +3499,7 @@
                     :gap 4
                     :flex-wrap "wrap"}}
       [:button {:type "button"
-                :on-click (fn [_] (reset! scale-library-open? true))}
+                :on-click (fn [_] (open-scale-explorer!))}
        "Scale library"]
       [:button {:type "button"
                 :on-click (fn [_] (open-session-save-dialog!))}
@@ -3419,43 +3568,146 @@
                       :on-click (fn [_] (reset! scale-save-dialog nil))}
              "Cancel"]]]))})))
 
+(defn- set-scale-explorer-filter!
+  [key value]
+  (swap! scale-explorer-filters assoc key value)
+  (reset! scale-explorer-page 0))
+
 (defn- scale-library-modal
   []
-  (let [entries @scale-library]
+  (let [entries @scale-library
+        filters @scale-explorer-filters
+        filtered (scale-explorer/filtered-entries entries filters)
+        page-count (scale-explorer/page-count filtered)
+        page (min @scale-explorer-page (dec page-count))
+        page-entries (scale-explorer/page-entries filtered page)]
     (modal/modal
      {:open? @scale-library-open?
       :close-fn (fn [] (reset! scale-library-open? false))
-      :max-width "640px"
+      :max-width "760px"
       :z-index 1400
       :stop-propagation? true
       :children
       (when @scale-library-open?
         [:div
-         [:h2 {:style {:margin-top 0}} "Scale library"]
+         [:h2 {:style {:margin-top 0}} "Scale explorer"]
+         [:p {:style {:margin "0 0 8px"
+                      :font-size 12
+                      :color "#666"}}
+          "Browse your saved scales."]
          (if (seq entries)
-           (for [[index entry] (map-indexed vector entries)]
-             ^{:key (str "scale-library-" index)}
-             [:div {:data-testid (str "scale-library-entry-" index)
-                    :style {:border-bottom "1px solid #ddd"
-                            :padding "8px 0"}}
-              [:div
-               [:span {:style {:margin-right 8}}
-                (str "#" (inc index))]
-               [:strong (:name entry)]
-               [:span {:style {:margin-left 8
-                               :color "#666"}}
-                (str (count (get-in entry [:state :scale-data :scale]))
-                     " notes")]]
-              [:p {:style {:margin "4px 0"}}
-               (or (:description entry) "")]
+           [:div
+            [:div {:style {:display "flex"
+                           :gap 8
+                           :flex-wrap "wrap"
+                           :align-items "flex-end"
+                           :margin-bottom 8}}
+             [:label {:style {:display "flex"
+                              :flex-direction "column"
+                              :gap 2
+                              :font-size 12}}
+              [:span "Size"]
+              [:input {:type "number"
+                       :min 1
+                       :data-testid "scale-explorer-size"
+                       :style {:width 80}
+                       :value (:size filters)
+                       :on-change (fn [event]
+                                    (set-scale-explorer-filter!
+                                     :size
+                                     (.. event -target -value)))}]]
+             [:label {:style {:display "flex"
+                              :flex-direction "column"
+                              :gap 2
+                              :font-size 12
+                              :flex "1 1 180px"}}
+              [:span "Name or description"]
+              [:input {:type "text"
+                       :data-testid "scale-explorer-search"
+                       :style {:width "100%"
+                               :box-sizing "border-box"}
+                       :value (:text filters)
+                       :on-change (fn [event]
+                                    (set-scale-explorer-filter!
+                                     :text
+                                     (.. event -target -value)))}]]
+             [:div {:style {:display "flex"
+                            :flex-direction "column"
+                            :gap 2
+                            :font-size 12}}
+              [:label {:for "scale-explorer-rational"} "Rational?"]
+              [:select {:id "scale-explorer-rational"
+                        :data-testid "scale-explorer-rational"
+                        :value (case (:rational filters)
+                                 :any "any"
+                                 true "true"
+                                 false "false")
+                        :on-change (fn [event]
+                                     (set-scale-explorer-filter!
+                                      :rational
+                                      (case (.. event -target -value)
+                                        "true" true
+                                        "false" false
+                                        :any)))}
+               [:option {:value "any"} "Any"]
+               [:option {:value "true"} "Rational"]
+               [:option {:value "false"} "Non-rational"]]]
+             [:span {:data-testid "scale-explorer-count"
+                     :style {:font-size 12
+                             :color "#666"
+                             :padding-bottom 4}}
+              (str (count filtered)
+                   " matching scale"
+                   (when (not= 1 (count filtered)) "s"))]]
+            (if (seq filtered)
+              (for [[index entry] (map-indexed vector page-entries)]
+                ^{:key (str "scale-library-" index)}
+                [:div {:data-testid (str "scale-library-entry-" index)
+                       :style {:border-bottom "1px solid #ddd"
+                               :padding "8px 0"}}
+                 [:div
+                  [:span {:style {:margin-right 8}}
+                   (str "#"
+                        (inc (+ (* page scale-explorer/page-size)
+                                index)))]
+                  [:strong (:name entry)]
+                  [:span {:style {:margin-left 8
+                                  :color "#666"}}
+                   (str (scale-explorer/entry-size entry)
+                        " notes · "
+                        (if (scale-explorer/entry-rational? entry)
+                          "rational"
+                          "non-rational"))]]
+                 [:p {:style {:margin "4px 0"}}
+                  (or (:description entry) "")]
+                 [:div {:style {:display "flex"
+                                :gap 8}}
+                  [:button {:type "button"
+                            :on-click (fn [_] (load-scale-entry! entry))}
+                   "Load"]
+                  [:button {:type "button"
+                            :on-click (fn [_] (delete-scale-entry! entry))}
+                   "Delete"]]])
+              [:p "No saved scales match these filters."])
+            (when (seq filtered)
               [:div {:style {:display "flex"
-                             :gap 8}}
+                             :gap 8
+                             :align-items "center"
+                             :margin-top 8}}
                [:button {:type "button"
-                         :on-click (fn [_] (load-scale-entry! entry))}
-                "Load"]
+                         :disabled (zero? page)
+                         :on-click (fn [_]
+                                     (swap! scale-explorer-page
+                                            #(max 0 (dec %))))}
+                "Previous"]
+               [:span (str "Page " (inc page) " of " page-count)]
                [:button {:type "button"
-                         :on-click (fn [_] (delete-scale-entry! entry))}
-                "Delete"]]])
+                         :disabled (>= page (dec page-count))
+                         :on-click (fn [_]
+                                     (swap! scale-explorer-page
+                                            #(min (dec page-count)
+                                                  (inc %))))}
+                "Next"]])]
            [:p "No saved scales yet."])])})))
 
 (defn- session-save-modal
@@ -3636,6 +3888,11 @@
                (conj edges interval)
                (disj edges interval))))))
 
+(defn- lattice-visualizer?
+  [visualizer]
+  (or (= visualizer :lattice)
+      (= visualizer :both)))
+
 (defn- visualizer-panel
   []
   (let [state @editor-state
@@ -3643,20 +3900,30 @@
         has-scale? (boolean (seq (:scale scale-data)))
         ratio-based? (lattice-config/ratio-based-scale? scale-data)
         selected-visualizer (or (:visualizer state) :pitch-wheel)
-        visualizer (if (and (= selected-visualizer :lattice) ratio-based?)
-                     :lattice
+        visualizer (if (and (lattice-visualizer? selected-visualizer)
+                            ratio-based?)
+                     selected-visualizer
                      :pitch-wheel)
-        coords-mode (when (= visualizer :lattice)
+        lattice-visible? (lattice-visualizer? visualizer)
+        coords-mode (when lattice-visible?
                       (effective-lattice-coords-mode state scale-data))
-        coords-result (when (= visualizer :lattice)
+        coords-result (when lattice-visible?
                         (lattice-config/coords-for-mode scale-data coords-mode))
         coords-error (:error coords-result)
         coords (:coords coords-result)
-        intervals (when (and ratio-based? (= visualizer :lattice))
+        intervals (when (and ratio-based? lattice-visible?)
                     (lattice-config/scale-intervals scale-data))
         interval-set (set intervals)
         selected-edges (or (:lattice/custom-edges state) #{})
-        effective-edges (into #{} (filter interval-set selected-edges))]
+        effective-edges (into #{} (filter interval-set selected-edges))
+        lattice-element (when lattice-visible?
+                          (if coords-error
+                            [:p {:style {:color "red" :max-width 420}}
+                             coords-error]
+                            [lattice-view/lattice-view
+                             {:scale-data scale-data
+                              :coords coords
+                              :custom-edges effective-edges}]))]
     [:div {:style {:flex "1"
                    :min-width 610
                    :min-height 600
@@ -3681,13 +3948,16 @@
            [:option {:value "pitch-wheel"} "Pitch wheel"]
            [:option {:value "lattice"
                      :disabled (not ratio-based?)}
-            "Lattice"]]]
-         (when (= visualizer :lattice)
+            "Lattice"]
+           [:option {:value "both"
+                     :disabled (not ratio-based?)}
+            "Pitch wheel + lattice"]]]
+         (when lattice-visible?
            [:span {:style {:font-size 12
                            :color "#555"}}
             (format "Prime limit: %d"
                     (or (lattice-config/prime-limit scale-data) 0))])]
-        (when (= visualizer :lattice)
+        (when lattice-visible?
           [:div {:style {:margin-top 8}}
            [:label [:span "Lattice coordinates"]
             [:select {:style {:display "block"}
@@ -3743,12 +4013,32 @@
           "Choose a tuning"]]
 
         (= visualizer :lattice)
-        (if coords-error
-          [:p {:style {:color "red" :max-width 420}} coords-error]
-          [lattice-view/lattice-view
+        lattice-element
+
+        (= visualizer :both)
+        [:div {:style {:position "relative"
+                       :width "100%"
+                       :min-height 600
+                       :display "flex"
+                       :align-items "center"
+                       :justify-content "center"}}
+         lattice-element
+         [:div {:data-testid "pitch-wheel-inset"
+                :style {:position "absolute"
+                        :top 8
+                        :left 8
+                        :z-index 2
+                        :background "#fff"
+                        :border "1px solid #999"
+                        :padding 4
+                        :box-shadow "0 1px 4px rgba(0,0,0,0.2)"}}
+          [:div {:style {:font-size 11
+                         :font-weight 600
+                         :margin-bottom 2}}
+           "Pitch wheel"]
+          [pitch-wheel/pitch-wheel-view
            {:scale-data scale-data
-            :coords coords
-            :custom-edges effective-edges}])
+            :compact? true}]]]
 
         :else
         [pitch-wheel/pitch-wheel-view {:scale-data scale-data}])]]))
@@ -3829,7 +4119,7 @@
     :component-did-update
     (fn [_ _ _ _]
       (let [{:keys [scale-data visualizer]} @editor-state]
-        (when (and (= visualizer :lattice)
+        (when (and (contains? #{:lattice :both} visualizer)
                    (not (lattice-config/ratio-based-scale? scale-data)))
           (swap! editor-state assoc :visualizer :pitch-wheel))))
     :component-will-unmount

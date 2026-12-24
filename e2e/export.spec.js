@@ -151,7 +151,7 @@ test('Missing 1/1 prompts for and focuses a normalization step', async ({ page }
   await noteSelect.selectOption('0');
   await page.getByRole('button', { name: 'Transform', exact: true }).click();
   await expect(page.getByTestId('scale-ratios-entry').first())
-    .toHaveText('0: 1.000000');
+    .toHaveText('0: 1 · 0.00c');
 
   await page.getByRole('button', { name: 'Export scale', exact: true }).click();
   const [download] = await Promise.all([
