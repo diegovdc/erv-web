@@ -41,6 +41,7 @@
 (defonce mini-rational (r/atom :any))
 (defonce mini-selected-filename (r/atom nil))
 (defonce mini-rotation (r/atom 0))
+(defonce mini-rotation-input (r/atom "0"))
 (defonce mini-request-token (r/atom 0))
 
 (defn valid-entry?
@@ -232,6 +233,7 @@
   []
   (reset! mini-selected-filename nil)
   (reset! mini-rotation 0)
+  (reset! mini-rotation-input "0")
   (swap! mini-request-token inc))
 
 (defn- set-mini-size!
@@ -257,6 +259,7 @@
         token (swap! mini-request-token inc)]
     (reset! mini-selected-filename filename)
     (reset! mini-rotation 0)
+    (reset! mini-rotation-input "0")
     (-> (ensure-scale! entry)
         (.then (fn [scale]
                  (when (and scale
@@ -267,22 +270,38 @@
                      (when (false? applied?)
                        (clear-mini-selection!)))))))))
 
-(defn- rotate-mini-scale!
-  [on-commit]
+(defn- apply-mini-rotation!
+  [rotation on-commit]
   (when-let [entry (mini-selected-entry)]
     (when-let [base-scale (get @scale-cache (:filename entry))]
-      (when (pos? (count base-scale))
-        (let [next-rotation (mod (inc @mini-rotation)
-                                 (count base-scale))
-              rotated (scale-utils/rotate-scale next-rotation base-scale)
-              scale-data (-> (archive-scale-data entry rotated)
-                             (assoc-in [:meta :scale-archive/rotation]
-                                       next-rotation))]
-          (swap! mini-request-token inc)
-          (reset! mini-rotation next-rotation)
-          (when (false? (on-commit scale-data))
-            (reset! mini-rotation (mod (dec next-rotation)
-                                       (count base-scale)))))))))
+      (let [note-count (count base-scale)]
+        (when (pos? note-count)
+          (let [rotation (mod rotation note-count)
+                previous-rotation @mini-rotation
+                rotated (scale-utils/rotate-scale rotation base-scale)
+                scale-data (-> (archive-scale-data entry rotated)
+                               (assoc-in [:meta :scale-archive/rotation]
+                                         rotation))]
+            (swap! mini-request-token inc)
+            (reset! mini-rotation rotation)
+            (reset! mini-rotation-input (str rotation))
+            (when (false? (on-commit scale-data))
+              (reset! mini-rotation previous-rotation)
+              (reset! mini-rotation-input (str previous-rotation)))))))))
+
+(defn- rotate-mini-scale!
+  [delta on-commit]
+  (apply-mini-rotation! (+ @mini-rotation delta) on-commit))
+
+(defn- set-mini-rotation-input!
+  [value on-commit]
+  (reset! mini-rotation-input value)
+  (let [text (str/trim (str value))]
+    (when (re-matches #"-?\d+" text)
+      (let [rotation (js/parseInt text 10)]
+        (when (and (not (js/Number.isNaN rotation))
+                   (not= rotation @mini-rotation))
+          (apply-mini-rotation! rotation on-commit))))))
 
 (defn sync-mini-selection!
   "Mirror a scale chosen elsewhere into the mini archive browser."
@@ -297,7 +316,8 @@
       (reset! mini-rational :any)
       (reset! mini-selected-filename filename)
       (reset! mini-rotation
-              (or (:scale-archive/rotation meta*) 0)))))
+              (or (:scale-archive/rotation meta*) 0))
+      (reset! mini-rotation-input (str @mini-rotation)))))
 
 (defn- select-entry!
   [entry]
@@ -664,7 +684,7 @@
      [:p {:style {:margin "0 0 6px"
                   :font-size 11
                   :color "#666"}}
-      "Use the Scale dropdown arrows to change and apply scales immediately."]
+      "Use ↑/↓ to change scales and ←/→ to rotate; selections apply immediately."]
      [:div {:style {:display "flex"
                     :gap 8
                     :flex-wrap "wrap"
@@ -723,28 +743,33 @@
                                                         (:filename entry))
                                                  entry))
                                             entries)]
-                        (commit-mini-entry! entry on-commit))))}]
+                        (commit-mini-entry! entry on-commit))))
+       :on-left (fn [_] (rotate-mini-scale! -1 on-commit))
+       :on-right (fn [_] (rotate-mini-scale! 1 on-commit))}]
      (when-let [error (get @scale-errors @mini-selected-filename)]
        [:p {:style {:margin "4px 0 0"
                     :font-size 11
                     :color "red"}}
         error])
      (when selected
-       [:div {:style {:display "flex"
-                      :align-items "center"
-                      :gap 8
-                      :flex-wrap "wrap"
-                      :margin-top 8}}
-        [:button {:type "button"
-                  :title "Rotate the selected archive scale by one degree and apply it"
-                  :data-testid "scale-archive-mini-rotate"
-                  :disabled (nil? base-scale)
-                  :on-click (fn [_] (rotate-mini-scale! on-commit))}
-         "Rotate scale"]
-        [:span {:data-testid "scale-archive-mini-rotation"
-                :style {:font-size 11
-                        :color "#666"}}
-         (str "Rotation " @mini-rotation)]])]))
+       [:label {:style {:display "flex"
+                        :flex-direction "column"
+                        :gap 2
+                        :font-size 12
+                        :margin-top 8}}
+        [:span "Rotation"]
+        [:input {:type "number"
+                 :min 0
+                 :step 1
+                 :value @mini-rotation-input
+                 :data-testid "scale-archive-mini-rotation"
+                 :disabled (nil? base-scale)
+                 :style {:width "100%"
+                         :box-sizing "border-box"}
+                 :on-change (fn [event]
+                              (set-mini-rotation-input!
+                               (.. event -target -value)
+                               on-commit))}]])]))
 
 (defn- mini-browser-component
   []

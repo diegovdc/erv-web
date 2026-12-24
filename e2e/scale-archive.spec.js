@@ -85,11 +85,25 @@ test('Scale Archive mini browser commits keyboard selections and rotations', asy
     { exact: true },
   )).toBeVisible();
 
-  await mini.getByTestId('scale-archive-mini-rotate').click();
+  await page.keyboard.press('ArrowRight');
   await expect(mini.getByTestId('scale-archive-mini-rotation'))
-    .toHaveText('Rotation 1');
+    .toHaveValue('1');
   await expect(page.getByText(
     'Scale Archive fokker_12.scl · 12 notes · rotation 1',
+    { exact: true },
+  )).toBeVisible();
+
+  await page.keyboard.press('ArrowLeft');
+  await expect(mini.getByTestId('scale-archive-mini-rotation'))
+    .toHaveValue('0');
+  await expect(page.getByText(
+    'Scale Archive fokker_12.scl · 12 notes',
+    { exact: true },
+  )).toBeVisible();
+
+  await mini.getByTestId('scale-archive-mini-rotation').fill('3');
+  await expect(page.getByText(
+    'Scale Archive fokker_12.scl · 12 notes · rotation 3',
     { exact: true },
   )).toBeVisible();
 });

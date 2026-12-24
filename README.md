@@ -163,10 +163,12 @@ it for MIDI preview; using it applies it to the editor.
 
 The Tuning generator box also contains an inline mini browser: choose a size
 and rational filter, then use the Scale dropdown. Keyboard Up/Down changes
-selections immediately and commits them to the editor. Its Rotate scale button
-rotates the selected archive scale by one degree and commits that too. The
-mini browser uses the reusable keyboard-friendly `quick-select` component in
-`src/wilson_tunings/quick_select.cljs`.
+selections immediately and commits them to the editor. Left/Right on the
+focused scale dropdown adjust the rotation by one, and the Rotation input sets
+it directly; rotation changes commit too. The mini browser uses the reusable
+keyboard-friendly `quick-select` component in
+`src/wilson_tunings/quick_select.cljs`, which supports optional `:on-left` and
+`:on-right` callbacks.
 
 Integer and ratio tokens in the scale files are parsed through
 `erv.utils.exact/parse-ratio`, so rational scales remain exact instead of

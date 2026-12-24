@@ -4,8 +4,10 @@
 
 (defn quick-select
   "A keyboard-friendly select with an optional description for the selected
-  option. Native select arrow-key navigation changes the value immediately."
-  [{:keys [id label value options on-change disabled? placeholder data-testid]}]
+  option. Up/Down change the value immediately; optional :on-left and
+  :on-right callbacks consume Left/Right."
+  [{:keys [id label value options on-change on-left on-right disabled?
+           placeholder data-testid]}]
   (let [options (or options [])
         option-by-value (fn [raw]
                           (some (fn [option]
@@ -15,36 +17,45 @@
         selected (option-by-value (str (or value "")))
         selected-value (if selected (str (:value selected)) "")
         selected-description (:description selected)
-        on-key-down (fn [event]
-                      (let [key (.-key event)
-                            down? (or (= key "ArrowDown") (= key "Down"))
-                            up? (or (= key "ArrowUp") (= key "Up"))]
-                        (when (or down? up?)
-                          (.preventDefault event)
-                          (let [target (.-target event)
-                                current (.-selectedIndex target)
-                                option-count (count options)
-                                first-index (if placeholder 1 0)
-                                last-index (dec (+ option-count
-                                                  (if placeholder 1 0)))
-                                next-index (cond
-                                             (or (neg? last-index)
-                                                 (< last-index first-index))
-                                             current
-                                             (and up? (< current first-index))
-                                             current
-                                             down? (min last-index
-                                                        (max first-index
-                                                             (inc current)))
-                                             :else (max first-index
-                                                        (dec current)))]
-                            (when (not= next-index current)
-                              (set! (.-selectedIndex target) next-index)
-                              (when-let [option (get options
-                                                     (if placeholder
-                                                       (dec next-index)
-                                                       next-index))]
-                                (on-change (:value option))))))))]
+        on-key-down
+        (fn [event]
+          (let [key (.-key event)
+                down? (or (= key "ArrowDown") (= key "Down"))
+                up? (or (= key "ArrowUp") (= key "Up"))
+                left? (or (= key "ArrowLeft") (= key "Left"))
+                right? (or (= key "ArrowRight") (= key "Right"))]
+            (when (or down? up?)
+              (.preventDefault event)
+              (let [target (.-target event)
+                    current (.-selectedIndex target)
+                    option-count (count options)
+                    first-index (if placeholder 1 0)
+                    last-index (dec (+ option-count
+                                      (if placeholder 1 0)))
+                    next-index (cond
+                                 (or (neg? last-index)
+                                     (< last-index first-index))
+                                 current
+                                 (and up? (< current first-index))
+                                 current
+                                 down? (min last-index
+                                            (max first-index
+                                                 (inc current)))
+                                 :else (max first-index
+                                            (dec current)))]
+                (when (not= next-index current)
+                  (set! (.-selectedIndex target) next-index)
+                  (when-let [option (get options
+                                         (if placeholder
+                                           (dec next-index)
+                                           next-index))]
+                    (on-change (:value option))))))
+            (when (and left? on-left)
+              (.preventDefault event)
+              (on-left event))
+            (when (and right? on-right)
+              (.preventDefault event)
+              (on-right event))))]
     [:div {:style {:display "flex"
                    :flex-direction "column"
                    :gap 2
