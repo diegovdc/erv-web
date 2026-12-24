@@ -42,6 +42,11 @@ Install all dependencies.
 npm run install
 ```
 
+This project uses npm and the committed `package-lock.json`. Do not add a
+`pnpm-lock.yaml`: Netlify will choose pnpm when that file exists, and pnpm's
+non-hoisted `node_modules` prevents shadow-cljs from resolving React's
+transitive JS dependencies.
+
 Watch compile with with hot reloading, using the `browser` target as example.
 
 ```
