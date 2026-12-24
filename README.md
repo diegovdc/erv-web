@@ -117,7 +117,7 @@ from the editor's Share dialog. The editor no longer mirrors its state into the
 browser URL; each share link points to a stored snapshot instead.
 
 The browser calls the Netlify Function at `/api/share` (see
-`netlify/functions/share.js`). The function owns the MongoDB connection, so
+`netlify/functions/share.mjs`). The function owns the MongoDB connection, so
 credentials never enter the browser bundle. `netlify.toml` exposes the function
 at that path and keeps the editor's client-side routes working.
 
@@ -129,7 +129,9 @@ Configure the function environment in Netlify:
   `session_links_prod`.
 - Other contexts (local, deploy previews, branch deploys) use
   `scale_links_dev` and `session_links_dev`.
-- `APP_ENV=prod` or `APP_ENV=dev` can override the context selection.
+- The function reads Netlify's runtime deploy context to select the
+  collections. `APP_ENV=prod` or `APP_ENV=dev` is used as a fallback when no
+  deploy context is available (for example, direct local invocation).
 
 The collections and their shortcode indexes are created on first use. The
 browser only sends/receives the opaque serialized editor state; `MONGODB_URI`

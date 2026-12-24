@@ -1,6 +1,6 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const share = require('../netlify/functions/share.js');
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { __test } from '../netlify/functions/share.mjs';
 
 const {
   allocateShare,
@@ -11,7 +11,7 @@ const {
   selectedEnvironment,
   shareHash,
   slugifyName,
-} = share.__test;
+} = __test;
 
 function makeCollection(initialDocuments = []) {
   const documents = new Map(initialDocuments.map((document) => [document._id, document]));
@@ -47,6 +47,14 @@ test('environment and collection selection', () => {
   assert.equal(selectedEnvironment({ CONTEXT: 'deploy-preview' }), 'dev');
   assert.equal(selectedEnvironment({ CONTEXT: 'production', APP_ENV: 'dev' }), 'dev');
   assert.equal(selectedEnvironment({ CONTEXT: 'deploy-preview', APP_ENV: 'prod' }), 'prod');
+  assert.equal(selectedEnvironment(
+    { APP_ENV: 'dev' },
+    { deploy: { context: 'production' } },
+  ), 'prod');
+  assert.equal(selectedEnvironment(
+    { APP_ENV: 'prod' },
+    { deploy: { context: 'deploy-preview' } },
+  ), 'dev');
   assert.equal(collectionName('scale', 'dev'), 'scale_links_dev');
   assert.equal(collectionName('session', 'prod'), 'session_links_prod');
   assert.equal(databaseName({}), 'erv-web');

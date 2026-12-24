@@ -7,7 +7,7 @@
     "watch:browser": "shadow-cljs watch browser",
     "start:browser": "serve -s build/browser",
     "test": "shadow-cljs --force-spawn compile node-test && node target/node-tests.js && npm run test:functions",
-    "test:functions": "node --test test/share-function.test.js",
+    "test:functions": "node --test test/share-function.test.mjs",
     "serve:e2e": "serve -s build/browser -l 4173",
     "test:e2e:install": "PLAYWRIGHT_BROWSERS_PATH=.playwright-browsers playwright install chromium",
     "test:e2e:run": "PLAYWRIGHT_BROWSERS_PATH=.playwright-browsers playwright test",

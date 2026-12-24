@@ -1,5 +1,5 @@
-const crypto = require('crypto');
-const { MongoClient } = require('mongodb');
+import crypto from 'node:crypto';
+import { MongoClient } from 'mongodb';
 
 const DEFAULT_DB = 'erv-web';
 const MAX_PAYLOAD_LENGTH = 5_000_000;
@@ -13,21 +13,26 @@ let clientPromise = null;
 const indexedCollections = new Set();
 
 function jsonResponse(statusCode, body) {
-  return {
-    statusCode,
+  return new Response(JSON.stringify(body), {
+    status: statusCode,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
     },
-    body: JSON.stringify(body),
-  };
+  });
 }
 
 function normalizeKind(kind) {
   return kind === 'scale' || kind === 'session' ? kind : null;
 }
 
-function selectedEnvironment(env = process.env) {
+function selectedEnvironment(env = process.env, context) {
+  const deployContext = context
+    && context.deploy
+    && context.deploy.context;
+  if (deployContext) {
+    return deployContext === 'production' ? 'prod' : 'dev';
+  }
   const appEnv = String(env.APP_ENV || '').toLowerCase();
   if (appEnv === 'prod' || appEnv === 'production') {
     return 'prod';
@@ -166,25 +171,15 @@ async function findShareByShortcode(shortcode, environment = selectedEnvironment
   return matches;
 }
 
-function parseBody(event) {
-  if (!event.body) {
-    return {};
-  }
-  const body = event.isBase64Encoded
-    ? Buffer.from(event.body, 'base64').toString('utf8')
-    : event.body;
-  return JSON.parse(body);
-}
-
-async function handler(event) {
+async function handler(request, context) {
   try {
-    const method = String(event.httpMethod || 'GET').toUpperCase();
-    const environment = selectedEnvironment();
+    const method = String(request.method || 'GET').toUpperCase();
+    const environment = selectedEnvironment(process.env, context);
 
     if (method === 'POST') {
       let body;
       try {
-        body = parseBody(event);
+        body = await request.json();
       } catch (error) {
         return jsonResponse(400, { error: 'Invalid JSON body' });
       }
@@ -216,8 +211,7 @@ async function handler(event) {
     }
 
     if (method === 'GET') {
-      const shortcode = event.queryStringParameters
-        && event.queryStringParameters.shortcode;
+      const shortcode = new URL(request.url).searchParams.get('shortcode');
       if (!shortcode) {
         return jsonResponse(400, { error: 'shortcode is required' });
       }
@@ -250,8 +244,8 @@ async function handler(event) {
   }
 }
 
-exports.handler = handler;
-exports.__test = {
+export default handler;
+export const __test = {
   HASH_LENGTHS,
   allocateShare,
   buildShortcode,
