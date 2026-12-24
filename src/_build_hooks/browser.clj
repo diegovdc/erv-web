@@ -5,4 +5,7 @@
   {:shadow.build/stage :flush}
   [state & args]
   (sh/sh "cp" "src/_build_hooks/index.html" "build/browser")
+  (sh/sh "cp"
+         "src/_build_hooks/meru-convergences-1_mos-analysis.edn"
+         "build/browser")
   state)

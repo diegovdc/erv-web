@@ -1,4 +1,4 @@
-build/browser/cljs-runtime/
+build/
 node_modules/
 target/
 .shadow-cljs/
@@ -12,11 +12,11 @@ umd/
 /native
 /**/.DS_Store
 .cider-repl-history
-build/browser/browser-main.js.map
 .npm-cache/
 .playwright-browsers/
 test-results/
 playwright-report/
+.gitlibs/
 .env
 .env.*
 atlas-credentials.env

@@ -15,6 +15,8 @@
         re-frisk-remote/re-frisk-remote {:mvn/version "1.5.2"}
         org.clojure/math.combinatorics {:mvn/version "0.1.6"}
         com.google.guava/guava {:mvn/version "32.0.0-jre"}
-        org.clojars.videco/erv {:local/root "../erv"}
-        org.clojars.videco/time-time {:local/root "../time-time"}
+        org.clojars.videco/erv {:git/url "https://github.com/diegovdc/erv.git"
+                                :git/sha "56e0dc6006283e0da353ccc5dc933167085f3449"}
+        org.clojars.videco/time-time {:git/url "https://github.com/diegovdc/time-time.git"
+                                      :git/sha "65115f7812605c4a655dd2961f8efe075b91dedd"}
         com.gfredericks/exact {:mvn/version "0.1.11"}}}
