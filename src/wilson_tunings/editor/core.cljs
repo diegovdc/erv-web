@@ -21,6 +21,7 @@
    [wilson-tunings.lattice :as lattice-config]
    [wilson-tunings.player :as player]
    [wilson-tunings.runtime :as runtime]
+   [wilson-tunings.scale-archive :as scale-archive]
    [wilson-tunings.scale-preview :as scale-preview]
    [wilson-tunings.utils :refer [format]]
    [wilson-tunings.visualizers.lattice :as lattice-view]
@@ -33,6 +34,7 @@
     :open-item :generator
     :generator-modal-open? false
     :meru-favorites-open? false
+    :scale-archive-open? false
     :add-step-modal-open? false
     :export-modal-open? false
     :export nil
@@ -579,10 +581,24 @@
   (swap! editor-state assoc :meru-favorites-open? false)
   (sync-scale-to-runtime!))
 
+(defn- open-scale-archive!
+  []
+  (stop-generator-preview!)
+  (swap! editor-state assoc
+         :generator-modal-open? false
+         :meru-favorites-open? false
+         :scale-archive-open? true))
+
+(defn- close-scale-archive!
+  []
+  (swap! editor-state assoc :scale-archive-open? false)
+  (sync-scale-to-runtime!))
+
 (defn- open-generator-picker!
   []
-  (if (= :meru (:generator-type @editor-state))
-    (open-meru-favorites!)
+  (case (:generator-type @editor-state)
+    :meru (open-meru-favorites!)
+    :scale-archive (open-scale-archive!)
     (open-generator!)))
 
 (defn- parse-whole-number
@@ -1661,7 +1677,8 @@
                                     :generator-scale-data scale-data
                                     :generator-type (:type selected)
                                     :generator-modal-open? false
-                                    :meru-favorites-open? false)
+                                    :meru-favorites-open? false
+                                    :scale-archive-open? false)
                              clear-generator-preview-flags)
                    (or (empty? steps) clear-steps?)
                    (assoc :scale-data scale-data)
@@ -1786,6 +1803,19 @@
       :formula formula
       :ring-index ring-index
       :ring-size ring-size
+      :summary summary})))
+
+(defn- use-scale-archive-scale!
+  [scale-data]
+  (let [filename (get-in scale-data
+                         [:meta :scale-archive/filename])
+        summary (format "Scale Archive %s · %d notes"
+                        (or filename "")
+                        (count (:scale scale-data)))]
+    (apply-generator-scale!
+     scale-data
+     {:type :scale-archive
+      :filename filename
       :summary summary})))
 
 (defn- generate-cps!
@@ -2006,7 +2036,8 @@
           [:option {:value "tritriadic"} "Tritriadic"]
           [:option {:value "cross-set"} "Cross-set"]
           [:option {:value "diamond"} "Diamond"]
-          [:option {:value "meru"} "Meru"]]
+          [:option {:value "meru"} "Meru"]
+          [:option {:value "scale-archive"} "Scale Archive"]]
          [:button {:type "button"
                    :on-click (fn [_] (open-generator-picker!))}
           (case (:generator-type state)
@@ -2018,6 +2049,7 @@
             :cross-set "Open Cross-set generator"
             :diamond "Open Diamond generator"
             :meru "Open Meru favorites"
+            :scale-archive "Open Scale Archive"
             "Open generator")]]])]))
 
 (defn- step-header-summary
@@ -3756,11 +3788,16 @@
      [session-save-modal]
      [session-library-modal]
      [share-modal]
-     (when (:meru-favorites-open? state)
+    (when (:meru-favorites-open? state)
        [meru-picker/picker
         {:on-close close-meru-favorites!
          :on-choose use-meru-ring!
-         :on-test-note player/play-test-note!}])]))
+         :on-test-note player/play-test-note!}])
+    (when (:scale-archive-open? state)
+      [scale-archive/picker
+       {:on-close close-scale-archive!
+        :on-choose use-scale-archive-scale!
+        :on-test-note player/play-test-note!}])]))
 
 (def editor-shell
   (r/create-class
@@ -3787,6 +3824,7 @@
                (-> state*
                    (assoc :generator-modal-open? false
                           :meru-favorites-open? false
+                          :scale-archive-open? false
                           :add-step-modal-open? false
                           :export-modal-open? false)
                    clear-generator-preview-flags)))

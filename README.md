@@ -150,6 +150,21 @@ committed to this repository.
 For local development, run the app with Netlify Dev (or another local function
 runner) so that `/api/share` is available.
 
+### Scale Archive
+
+The editor's Tuning generator includes a Scale Archive browser. Its database
+directory lives at `archives/scala-archive-directory.edn`, with one EDN scale
+file per entry under `archives/scala-archive/`. Entries without a filename are
+ignored, and the archive is copied into the browser build by the build hook.
+
+The browser filters by size, description, filename, and rational/non-rational
+status, with paginated results. Selecting a scale loads it for MIDI preview;
+using it applies it to the editor. Integer and ratio tokens in the scale files
+are parsed through `erv.utils.exact/parse-ratio`, so rational scales remain
+exact instead of becoming JavaScript floats. Additional archive databases can
+be added to `archive-databases` in
+`src/wilson_tunings/scale_archive.cljs`.
+
 ### License
 
 MIT

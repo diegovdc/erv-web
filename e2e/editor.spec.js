@@ -24,6 +24,7 @@ test('generator menu exposes every generator type', async ({ page }) => {
       'Cross-set',
       'Diamond',
       'Meru',
+      'Scale Archive',
     ]);
   await expect(page.locator('#editor-generator-type option[value="mos"]'))
     .toHaveCount(0);

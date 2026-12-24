@@ -1,0 +1,544 @@
+(ns wilson-tunings.scale-archive
+  (:require
+   [clojure.edn :as edn]
+   [clojure.string :as str]
+   [clojure.walk :as walk]
+   [erv.utils.exact :as exact]
+   [reagent.core :as r]
+   [wilson-tunings.modal :as modal]
+   [wilson-tunings.runtime :as runtime]
+   [wilson-tunings.scale-preview :as scale-preview]))
+
+(def page-size 10)
+
+(def archive-databases
+  [{:id :scala-archive
+    :label "Scala Archive"
+    :directory-url "/archives/scala-archive-directory.edn"
+    :scales-base-url "/archives/scala-archive/"}])
+
+(def current-database (first archive-databases))
+
+(def default-filters
+  {:size ""
+   :description ""
+   :filename ""
+   :rational :any})
+
+(defonce archive-directory (r/atom nil))
+(defonce directory-loading? (r/atom false))
+(defonce directory-error (r/atom nil))
+(defonce filters (r/atom default-filters))
+(defonce page (r/atom 0))
+(defonce scale-cache (r/atom {}))
+(defonce scale-promises (r/atom {}))
+(defonce scale-errors (r/atom {}))
+(defonce selected-filename (r/atom nil))
+
+(defn valid-entry?
+  [{:keys [filename]}]
+  (and (string? filename)
+       (not (str/blank? filename))))
+
+(defn- lower-trim
+  [value]
+  (str/lower-case (str/trim (str (or value "")))))
+
+(defn- parsed-size
+  [value]
+  (let [text (str/trim (str (or value "")))]
+    (when (seq text)
+      (let [number (js/Number text)]
+        (when (and (not (js/Number.isNaN number))
+                   (js/Number.isFinite number))
+          number)))))
+
+(defn matches-filters?
+  [entry {:keys [size description filename rational]}]
+  (let [size-text (str/trim (str (or size "")))
+        size-number (parsed-size size-text)
+        description-query (lower-trim description)
+        filename-query (lower-trim filename)]
+    (and
+     (or (str/blank? size-text)
+         (and (some? size-number)
+              (= size-number (:size entry))))
+     (or (str/blank? description-query)
+         (str/includes? (lower-trim (:description entry)) description-query))
+     (or (str/blank? filename-query)
+         (str/includes? (lower-trim (:filename entry)) filename-query))
+     (or (= rational :any)
+         (= rational (boolean (:rational? entry)))))))
+
+(defn filter-entries
+  [entries filters*]
+  (vec (filter #(matches-filters? % filters*) entries)))
+
+(defn page-count
+  [entries]
+  (max 1 (int (js/Math.ceil (/ (max 0 (count entries)) page-size)))))
+
+(defn page-index
+  [entries requested-page]
+  (min (dec (page-count entries))
+       (max 0 requested-page)))
+
+(defn page-slice
+  [entries index]
+  (vec (take page-size (drop (* (max 0 index) page-size) entries))))
+
+(def ^:private exact-number-pattern
+  (js/RegExp.
+   (.-source #"(^|[^\w.:/-])(-?\d+(?:/-?\d+)?)(?![\w./-])")
+   "g"))
+
+(def ^:private exact-value-pattern
+  #"-?\d+(?:/-?\d+)?")
+
+(defn- quote-exact-numbers
+  "Quote integer and ratio tokens before EDN reading. ClojureScript's reader
+  coerces ratio literals to JS numbers, so we preserve them as strings and
+  parse them with Erv's exact-ratio helper afterwards."
+  [text]
+  (.replace text exact-number-pattern "$1\"$2\""))
+
+(defn- exact-value?
+  [value]
+  (and (string? value)
+       (boolean (re-matches exact-value-pattern value))))
+
+(defn- restore-exact-values
+  [value]
+  (walk/postwalk
+   (fn [item]
+     (if (exact-value? item)
+       (exact/parse-ratio item)
+       item))
+   value))
+
+(defn parse-scale-data
+  "Parse an archive .scl.edn file, keeping integer and ratio intervals exact."
+  [text]
+  (let [parsed (-> text quote-exact-numbers edn/read-string)]
+    (mapv identity (restore-exact-values parsed))))
+
+(defn archive-scale-data
+  [entry scale]
+  {:meta {:period (:bounding-period (first scale))
+          :scale-archive/source (:scale entry)
+          :scale-archive/filename (:filename entry)
+          :scale-archive/description (:description entry)
+          :scale-archive/rational? (:rational? entry)
+          :scale-archive/size (:size entry)}
+   :scale scale})
+
+(defn- scale-url
+  [entry]
+  (str (:scales-base-url current-database)
+       (js/encodeURIComponent (str (:filename entry) ".edn"))))
+
+(defn- ensure-scale!
+  [entry]
+  (let [filename (:filename entry)]
+    (if-let [scale (get @scale-cache filename)]
+      (js/Promise.resolve scale)
+      (if-let [pending (get @scale-promises filename)]
+        pending
+        (let [promise (-> (js/fetch (scale-url entry))
+                          (.then (fn [response]
+                                   (if (.-ok response)
+                                     (.text response)
+                                     (throw (js/Error.
+                                             (str "Could not load " filename))))))
+                          (.then (fn [text]
+                                   (let [scale (parse-scale-data text)]
+                                     (swap! scale-cache assoc filename scale)
+                                     (swap! scale-errors dissoc filename)
+                                     scale)))
+                          (.catch (fn [error]
+                                    (swap! scale-errors assoc filename
+                                           (or (.-message error)
+                                               "Could not load scale."))
+                                    nil))
+                          (.then (fn [scale]
+                                   (swap! scale-promises dissoc filename)
+                                   scale)))]
+          (swap! scale-promises assoc filename promise)
+          promise)))))
+
+(defn- filtered-entries
+  []
+  (filter-entries (or @archive-directory []) @filters))
+
+(defn- load-page-scales!
+  []
+  (let [entries (filtered-entries)
+        entries* (page-slice entries (page-index entries @page))]
+    (doseq [entry entries*]
+      (ensure-scale! entry))))
+
+(defn- ensure-directory!
+  []
+  (when @archive-directory
+    (load-page-scales!))
+  (when (and (nil? @archive-directory)
+             (not @directory-loading?))
+    (reset! directory-error nil)
+    (reset! directory-loading? true)
+    (-> (js/fetch (:directory-url current-database))
+        (.then (fn [response]
+                 (if (.-ok response)
+                   (.text response)
+                   (throw (js/Error.
+                           "Could not load the Scale Archive directory.")))))
+        (.then (fn [text]
+                 (let [entries (->> (edn/read-string text)
+                                    (filter valid-entry?)
+                                    vec)]
+                   (reset! archive-directory entries)
+                   (reset! directory-loading? false)
+                   (load-page-scales!))))
+        (.catch (fn [error]
+                  (reset! directory-loading? false)
+                  (reset! directory-error
+                          (or (.-message error)
+                              "Could not load the Scale Archive directory.")))))))
+
+(defn- select-entry!
+  [entry]
+  (reset! selected-filename (:filename entry))
+  (-> (ensure-scale! entry)
+      (.then (fn [scale]
+               (when scale
+                 (runtime/set-scale!
+                  {:context [(archive-scale-data entry scale)]
+                   :active-scale 0}))))))
+
+(defn- set-filter!
+  [key value]
+  (swap! filters assoc key value)
+  (reset! page 0)
+  (load-page-scales!))
+
+(defn- reset-filters!
+  []
+  (reset! filters default-filters)
+  (reset! page 0)
+  (load-page-scales!))
+
+(defn- set-page!
+  [requested-page]
+  (let [entries (filtered-entries)]
+    (reset! page (page-index entries requested-page))
+    (load-page-scales!)))
+
+(defn- ratio-label
+  [ratio]
+  (if (exact/exact? ratio)
+    (exact/exact->string ratio)
+    (.toFixed (exact/->native ratio) 6)))
+
+(defn- scale-label
+  [scale]
+  (str/join ", " (map (comp ratio-label :bounded-ratio) scale)))
+
+(defn- scale-cell
+  [entry]
+  (let [filename (:filename entry)
+        scale (get @scale-cache filename)
+        error (get @scale-errors filename)]
+    [:div {:style {:font-family "monospace"
+                   :font-size 11
+                   :line-height 1.4
+                   :max-height 150
+                   :overflow "auto"
+                   :word-break "break-word"}}
+     (cond
+       scale (scale-label scale)
+       error [:span {:style {:color "red"}}
+              "Could not load scale."
+              " "
+              [:button {:type "button"
+                        :on-click (fn [event]
+                                    (.stopPropagation event)
+                                    (ensure-scale! entry))}
+               "Retry"]]
+       :else [:span {:style {:color "#777"}} "Loading scale…"])]))
+
+(defn- filter-controls
+  []
+  (let [{:keys [size description filename rational]} @filters]
+    [:div {:style {:display "flex"
+                   :gap 8
+                   :flex-wrap "wrap"
+                   :align-items "flex-end"
+                   :margin "8px 0 12px"}}
+     [:label {:style {:display "flex"
+                      :flex-direction "column"
+                      :gap 2
+                      :font-size 12}}
+      [:span "Size"]
+      [:input {:type "number"
+               :min 1
+               :placeholder "Any"
+               :value size
+               :data-testid "scale-archive-filter-size"
+               :style {:width 90}
+               :on-change (fn [event]
+                            (set-filter! :size (.. event -target -value)))}]]
+     [:label {:style {:display "flex"
+                      :flex-direction "column"
+                      :gap 2
+                      :font-size 12
+                      :flex "1 1 180px"}}
+      [:span "Description"]
+      [:input {:type "text"
+               :placeholder "Search descriptions"
+               :value description
+               :data-testid "scale-archive-filter-description"
+               :on-change (fn [event]
+                            (set-filter! :description
+                                         (.. event -target -value)))}]]
+     [:label {:style {:display "flex"
+                      :flex-direction "column"
+                      :gap 2
+                      :font-size 12
+                      :flex "1 1 180px"}}
+      [:span "File name"]
+      [:input {:type "text"
+               :placeholder "Search file names"
+               :value filename
+               :data-testid "scale-archive-filter-filename"
+               :on-change (fn [event]
+                            (set-filter! :filename
+                                         (.. event -target -value)))}]]
+     [:label {:style {:display "flex"
+                      :flex-direction "column"
+                      :gap 2
+                      :font-size 12}}
+      [:span "Rational?"]
+      [:select {:value (case rational
+                         :any "any"
+                         true "true"
+                         false "false")
+                :data-testid "scale-archive-filter-rational"
+                :on-change (fn [event]
+                             (set-filter! :rational
+                                          (case (.. event -target -value)
+                                            "true" true
+                                            "false" false
+                                            :any)))}
+       [:option {:value "any"} "Any"]
+       [:option {:value "true"} "Rational"]
+       [:option {:value "false"} "Non-rational"]]]
+     [:button {:type "button"
+               :data-testid "scale-archive-clear-filters"
+               :on-click reset-filters!}
+      "Clear filters"]]))
+
+(defn- pagination
+  [current total]
+  [:div {:style {:display "flex"
+                 :gap 8
+                 :align-items "center"
+                 :flex-wrap "wrap"
+                 :font-size 12
+                 :margin "8px 0"}}
+   [:button {:type "button"
+             :aria-label "Previous page"
+             :disabled (zero? current)
+             :on-click (fn [_] (set-page! (dec current)))}
+    "Previous"]
+   [:span (str "Page " (inc current) " of " total)]
+   [:button {:type "button"
+             :aria-label "Next page"
+             :disabled (>= (inc current) total)
+             :on-click (fn [_] (set-page! (inc current)))}
+    "Next"]])
+
+(defn- result-row
+  [entry]
+  [:tr {:key (:filename entry)
+        :data-testid "scale-archive-row"
+        :style {:cursor "pointer"}
+        :on-click (fn [_] (select-entry! entry))}
+   [:td {:style {:vertical-align "top"
+                 :padding "6px 8px 6px 0"}}
+    (:description entry)]
+   [:td {:style {:vertical-align "top"
+                 :padding "6px 8px"}}
+    [:div (:filename entry)]
+    [:div {:style {:font-size 11
+                   :color "#666"
+                   :margin-top 2}}
+     (str (:size entry) " notes · "
+          (if (:rational? entry) "rational" "non-rational"))]]
+   [:td {:style {:vertical-align "top"
+                 :padding "6px 8px"}}
+    [scale-cell entry]]
+   [:td {:style {:vertical-align "top"
+                 :padding "6px 0"}}
+    [:button {:type "button"
+              :aria-label (str "Preview " (:filename entry))
+              :data-testid "scale-archive-open"
+              :on-click (fn [event]
+                          (.stopPropagation event)
+                          (select-entry! entry))}
+     "Preview"]]])
+
+(defn- results-view
+  []
+  (let [entries (filtered-entries)
+        total (count entries)
+        pages (page-count entries)
+        current (page-index entries @page)
+        rows (page-slice entries current)]
+    [:div {:style {:margin-top 8}}
+     [:div {:style {:display "flex"
+                    :justify-content "space-between"
+                    :align-items "flex-start"
+                    :gap 8
+                    :flex-wrap "wrap"}}
+      [:div {:data-testid "scale-archive-count"
+             :style {:font-size 12
+                     :color "#555"}}
+       (str total " " (if (= total 1) "scale" "scales"))]
+      [pagination current pages]]
+     (if (empty? entries)
+       [:p "No scales match these filters."]
+       [:table {:style {:width "100%"
+                        :border-collapse "collapse"
+                        :font-size 12}}
+        [:thead
+         [:tr
+          [:th {:style {:text-align "left"}} "Description"]
+          [:th {:style {:text-align "left"}} "File name"]
+          [:th {:style {:text-align "left"}} "Scale"]
+          [:th]]]
+        [:tbody
+         (for [entry rows]
+           ^{:key (:filename entry)}
+           [result-row entry])]])]))
+
+(defn- selected-entry
+  []
+  (when-let [filename @selected-filename]
+    (some (fn [entry]
+            (when (= filename (:filename entry))
+              entry))
+          @archive-directory)))
+
+(defn- detail-view
+  [{:keys [on-choose on-test-note]} entry]
+  (let [filename (:filename entry)
+        scale (get @scale-cache filename)
+        error (get @scale-errors filename)
+        loading? (contains? @scale-promises filename)]
+    [:div {:data-testid "scale-archive-detail"}
+     [:button {:type "button"
+               :data-testid "scale-archive-back"
+               :on-click (fn [_] (reset! selected-filename nil))}
+      "Back to results"]
+     [:h3 {:style {:margin-bottom 4}} (:description entry)]
+     [:div {:style {:font-size 12
+                    :color "#555"
+                    :margin-bottom 8}}
+      (:filename entry)
+      " · " (:size entry) " notes · "
+      (if (:rational? entry) "rational" "non-rational")]
+     (cond
+       error
+       [:div
+        [:p {:style {:color "red"}} error]
+        [:button {:type "button"
+                  :on-click (fn [_] (select-entry! entry))}
+         "Retry"]]
+
+       scale
+       [:div
+        [:div {:data-testid "scale-archive-preview"
+               :style {:max-height 460
+                       :overflow "auto"
+                       :margin-bottom 8}}
+         [scale-preview/scale-table {:scale scale}]]
+        [:p {:style {:margin "4px 0 8px"
+                     :font-size 12
+                     :color "#555"}}
+         "Loaded for preview in MIDI. Press Test note or play your MIDI controller."]
+        [:div {:style {:display "flex"
+                       :gap 8
+                       :flex-wrap "wrap"}}
+         [:button {:type "button"
+                   :disabled loading?
+                   :on-click (fn [_] (on-test-note))}
+          "Test note"]
+         [:button {:type "button"
+                   :data-testid "scale-archive-use"
+                   :on-click (fn [_]
+                               (on-choose (archive-scale-data entry scale)))}
+          "Use this scale"]]]
+
+       :else
+       [:p "Loading scale…"])]))
+
+(defn- picker-content
+  [props]
+  (let [error @directory-error
+        directory @archive-directory
+        entry (selected-entry)]
+    [:div {:data-testid "scale-archive-picker"}
+     [:h2 {:style {:margin-top 0}} "Scale Archive"]
+     [:p {:style {:margin "0 0 8px"
+                  :font-size 12
+                  :color "#666"}}
+      "Source: " (:label current-database)]
+     (cond
+       error
+       [:div
+        [:p {:style {:color "red"}} error]
+        [:button {:type "button"
+                  :on-click (fn [_] (ensure-directory!))}
+         "Retry"]]
+
+       (nil? directory)
+       [:p "Loading Scale Archive…"]
+
+       entry
+       [detail-view props entry]
+
+       :else
+       [:div
+        [filter-controls]
+        [results-view]])]))
+
+(defn- picker-modal
+  [props]
+  [modal/modal
+   {:open? true
+    :close-fn (:on-close props)
+    :max-width "1000px"
+    :z-index 1000
+    :children [picker-content props]}])
+
+(defn- start-picker!
+  []
+  (reset! filters default-filters)
+  (reset! page 0)
+  (reset! selected-filename nil)
+  (ensure-directory!))
+
+(defonce picker-component
+  (r/create-class
+   {:component-did-mount
+    (fn []
+      (start-picker!))
+    :component-will-unmount
+    (fn []
+      (reset! selected-filename nil))
+    :reagent-render
+    (fn [props]
+      [picker-modal props])}))
+
+(defn picker
+  [props]
+  [picker-component props])

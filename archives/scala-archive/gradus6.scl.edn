@@ -1,0 +1,1 @@
+({:bounded-ratio 1, :bounding-period 32} {:bounded-ratio 5/2, :bounding-period 32} {:bounded-ratio 8/3, :bounding-period 32} {:bounded-ratio 9/2, :bounding-period 32} {:bounded-ratio 10, :bounding-period 32} {:bounded-ratio 18, :bounding-period 32} {:bounded-ratio 24, :bounding-period 32})

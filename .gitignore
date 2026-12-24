@@ -11,6 +11,7 @@ umd/
 /**/.clj-kondo
 /native
 /**/.DS_Store
+__MACOSX/
 .cider-repl-history
 .npm-cache/
 .playwright-browsers/

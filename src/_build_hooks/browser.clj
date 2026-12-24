@@ -8,4 +8,5 @@
   (sh/sh "cp"
          "src/_build_hooks/meru-convergences-1_mos-analysis.edn"
          "build/browser")
+  (sh/sh "cp" "-R" "archives" "build/browser")
   state)

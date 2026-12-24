@@ -28,7 +28,8 @@
                  (:degree note)
                  index)]
         [:td (round2 4 (conv/ratio->cents (:bounded-ratio note)))]
-        [:td (format "%s" (.toFixed (ratio->number
-                                     (:bounded-ratio note))
-                                    6))]])
+        [:td (let [ratio (:bounded-ratio note)]
+               (if (exact/exact? ratio)
+                 (exact/exact->string ratio)
+                 (format "%s" (.toFixed (ratio->number ratio) 6))))]])
      (or scale []))]])
