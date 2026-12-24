@@ -6,7 +6,8 @@
     "release:browser": "shadow-cljs release browser",
     "watch:browser": "shadow-cljs watch browser",
     "start:browser": "serve -s build/browser",
-    "test": "shadow-cljs --force-spawn compile node-test && node target/node-tests.js",
+    "test": "shadow-cljs --force-spawn compile node-test && node target/node-tests.js && npm run test:functions",
+    "test:functions": "node --test test/share-function.test.js",
     "serve:e2e": "serve -s build/browser -l 4173",
     "test:e2e:install": "PLAYWRIGHT_BROWSERS_PATH=.playwright-browsers playwright install chromium",
     "test:e2e:run": "PLAYWRIGHT_BROWSERS_PATH=.playwright-browsers playwright test",
@@ -27,6 +28,8 @@
   "license": "MIT",
   "dependencies": {
     "color-blend": "^3.0.1",
+    "lz-string": "^1.5.0",
+    "mongodb": "^6.22.0",
     "p5": "^1.6.0",
     "react": "16.13.0",
     "react-color": "^2.19.3",

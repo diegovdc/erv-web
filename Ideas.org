@@ -1,4 +1,5 @@
 #+title: Ideas
+#+TODO: TODO | DONE
 
 * Vision
 
@@ -9,31 +10,32 @@ The current tools are focused an isolated from each other, that is good and serv
 But while these should be kept, a user should be able work with the tools in interrelation. Therefore there should be some kind of interface that allows these. This interface will sometimes be referred as /the editor/ in this document.
 
 * Editor parts 
-** Tuning/scale[fn:1] generators
+** DONE Tuning/scale[fn:1] generators
 Some modules/functions from =erv= can generate tunings:
 
-- [ ] =cps/make=
-- [ ] =edo/from-pattern= (can work by itself, but also taking input from =mos/make=, secondary mos scales, marwa, modes of limited transposition)
-- [ ] =mos.v3/gen->ratios= generates vectrs of MOS scales particularly for non-edos (like meru generators, or just intonation intervals)
-- [ ] =ratios->scale= can take any numbers, usually rationals to produce custom JI scales
-- [ ] =tritriadic=
-- [ ] =cross-set=
-- [ ] =diamond=
+- [x] =cps/make=
+- [x] =edo/from-pattern= (can work by itself, but also taking input from =mos/make=, secondary mos scales, marwa, modes of limited transposition)
+- [x] =mos/gen->scale-data-vec= generates vectors of MOS scales particularly for non-edos (like meru generators, or just intonation intervals)
+- [x] =ratios->scale= can take any numbers, usually rationals to produce custom JI scales
+- [x] =tritriadic=
+- [x] =cross-set=
+- [x] =diamond=
+- [x] Meru ring scales (Meru favorites)
   
 All these generators return a =scale= which is a vector of hashmaps that in particular contain two keys =:bounded-ratio= and =:bounding-period=. These hashmaps are sorted by =:bounded-ratio=
 ** Scale transformers
 Scale transformers are composable and can be called recursively, they are basically (args, Scale)->Scale functions.
-- [ ] =get-degrees= taking a =scale= and a vector of degrees (ints) can receive inputs from the following as sources of degrees. It can be called recursively
-  - [ ] =mos/make=
-  - [ ] =submos/make-all= (eventually one can get to vectors of degrees... interface needs work for user friendliness)
-  - [ ] =marwa/all-permutations= (also needs interface work)
-  - [ ] custom user defined degrees (Select degrees): takes a text input list of degrees to keep
+- [x] =get-degrees= taking a =scale= and a vector of degrees (ints) can receive inputs from the following as sources of degrees. It can be called recursively
+  - [x] =mos/make=
+  - [x] =submos/make-all= (eventually one can get to vectors of degrees... interface needs work for user friendliness)
+  - [x] =marwa/all-permutations= (also needs interface work)
+  - [x] custom user defined degrees (Select degrees): takes a text input list of degrees to keep
   - [ ] =rotate-degrees= doesn't yet exist but should, this in turn would take inputs from any of the above (deferred for now)
     - [ ] seems like in the UI (see [[#ui-plan]]) it should appear a control of the previous transformations
 - [ ] =rotate-scale= generates different modes of a give scale
-- [ ] Add notes: textarea accepting one or several notes. Values can be ratios/floats or cents values written like =700c=, and are absolute from 1/1. Added notes are reduced into the current period, sorted, and deduplicated against existing notes. (Partially used in the cs tool page.)[fn:2]
-- [ ] Remove degrees: takes a text input list of degrees to remove.
-- [ ] =normalize-scale= not implemented yet, rotates a scale to a specific degree, making it the 1/1. The user can select a note in the tuning or enter a custom ratio or cents value; divide the scale ratios by that value and call =ratios->scale=, preserving the current period.
+- [x] Add notes: textarea accepting one or several notes. Values can be ratios/floats or cents values written like =700c=, and are absolute from 1/1. Added notes are reduced into the current period, sorted, and deduplicated against existing notes. (Partially used in the cs tool page.)[fn:2]
+- [x] Remove degrees: takes a text input list of degrees to remove.
+- [x] =normalize-scale= rotates a scale to a specific degree, making it the 1/1. The user can select a note in the tuning or enter a custom ratio or cents value; divide the scale ratios by that value and call =ratios->scale=, preserving the current period.
 *** Editing tunings and scale transformations
 :PROPERTIES:
 :CUSTOM_ID: editing-scale-transformations
@@ -46,9 +48,9 @@ There should be some good UI/UX workflow that will allow a user to apply these t
 ** Scale analyzers
 - [ ] =cs/analyze=
 - [ ] =horogram=
-- [ ] =lattice=
+- [x] =lattice=
 - [ ] =print-modal-intervalic-table!= (should be refactored/adapted so that the consumer can generate html tables)
-- [ ] pitch-wheel: needs to be added
+- [x] pitch-wheel
 - [ ] pitch/chord history a user may want to see which pitches and chords they played in time, maybe they played a chord they liked, so they should be able to go back to it. (More design of this feature is necessary before any attempt to implement).
   
 ** Scale Explorers
@@ -59,13 +61,23 @@ When a scale is selected, loaded and/or a transformation effected, then a user w
 
 They of course make use of synths to produce their sounds.
 
-** Scale Exporting
-Handled by: =make-scl-file= and =make-kb=.
+** DONE Scale Exporting
+Handled by: =make-scl-file= and =make-kbm=.
 Generated scales should be exportable to =.scl= or =.scl= + =.kbm= formats. When using only .scl, the scl contains only the notes at the end of the transformations. When exporting to scl+kbm the scl file will contain all the notes of the tuning, while the kbm will map only the degrees used at the end of the transformation.
 
+Implemented in the editor:
+- [x] Export the current scale as `.scl` (final scale notes only).
+- [x] Export the current scale as `.scl` + `.kbm`; the `.scl` uses the supertuning and the `.kbm` maps the final scale's degrees within it.
+- [x] Supertuning tracking through select/remove/MOS transformations, Add notes, normalize, and MOS rotation.
+- [x] Editable SCL name and description fields; added notes are listed in the prefilled description.
+- [x] KBM options for middle/reference note, reference frequency, and mapping degrees.
+- [x] Missing `1/1` handling for pure `.scl`: prompt, add, open, and focus a Normalize scale step. SCL+KBM requires `1/1` in both the final scale and the supertuning.
+- [x] `.scl` fraction rule: exact ratios are kept as fractions unless their numerator or denominator is greater than 999999, in which case they are written as cents.
 
-*** On .scl exports
-The .scl format expects the last interval to be the period. =make-scl-file= already handles this, but expects the period to be correspond to a note (=:bounded-ratio=) in the current scale. Some scale transformations can leave the scale without this note. The user should be notified about this when exporting to pure .scl.
+
+*** DONE On .scl exports
+The .scl format expects the last interval to be the period. =make-scl-file= handles this for native and exact ratios, but expects the period to correspond to a note (=:bounded-ratio=) in the current scale. Some scale transformations can leave the scale without this note; the editor prompts for and can add a normalize step.
+- [x] Commit and push the Erv working-tree fix that converts an exact =1/1= to the bounding period in `.scl` output. The source fix is present locally and covered by tests.
 
 * Editor UI Plan
 :PROPERTIES:
@@ -73,33 +85,35 @@ The .scl format expects the last interval to be the period. =make-scl-file= alre
 :END:
 
 Although I am still not completely clear about how this should work, the UI should be something where:
-- [ ] A user can create a tuning and immediately visualize it with the relevant analyzers (or any analyzer they choose), and immediately play with it.
-- [ ] Can transform a scale and immediately explore it and visualize it.
-- [ ] A user should be able to choose which analyzers/visualizers they want to see at every moment.
+- [x] A user can create a tuning and immediately visualize it with the relevant analyzers (or any analyzer they choose), and immediately play with it.
+- [x] Can transform a scale and immediately explore it and visualize it.
+- [x] A user should be able to choose which analyzers/visualizers they want to see at every moment. (Pitch wheel and lattice are currently selectable.)
   - [ ] Questions:
     - [ ] Will it work in UI/UX terms for them be able to see more than one at a time? (e.g. make them smaller so that they can fit on a window)?
     - [ ] Or can browser open a pop up window that is controlled by the state of the other window?
       - [ ] Will this lead to good UX?
-- [ ] A user should be able add, edit or delete transformations, see [[#editing-scale-transformations]] for the implications of these operations.
-  - [ ] Each transformation is created as a step of its own type. A step cannot be switched to a different transformation type (at least for now).
-  - [ ] Adding a step opens a popup to choose the transformation type; the type is shown read-only in the step.
-- [ ] Transformations should open a popup or show a new view (not sure) where they can configure the transformations (available for add and edit operations).
-- [ ] A user should be able to see the list of transformations, in order and open any one to edit. In the list they should be able to see relevant data and controls of the transformations:
-  - [ ] for MOS: generator (degrees) and period (scale size) and selected MOS pattern and degrees to be selected for the subscale. They should be able to rotate the degrees to apply the selection to different notes fo the scale.
-  - [ ] for subMOS: same as MOS, except user should view selected subMOS pattern as well, which is the one from which the degrees are derived.
-  - [ ] Marwa: like subMOS but Marwa patterns instead of subMOS's
+- [x] A user should be able add, edit or delete transformations, see [[#editing-scale-transformations]] for the implications of these operations.
+  - [x] Each transformation is created as a step of its own type. A step cannot be switched to a different transformation type (at least for now).
+  - [x] Adding a step opens a popup to choose the transformation type; the type is shown read-only in the step.
+- [x] Transformations should open a popup or show a new view (not sure) where they can configure the transformations (available for add and edit operations). (Transformations are configured in expanded inline step panels.)
+- [x] A user should be able to see the list of transformations, in order and open any one to edit. In the list they should be able to see relevant data and controls of the transformations:
+  - [x] for MOS: generator (degrees) and period (scale size) and selected MOS pattern and degrees to be selected for the subscale. They should be able to rotate the degrees to apply the selection to different notes fo the scale.
+  - [x] for subMOS: same as MOS, except user should view selected subMOS pattern as well, which is the one from which the degrees are derived.
+  - [x] Marwa: like subMOS but Marwa patterns instead of subMOS's
   - [ ] custom: only shows selected degrees (also has rotation controls)
   - [ ] rotate-scale: no external view, only rotation controls
-  - [ ] add/remove degrees: no external, only shows editable input
+  - [x] add/remove degrees: no external, only shows editable input
     
-- [ ] A scale can be named
-- [ ] A user should be able to save a scale and load it.
-- [ ] A user should be able to share it via query string (changes to a scale should be reflected in the url query string, they can be base64 encoded to reduce the qs size). =?name=My Scale Name&scale-data=base64encodedString=
-- [ ] A user should be able to explore their collection of scales.
+- [x] A scale can be named; each tab has its own name field.
+- [x] A user should be able to save a scale and load it.
+- [x] A user should be able to generate a short share link for the current tab or the whole session on request. Links store full snapshots in MongoDB through a Netlify Function proxy, with the scale/session name as the first query parameter and a shortcode for lookup. The editor no longer mirrors its state into the browser URL.
+- [x] A user should be able to explore their collection of scales.
+- [x] A user should be able to save, load, and delete named sessions containing all open tabs.
+- [x] A user should be able to create independent editor tabs, switch between them, and delete the current tab.
 - [ ] A user should be able to export their collection of scales.
   - [ ] edn and json formats
   - [ ] zip with .scl and .kbm files
-- [ ] A user should be able to export the current scale
+- [x] A user should be able to export the current scale
   
   
 ** Tabs
@@ -151,8 +165,9 @@ Question: what would be the advantages or disadvantages of tackling this at this
 Just a simple page for now that lists the most basic HTML elements in use.
 input, h,p,b,i,u, small, button and table elements to the very least. Also colors used. Also any other element deemed important or found to be frequent.
 Question: what alternatives do we have, like =devCards= the like, which of them are compatible with a system based in reagent/re-frame. (although we really do want to be testing pure components). This will aid  with the creation of         
-*** Adding the pitch-wheel visualizer
+*** DONE Adding the pitch-wheel visualizer
 Should be provided by the =erv= library.
+- [x] Pitch-wheel visualizer is integrated in the editor.
 *** Updating lattice
 
 1. the lattice is resizeable now, so it should fit the screen.
@@ -160,20 +175,49 @@ Should be provided by the =erv= library.
 2. We want the lattice to be a component that could be reused elsewhere and where component relevant logic should be  located, this should be done in relation to the refactoring of the MIDI namespace, so as the horogram;'s logic is decoupled, then the lattice will be able to develop as follows:
 
 3. We will allow a user to load a lattice scale to the midi player. When a note is played then the lattice component should receive a message and highlight the corresponding node, on note off, the node should be dehighlighted. 
-** Editor implementation
+- [x] Lattice scales are loaded in the editor's runtime and active notes highlight the corresponding lattice nodes (item 3).
+- [ ] Show unused supertuning tones faded/dotted in the pitch wheel and lattice.
+** DONE Editor implementation
 This is incomplete, needs some complementation and suggestions.
-*** POC Implementing scale generators and a basic visualizer (pitchweel)
-- [ ] being able to switch between different types of scales/tunings and a visualizer.
-- [ ] basic UI expermentation
-*** Adding MOS transformations
-- [ ] continues basic UI expermentation
-*** Adding subsMOS transformations
-*** Adding marwa transformations
-*** Adding the rest of the transformations
-*** Adding lattice
-*** Adding exporting to .scl and .kbm files
-*** Adding saving and saved tunings explorer
-*** Adding sharing
+*** DONE POC Implementing scale generators and a basic visualizer (pitchweel)
+- [x] being able to switch between different types of scales/tunings and a visualizer.
+- [x] basic UI expermentation
+*** DONE Adding MOS transformations
+- [x] continues basic UI expermentation
+- [x] MOS transformation step with generator, pattern, workflow and rotation controls.
+*** DONE Adding subsMOS transformations
+- [x] SubMOS workflow is available inside the MOS transformation step.
+*** DONE Adding marwa transformations
+- [x] Marwa workflow is available inside the MOS transformation step.
+*** DONE Adding the rest of the transformations
+- [x] Add notes.
+- [x] Select degrees.
+- [x] Remove degrees.
+- [x] Normalize scale, preserving the current period.
+*** DONE Adding lattice
+- [x] Lattice visualizer in the editor, enabled only for ratio-based scales; non-ratio scales fall back to the pitch wheel.
+- [x] Default and Limitless coordinate modes, with an error when Default coordinates are used above limit 23.
+- [x] Custom edges selected from the current scale intervals.
+- [x] Active-note highlighting and stable redraws; coverage for CPS and non-2/composite periods.
+*** DONE Adding exporting to .scl and .kbm files
+- [x] Export the current scale to `.scl` and `.scl` + `.kbm`.
+- [x] Supertuning tracking and export semantics; KBM maps final degrees.
+- [x] SCL name/description fields, KBM options, and the missing-`1/1` normalization flow.
+- [x] Commit and push the Erv working-tree fix for exact `1/1` conversion to the period in CLJS `.scl` output.
+*** DONE Adding tabs
+- [x] Numbered tabs with a plus button and current-tab deletion above the scale name.
+- [x] Each tab is an independent editor; switching tabs loads that tab's scale into the runtime.
+*** DONE Adding saving and saved tunings explorer
+- [x] Editable scale name and description; description is prompted when saving.
+- [x] Case-sensitive duplicate-name validation with replace confirmation.
+- [x] Scale library popup showing scale name, number, description, load, and delete.
+- [x] Session library for named sessions with descriptions, load, delete, and replacement.
+*** DONE Adding sharing
+- [x] The address bar no longer mirrors editor state; links are generated only when requested from the Share dialog.
+- [x] Share dialog provides current-tab and whole-session short links.
+- [x] Short links store full snapshots in MongoDB via a Netlify Function proxy, using a content-hash custom id and a name+hash shortcode.
+- [x] Scale and session links use separate collections per environment; only shared links are stored in MongoDB.
+- [x] Whole-session links restore all tabs and exclude the saved libraries.
 
 * Performance critical features
 :PROPERTIES:

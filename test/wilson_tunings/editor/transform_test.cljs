@@ -20,6 +20,22 @@
   (mapv (comp exact/->native :bounded-ratio)
         (get-in result [:scale-data :scale])))
 
+(defn- supertuning-ratios
+  [result]
+  (mapv (comp exact/->native :bounded-ratio)
+        (transform/supertuning-notes (:scale-data result))))
+
+(defn- added-ratios
+  [result]
+  (mapv exact/->native
+        (transform/added-note-ratios (:scale-data result))))
+
+(defn- subset-of?
+  [small large]
+  (every? (fn [ratio]
+            (some #(approx= ratio %) large))
+          small))
+
 (deftest intervals->degrees-test
   (is (= [0 2 4]
          (transform/intervals->degrees [2 2 3])))
@@ -60,6 +76,9 @@
                 (map approx=
                      ratios
                      [1 1.25 1.5 (/ 5 3)])))
+    (is (= 4 (count (supertuning-ratios result))))
+    (is (every? true?
+                (map approx= (added-ratios result) [(/ 5 3)])))
     (is (= 2 (get-in result [:scale-data :meta :period])))
     (is (= :add-notes (get-in result [:scale-data :meta :editor/transform-type])))))
 
@@ -72,7 +91,9 @@
     (is (= :select-degrees
            (get-in selected [:scale-data :meta :editor/transform-type])))
     (is (= :remove-degrees
-           (get-in removed [:scale-data :meta :editor/transform-type])))))
+           (get-in removed [:scale-data :meta :editor/transform-type])))
+    (is (= [1 1.25 1.5] (supertuning-ratios selected)))
+    (is (= [1 1.25 1.5] (supertuning-ratios removed)))))
 
 (deftest normalize-scale-test
   (let [result (transform/normalize-scale (scale-data [1 1.25 1.5]) 1.25)
@@ -83,3 +104,64 @@
     (is (= 2 (get-in result [:scale-data :meta :period])))
     (is (= :normalize-scale
            (get-in result [:scale-data :meta :editor/transform-type])))))
+
+(deftest normalize-scale-preserves-exact-ratios-test
+  (let [parent {:meta {:period 2}
+                :scale (ratios/ratios->scale
+                        2
+                        [(exact/parse-ratio "1")
+                         (exact/parse-ratio "5/4")
+                         (exact/parse-ratio "3/2")])}
+        result (transform/normalize-scale parent (exact/parse-ratio "5/4"))
+        notes (get-in result [:scale-data :scale])]
+    (is (every? #(exact/exact? (:bounded-ratio %)) notes))
+    (is (every? true?
+                (map approx=
+                     (mapv (comp exact/->native :bounded-ratio) notes)
+                     [1 1.2 1.6])))))
+
+(deftest supertuning-tracks-selection-additions-and-normalization-test
+  (let [parent (scale-data [1 1.25 1.5])
+        added (transform/add-notes parent [(exact/parse-ratio "7/4")])
+        selected (transform/select-degrees (:scale-data added) [0 1 2])
+        normalized (transform/normalize-scale (:scale-data selected) 1.25)]
+    (testing "Selecting degrees leaves the supertuning intact"
+      (is (= [1 1.25 1.5] (bounded-ratios selected)))
+      (is (= [1 1.25 1.5 1.75] (supertuning-ratios selected)))
+      (is (= [1.75] (added-ratios selected))))
+
+    (testing "Normalization transforms the current scale and supertuning together"
+      (is (every? true?
+                  (map approx= (bounded-ratios normalized)
+                       [1 1.2 1.6])))
+      (is (every? true?
+                  (map approx= (supertuning-ratios normalized)
+                       [1 1.2 1.4 1.6])))
+      (is (every? true?
+                  (map approx= (added-ratios normalized) [1.4]))))))
+
+(deftest mos-rotation-updates-the-supertuning-test
+  (let [parent (scale-data [1 1.25 1.5])
+        result (transform/apply-mos parent {:pattern [2 3]
+                                            :rotation 1})]
+    (is (every? true?
+                (map approx= (bounded-ratios result) [1 1.6])))
+    (is (every? true?
+                (map approx= (supertuning-ratios result) [1 1.2 1.6])))
+    (is (subset-of? (bounded-ratios result)
+                    (supertuning-ratios result))))
+
+  (let [parent (scale-data [1 1.25 1.5])
+        added (transform/add-notes parent [(exact/parse-ratio "7/4")])
+        result (transform/apply-mos (:scale-data added)
+                                    {:pattern [2 3]
+                                     :rotation 1})]
+    (is (every? true?
+                (map approx= (bounded-ratios result) [1 1.4])))
+    (is (every? true?
+                (map approx= (supertuning-ratios result)
+                     [1 1.2 1.4 1.6])))
+    (is (every? true?
+                (map approx= (added-ratios result) [1.4])))
+    (is (subset-of? (bounded-ratios result)
+                    (supertuning-ratios result)))))

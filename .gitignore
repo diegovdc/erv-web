@@ -17,3 +17,9 @@ build/browser/browser-main.js.map
 .playwright-browsers/
 test-results/
 playwright-report/
+.env
+.env.*
+atlas-credentials.env
+
+# Local Netlify folder
+.netlify

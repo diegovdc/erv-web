@@ -4,6 +4,7 @@ const {
   chooseGenerator,
   generateEdo,
   useEdo,
+  useCustomRatios,
   addStep,
   prepareTransformer,
 } = require('./helpers');
@@ -208,6 +209,16 @@ test('Add notes accepts cents and deduplicates existing notes', async ({ page })
     .toBeVisible();
 });
 
+test('Adding an exact note to a native scale keeps the pitch wheel working', async ({ page }) => {
+  await useEdo(page, { divisions: 12, period: 1200 });
+  await addStep(page, 'Add notes');
+  await page.getByLabel('Notes', { exact: true }).fill('5/4');
+  await page.getByRole('button', { name: 'Transform', exact: true }).click();
+
+  await expect(page.getByTestId('scale-ratios-entry')).toHaveCount(13);
+  await expect(page.locator('#editor-pitch-wheel canvas')).toBeVisible();
+});
+
 test('Select degrees keeps only the listed degrees', async ({ page }) => {
   await useEdo(page, { divisions: 12, period: 1200 });
   await addStep(page, 'Select degrees');
@@ -260,6 +271,163 @@ test('Normalize scale accepts a custom cents value', async ({ page }) => {
     .toHaveText('0: 1.000000');
   await expect(page.getByText('Normalize to custom 700c', { exact: true }).first())
     .toBeVisible();
+});
+
+test('Lattice is disabled for non-ratio scales and enabled for ratio scales', async ({ page }) => {
+  await useEdo(page, { divisions: 12, period: 1200 });
+  const visualizer = page.getByRole('combobox', {
+    name: 'Visualizer',
+    exact: true,
+  });
+  await expect(visualizer).toHaveValue('pitch-wheel');
+  await expect(visualizer.locator('option[value="lattice"]')).toBeDisabled();
+
+  await useCustomRatios(page);
+  await expect(visualizer.locator('option[value="lattice"]')).toBeEnabled();
+});
+
+test('Lattice switches back to pitch wheel when the scale is not ratio based', async ({ page }) => {
+  await useCustomRatios(page);
+  const visualizer = page.getByRole('combobox', {
+    name: 'Visualizer',
+    exact: true,
+  });
+  await visualizer.selectOption('lattice');
+
+  await expect(page.locator('#editor-lattice canvas')).toBeVisible();
+  await expect(page.getByTestId('lattice-error')).toHaveCount(0);
+  await expect(page.getByText('Prime limit: 5', { exact: true })).toBeVisible();
+  await expect(page.getByRole('combobox', {
+    name: 'Lattice coordinates',
+    exact: true,
+  })).toHaveValue('default');
+
+  await useEdo(page, { divisions: 12, period: 1200 });
+  await expect(visualizer).toHaveValue('pitch-wheel');
+  await expect(visualizer.locator('option[value="lattice"]')).toBeDisabled();
+  await expect(page.locator('#editor-lattice canvas')).toHaveCount(0);
+});
+
+test('Lattice coordinates follow the prime limit and remember manual selection', async ({ page }) => {
+  await useCustomRatios(page, {
+    ratios: '1, 31/28, 3/2',
+    period: '2',
+  });
+  const visualizer = page.getByRole('combobox', {
+    name: 'Visualizer',
+    exact: true,
+  });
+  await visualizer.selectOption('lattice');
+
+  const coords = page.getByRole('combobox', {
+    name: 'Lattice coordinates',
+    exact: true,
+  });
+  await expect(coords).toHaveValue('limitless');
+  await expect(page.getByText('Prime limit: 31', { exact: true })).toBeVisible();
+  await expect(page.getByText('Custom edges', { exact: true })).toBeVisible();
+  await expect(page.locator('#editor-lattice canvas')).toBeVisible();
+  await expect(page.getByTestId('lattice-error')).toHaveCount(0);
+
+  await coords.selectOption('default');
+  await expect(page.getByText(
+    /above the default coordinates' 23-prime limit/,
+  ).first()).toBeVisible();
+  await expect(page.locator('#editor-lattice canvas')).toHaveCount(0);
+
+  await useCustomRatios(page);
+  await expect(coords).toHaveValue('default');
+  await expect(page.getByText('Prime limit: 5', { exact: true })).toBeVisible();
+  await expect(page.getByText(
+    /above the default coordinates' 23-prime limit/,
+  )).toHaveCount(0);
+  await expect(page.locator('#editor-lattice canvas')).toBeVisible();
+});
+
+test('Custom edges can be picked from the scale intervals', async ({ page }) => {
+  await useCustomRatios(page);
+  await page.getByRole('combobox', { name: 'Visualizer', exact: true })
+    .selectOption('lattice');
+  await expect(page.getByText('Custom edges', { exact: true })).toBeVisible();
+  await expect(page.locator('#editor-lattice canvas')).toBeVisible();
+  await expect(page.getByTestId('lattice-error')).toHaveCount(0);
+
+  const edge = page.getByRole('checkbox', { name: /5\/4/ });
+  await expect(edge).not.toBeChecked();
+  await edge.click();
+  await expect(edge).toBeChecked();
+  await expect(page.getByTestId('lattice-error')).toHaveCount(0);
+});
+
+test('Lattice redraws cleanly when coordinates change', async ({ page }) => {
+  await useCustomRatios(page);
+  await page.getByRole('combobox', { name: 'Visualizer', exact: true })
+    .selectOption('lattice');
+  await expect(page.locator('#editor-lattice canvas')).toBeVisible();
+  await expect(page.getByTestId('lattice-error')).toHaveCount(0);
+
+  const coords = page.getByRole('combobox', {
+    name: 'Lattice coordinates',
+    exact: true,
+  });
+  await coords.selectOption('limitless');
+  await expect(page.locator('#editor-lattice canvas')).toBeVisible();
+  await expect(page.getByTestId('lattice-error')).toHaveCount(0);
+  await coords.selectOption('default');
+  await expect(page.locator('#editor-lattice canvas')).toBeVisible();
+  await expect(page.getByTestId('lattice-error')).toHaveCount(0);
+});
+
+test('CPS scales can switch to the lattice', async ({ page }) => {
+  await chooseGenerator(page, 'cps');
+  const modal = page.locator('[data-wilson-modal]');
+  await modal.getByRole('button', { name: 'Generate CPS' }).click();
+  await modal.getByRole('button', { name: 'Use this scale' }).click();
+
+  const visualizer = page.getByRole('combobox', {
+    name: 'Visualizer',
+    exact: true,
+  });
+  await expect(visualizer.locator('option[value="lattice"]')).toBeEnabled();
+  await visualizer.selectOption('lattice');
+  await expect(page.locator('#editor-lattice canvas')).toBeVisible();
+  await expect(page.getByTestId('lattice-error')).toHaveCount(0);
+  await expect(page.getByText('Custom edges', { exact: true })).toBeVisible();
+});
+
+test('Lattice renders composite non-2 periods with default coordinates', async ({ page }) => {
+  await useCustomRatios(page, { ratios: '1, 5/4, 3/2', period: '3/2' });
+  const visualizer = page.getByRole('combobox', {
+    name: 'Visualizer',
+    exact: true,
+  });
+  await expect(visualizer.locator('option[value="lattice"]')).toBeEnabled();
+  await visualizer.selectOption('lattice');
+  await expect(page.locator('#editor-lattice canvas')).toBeVisible();
+  await expect(page.getByTestId('lattice-error')).toHaveCount(0);
+
+  const coords = page.getByRole('combobox', {
+    name: 'Lattice coordinates',
+    exact: true,
+  });
+  await expect(coords).toHaveValue('default');
+});
+
+test('Lattice renders composite non-2 periods with generated coordinates', async ({ page }) => {
+  await useCustomRatios(page, { ratios: '1, 31/28, 3/2', period: '3/2' });
+  const visualizer = page.getByRole('combobox', {
+    name: 'Visualizer',
+    exact: true,
+  });
+  await expect(visualizer.locator('option[value="lattice"]')).toBeEnabled();
+  await visualizer.selectOption('lattice');
+  await expect(page.locator('#editor-lattice canvas')).toBeVisible();
+  await expect(page.getByTestId('lattice-error')).toHaveCount(0);
+  await expect(page.getByText('Prime limit: 31', { exact: true })).toBeVisible();
+  await expect(page.getByRole('combobox', {
+    name: 'Lattice coordinates',
+    exact: true,
+  })).toHaveValue('limitless');
 });
 
 test('Meru favorites can select a ring by clicking the horogram', async ({ page }) => {

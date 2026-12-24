@@ -10,25 +10,35 @@
    [reagent.core :as r]
    [wilson-tunings.cps-inputs :as cps-inputs]
    [wilson-tunings.cps.common :as cps-common]
+   [wilson-tunings.editor.export :as export]
+   [wilson-tunings.editor.session :as session]
    [wilson-tunings.editor.transform :as transform]
    [wilson-tunings.marwa :as marwa]
    [wilson-tunings.meru-catalog.core :as meru]
    [wilson-tunings.meru-picker :as meru-picker]
    [wilson-tunings.modal :as modal]
    [wilson-tunings.mos-inputs :as mos-inputs]
+   [wilson-tunings.lattice :as lattice-config]
    [wilson-tunings.player :as player]
    [wilson-tunings.runtime :as runtime]
    [wilson-tunings.scale-preview :as scale-preview]
    [wilson-tunings.utils :refer [format]]
+   [wilson-tunings.visualizers.lattice :as lattice-view]
    [wilson-tunings.visualizers.pitch-wheel :as pitch-wheel]))
 
-(defonce editor-state
-  (r/atom
-   {:generator-type :edo
+(def ^:private initial-editor-state
+  {:name ""
+   :description ""
+   :generator-type :edo
     :open-item :generator
     :generator-modal-open? false
     :meru-favorites-open? false
     :add-step-modal-open? false
+    :export-modal-open? false
+    :export nil
+    :visualizer :pitch-wheel
+    :lattice/coords-mode :auto
+    :lattice/custom-edges #{}
     :scale-panel-open? true
     :edo {:divisions "12"
           :period "1200"
@@ -73,10 +83,80 @@
     :generator-scale-data nil
     :scale-data nil
     :steps []
-    :next-step-id 1}))
+    :next-step-id 1})
+
+(defonce editor-state (r/atom initial-editor-state))
+
+(defonce tab-session
+  (r/atom {:tabs [initial-editor-state]
+           :active-tab 0
+           :session-name ""
+           :session-description ""
+           :initialized? false}))
 
 (def ^:private generator-preview-keys
   [:cps :edo :ratio-mos :custom-ratios :tritriadic :cross-set :diamond])
+
+(def ^:private scale-library-storage-key
+  "erv-web/editor/scale-library")
+
+(def ^:private session-library-storage-key
+  "erv-web/editor/session-library")
+
+(defn- local-storage
+  []
+  (when (exists? js/localStorage)
+    js/localStorage))
+
+(defn- read-stored-library
+  [storage-key]
+  (if-let [storage (local-storage)]
+    (try
+      (let [entries (session/decode-data (.getItem storage storage-key))]
+        (if (vector? entries)
+          (filterv map? entries)
+          []))
+      (catch :default _ []))
+    []))
+
+(defn- write-stored-library!
+  [storage-key entries]
+  (when-let [storage (local-storage)]
+    (try
+      (.setItem storage storage-key (session/encode-data entries))
+      (catch :default _ nil))))
+
+(defonce scale-library
+  (r/atom (read-stored-library scale-library-storage-key)))
+
+(defonce session-library
+  (r/atom (read-stored-library session-library-storage-key)))
+
+(defonce scale-save-dialog (r/atom nil))
+(defonce scale-library-open? (r/atom false))
+(defonce session-save-dialog (r/atom nil))
+(defonce session-library-open? (r/atom false))
+(defonce share-dialog-open? (r/atom false))
+
+(defn- normalize-tab-state
+  [state]
+  (let [state (if (map? state) state {})]
+    (merge initial-editor-state
+           state
+           {:name (or (:name state) "")
+            :description (or (:description state) "")})))
+
+(defn- snapshot-tab-state
+  [state]
+  (reduce
+   (fn [state* generator-key]
+     (assoc-in state* [generator-key :preview?] false))
+   (-> (normalize-tab-state state)
+       (assoc :generator-modal-open? false
+              :meru-favorites-open? false
+              :add-step-modal-open? false
+              :export-modal-open? false))
+   generator-preview-keys))
 
 (def ^:private add-step-options
   [{:type :mos
@@ -121,7 +201,11 @@
   (let [period (or (get-in scale-data [:meta :period])
                    (get-in scale-data [:meta :edo/period]))]
     (cond-> scale-data
-      period (assoc-in [:meta :period] period))))
+      period (assoc-in [:meta :period] period)
+      (nil? (get-in scale-data [:meta :supertuning]))
+      (assoc-in [:meta :supertuning] (vec (:scale scale-data)))
+      (nil? (get-in scale-data [:meta :supertuning/added-ratios]))
+      (assoc-in [:meta :supertuning/added-ratios] []))))
 
 (defn- ratio->number
   [ratio]
@@ -136,6 +220,322 @@
      {:context [scale-data]
       :active-scale 0})
     (runtime/clear-scale!)))
+
+(defn- tabs-with-current
+  []
+  (let [{:keys [tabs active-tab]} @tab-session
+        tabs (vec (if (sequential? tabs) tabs []))]
+    (if (and (integer? active-tab)
+             (<= 0 active-tab)
+             (< active-tab (count tabs)))
+      (assoc tabs active-tab (snapshot-tab-state @editor-state))
+      (conj tabs (snapshot-tab-state @editor-state)))))
+
+(defn- current-session-data
+  []
+  (let [{:keys [active-tab session-name session-description]} @tab-session
+        tabs (tabs-with-current)
+        active (if (and (integer? active-tab)
+                        (<= 0 active-tab)
+                        (< active-tab (count tabs)))
+                 active-tab
+                 0)]
+    {:name (or session-name "")
+     :description (or session-description "")
+     :tabs tabs
+     :active-tab active}))
+
+(defn- switch-tab!
+  [index]
+  (let [{:keys [tabs active-tab]} @tab-session]
+    (when (and (not= index active-tab)
+               (integer? index)
+               (<= 0 index)
+               (< index (count tabs)))
+      (let [tabs* (assoc (vec tabs)
+                         active-tab
+                         (snapshot-tab-state @editor-state))]
+        (swap! tab-session assoc
+               :tabs tabs*
+               :active-tab index)
+        (reset! editor-state (normalize-tab-state (nth tabs* index)))
+        (sync-scale-to-runtime!)))))
+
+(defn- add-tab!
+  []
+  (let [tabs (tabs-with-current)
+        new-index (count tabs)
+        fresh-tab (snapshot-tab-state initial-editor-state)
+        tabs* (conj tabs fresh-tab)]
+    (swap! tab-session assoc
+           :tabs tabs*
+           :active-tab new-index)
+    (reset! editor-state fresh-tab)
+    (sync-scale-to-runtime!)))
+
+(defn- delete-current-tab!
+  []
+  (let [{:keys [tabs active-tab]} @tab-session
+        tabs (vec (if (sequential? tabs) tabs []))]
+    (when (and (> (count tabs) 1)
+               (integer? active-tab)
+               (<= 0 active-tab)
+               (< active-tab (count tabs)))
+      (let [remaining (vec (concat (subvec tabs 0 active-tab)
+                                   (subvec tabs (inc active-tab))))
+            new-index (min active-tab (dec (count remaining)))]
+        (swap! tab-session assoc
+               :tabs remaining
+               :active-tab new-index)
+        (reset! editor-state (normalize-tab-state (nth remaining new-index)))
+        (sync-scale-to-runtime!)))))
+
+(defn- load-scale-state!
+  [state]
+  (let [state* (snapshot-tab-state state)
+        active-tab (:active-tab @tab-session)
+        tabs (tabs-with-current)
+        tabs* (if (and (integer? active-tab)
+                       (<= 0 active-tab)
+                       (< active-tab (count tabs)))
+                (assoc tabs active-tab state*)
+                (conj tabs state*))]
+    (swap! tab-session assoc :tabs tabs*)
+    (reset! editor-state state*)
+    (sync-scale-to-runtime!)))
+
+(defn- load-session-data!
+  [session-data]
+  (let [raw-tabs (if (and (map? session-data)
+                          (sequential? (:tabs session-data)))
+                   (:tabs session-data)
+                   [])
+        tabs (vec (map normalize-tab-state raw-tabs))
+        tabs (if (seq tabs) tabs [initial-editor-state])
+        raw-active (:active-tab session-data)
+        active (if (and (integer? raw-active)
+                        (<= 0 raw-active)
+                        (< raw-active (count tabs)))
+                 raw-active
+                 0)]
+    (swap! tab-session assoc
+           :tabs tabs
+           :active-tab active
+           :session-name (or (:name session-data) "")
+           :session-description (or (:description session-data) ""))
+    (reset! editor-state (nth tabs active))
+    (sync-scale-to-runtime!)))
+
+(defn- entry-by-name
+  [entries name]
+  (some (fn [entry]
+          (when (= name (:name entry))
+            entry))
+        entries))
+
+(defn- upsert-entry
+  [entries entry]
+  (let [entries (vec entries)
+        index (first (keep-indexed
+                      (fn [index existing]
+                        (when (= (:name existing) (:name entry))
+                          index))
+                      entries))]
+    (if (some? index)
+      (assoc entries index entry)
+      (conj entries entry))))
+
+(defn- save-scale-entry!
+  [name description]
+  (let [state (assoc @editor-state
+                     :name name
+                     :description description)
+        entry {:name name
+               :description description
+               :state (snapshot-tab-state state)}
+        entries (upsert-entry @scale-library entry)]
+    (reset! scale-library entries)
+    (write-stored-library! scale-library-storage-key entries)
+    (reset! editor-state state)
+    (swap! tab-session
+           (fn [session*]
+             (let [active (:active-tab session*)
+                   tabs (vec (:tabs session*))]
+               (if (and (integer? active)
+                        (<= 0 active)
+                        (< active (count tabs)))
+                 (assoc-in session* [:tabs active] (snapshot-tab-state state))
+                 session*))))
+    entry))
+
+(defn- save-session-entry!
+  [name description]
+  (let [session-data (-> (current-session-data)
+                         (assoc :name name
+                                :description description))
+        entries (upsert-entry @session-library session-data)]
+    (reset! session-library entries)
+    (write-stored-library! session-library-storage-key entries)
+    (swap! tab-session assoc
+           :session-name name
+           :session-description description)
+    session-data))
+
+(defn- delete-scale-entry!
+  [entry]
+  (let [entries (filterv #(not= (:name entry) (:name %))
+                         @scale-library)]
+    (reset! scale-library entries)
+    (write-stored-library! scale-library-storage-key entries)))
+
+(defn- delete-session-entry!
+  [entry]
+  (let [entries (filterv #(not= (:name entry) (:name %))
+                         @session-library)]
+    (reset! session-library entries)
+    (write-stored-library! session-library-storage-key entries)))
+
+(defn- load-scale-entry!
+  [entry]
+  (when (map? (:state entry))
+    (load-scale-state! (:state entry))
+    (reset! scale-library-open? false)
+    (reset! scale-save-dialog nil)
+    true))
+
+(defn- load-session-entry!
+  [entry]
+  (load-session-data! entry)
+  (reset! session-library-open? false)
+  (reset! session-save-dialog nil)
+  true)
+
+(defonce share-requests (r/atom {}))
+
+(defn- share-name
+  [kind]
+  (case kind
+    :scale (str/trim (or (:name @editor-state) ""))
+    :session (str/trim
+              (or (when-not (str/blank? (:session-name @tab-session))
+                    (:session-name @tab-session))
+                  (:name @editor-state)
+                  ""))
+    ""))
+
+(defn- share-url
+  [title shortcode]
+  (let [params (js/URLSearchParams.)]
+    (.append params "name" title)
+    (.append params "shortcode" shortcode)
+    (str (.-origin js/location)
+         (.-pathname js/location)
+         "?"
+         (.toString params))))
+
+(defn- open-share-dialog!
+  []
+  (reset! share-requests {})
+  (reset! share-dialog-open? true))
+
+(defn- close-share-dialog!
+  []
+  (reset! share-dialog-open? false)
+  (reset! share-requests {}))
+
+(defn- set-share-request!
+  [kind value]
+  (swap! share-requests assoc kind value))
+
+(defn- generate-share-link!
+  [kind]
+  (let [share-title (share-name kind)]
+    (if (str/blank? share-title)
+      (set-share-request!
+       kind
+       {:error (if (= kind :scale)
+                 "Enter a scale name before sharing."
+                 "Enter a session or scale name before sharing.")})
+      (let [payload (case kind
+                      :scale (session/encode-data
+                              (snapshot-tab-state @editor-state))
+                      :session (session/encode-data
+                                (current-session-data)))]
+        (set-share-request! kind {:loading? true})
+        (-> (js/fetch "/api/share"
+                      #js {:method "POST"
+                           :headers #js {"Content-Type" "application/json"}
+                           :body (js/JSON.stringify
+                                  (clj->js {:kind (name kind)
+                                            :name share-title
+                                            :payload payload}))})
+            (.then (fn [response]
+                     (-> (.json response)
+                         (.then (fn [body]
+                                  (if (.-ok response)
+                                    (let [shortcode (aget body "shortcode")]
+                                      (if (str/blank? (str shortcode))
+                                        (set-share-request!
+                                         kind
+                                         {:error "The share service did not return a shortcode."})
+                                        (set-share-request!
+                                         kind
+                                         {:url (share-url share-title shortcode)})))
+                                    (set-share-request!
+                                     kind
+                                     {:error
+                                      (or (aget body "error")
+                                          "Could not generate a share link.")})))))))
+            (.catch (fn [_]
+                      (set-share-request!
+                       kind
+                       {:error "Could not generate a share link."}))))))))
+
+(defn- replace-with-shared-tab!
+  [state]
+  (let [state* (snapshot-tab-state state)]
+    (swap! tab-session assoc
+           :tabs [state*]
+           :active-tab 0
+           :session-name ""
+           :session-description "")
+    (reset! editor-state state*)
+    (sync-scale-to-runtime!)))
+
+(defn- load-shared-link!
+  []
+  (when-not (:initialized? @tab-session)
+    (swap! tab-session assoc :initialized? true)
+    (let [params (js/URLSearchParams. (.-search js/location))
+          shortcode (.get params "shortcode")
+          name-param (.get params "name")]
+      (when (seq shortcode)
+        (let [api-params (js/URLSearchParams.)]
+          (.append api-params "shortcode" shortcode)
+          (-> (js/fetch (str "/api/share?" (.toString api-params)))
+              (.then (fn [response]
+                       (if (.-ok response)
+                         (.json response)
+                         (throw (js/Error. "Share link could not be loaded.")))))
+              (.then (fn [body]
+                       (let [kind (aget body "kind")
+                             payload (aget body "payload")
+                             data (when (string? payload)
+                                    (session/decode-data payload))
+                             data-name (or (aget body "name")
+                                           name-param
+                                           "")]
+                         (when (map? data)
+                           (case kind
+                             "scale" (replace-with-shared-tab!
+                                      (if (str/blank? (:name data))
+                                        (assoc data :name (or data-name ""))
+                                        data))
+                             "session" (load-session-data! data)
+                             nil)))))
+              (.catch (fn [error]
+                        (js/console.error
+                         "Could not load share link" error)))))))))
 
 (defn- stop-generator-preview!
   []
@@ -1923,7 +2323,8 @@
 (defn- transformation-step
   [step input-scale open?]
   (let [id (:id step)]
-    [:div {:style {:border "1px solid #999"
+    [:div {:id (str "editor-step-" id)
+           :style {:border "1px solid #999"
                    :padding 8
                    :margin-top 8
                    :box-sizing "border-box"}}
@@ -2468,10 +2869,840 @@
             ^{:key (:type option)}
             [add-step-option-button option])]])})))
 
-(defn- editor-layout
+(defn- parse-positive-number
+  [value]
+  (let [number (js/Number (str/trim (str value)))]
+    (when (and (not (js/Number.isNaN number))
+               (js/Number.isFinite number)
+               (pos? number))
+      number)))
+
+(defn- export-description
+  [state scale-data]
+  (let [summary (selected-summary (:selected state))
+        added (transform/added-note-ratios scale-data)]
+    (cond-> summary
+      (seq added)
+      (str "\nAdded notes: " (str/join ", " (map ratio-display added))))))
+
+(defn- open-export-modal!
   []
   (let [state @editor-state
         scale-data (:scale-data state)
+        degrees (export/kbm-degrees scale-data)]
+    (when (seq (:scale scale-data))
+      (swap! editor-state
+             assoc
+             :export-modal-open? true
+             :export {:format :scl
+                      :name "scale.scl"
+                      :description (export-description state scale-data)
+                      :kbm-middle-note "60"
+                      :kbm-frequency (format "%.6f" (conv/midi->cps 60))
+                      :kbm-degrees (if degrees
+                                     (str/join ", " degrees)
+                                     "")
+                      :warning nil
+                      :error nil}))))
+
+(defn- close-export-modal!
+  []
+  (swap! editor-state assoc :export-modal-open? false))
+
+(defn- set-export-field!
+  [key value]
+  (swap! editor-state
+         (fn [state*]
+           (-> state*
+               (assoc-in [:export key] value)
+               (assoc-in [:export :error] nil)))))
+
+(defn- export-target-scale-data
+  [scale-data format]
+  (if (= format :scl-kbm)
+    (export/supertuning-scale-data scale-data "" "")
+    scale-data))
+
+(defn- export-warning
+  [scale-data format]
+  (cond
+    (not (export/has-period-note? scale-data))
+    "This scale has no 1/1 (period) note. Normalize the scale first."
+
+    (and (= format :scl-kbm)
+         (not (export/has-period-note?
+               (export-target-scale-data scale-data format))))
+    "The supertuning has no 1/1 (period) note. Normalize the scale first."
+
+    :else nil))
+
+(defn- parse-kbm-export-options
+  [export-data scale-data]
+  (let [middle-note (parse-whole-number (:kbm-middle-note export-data))
+        frequency (parse-positive-number (:kbm-frequency export-data))
+        degrees (parse-degree-list (:kbm-degrees export-data))
+        supertuning-size (count (transform/supertuning-notes scale-data))]
+    (cond
+      (nil? middle-note) "Enter a MIDI note number from 0 to 127."
+      (> middle-note 127) "Enter a MIDI note number from 0 to 127."
+      (nil? frequency) "Enter a positive reference frequency in Hz."
+      (nil? degrees) "Enter one or more mapping degrees."
+      (some #(>= % supertuning-size) degrees)
+      (format "Mapping degrees must be less than %d." supertuning-size)
+      :else {:middle-note middle-note
+             :frequency frequency
+             :degrees degrees})))
+
+(defn- download-text!
+  [filename content]
+  (let [blob (js/Blob. #js [content] #js {:type "text/plain"})
+        url (js/URL.createObjectURL blob)
+        link (js/document.createElement "a")]
+    (set! (.-href link) url)
+    (set! (.-download link) filename)
+    (.appendChild js/document.body link)
+    (.click link)
+    (.removeChild js/document.body link)
+    (js/setTimeout (fn [] (js/URL.revokeObjectURL url)) 100)))
+
+(defn- export-scale!
+  []
+  (let [state @editor-state
+        export-data (:export state)
+        scale-data (:scale-data state)
+        format (:format export-data)
+        warning (export-warning scale-data format)]
+    (if warning
+      (swap! editor-state
+             (fn [state*]
+               (-> state*
+                   (assoc-in [:export :warning] warning)
+                   (assoc-in [:export :error] nil))))
+      (let [kbm-options (when (= format :scl-kbm)
+                          (parse-kbm-export-options export-data scale-data))]
+        (if (string? kbm-options)
+          (swap! editor-state assoc-in [:export :error] kbm-options)
+          (try
+            (let [name (export/ensure-scl-name (:name export-data))
+                  description (str/trim (or (:description export-data) ""))
+                  options {:name name
+                           :description description}
+                  files (case format
+                          :scl
+                          [(export/make-scl-file scale-data options)]
+
+                          :scl-kbm
+                          [(export/make-supertuning-scl-file scale-data options)
+                           (export/make-kbm-file
+                            scale-data
+                            (assoc options
+                                   :degrees (:degrees kbm-options)
+                                   :middle-note (:middle-note kbm-options)
+                                   :frequency (:frequency kbm-options)))])]
+              (doseq [{:keys [filename content]} files]
+                (download-text! filename content))
+              (swap! editor-state assoc :export-modal-open? false))
+            (catch :default error
+              (swap! editor-state
+                     assoc-in
+                     [:export :error]
+                     (str "Export failed: "
+                          (or (.-message error) error))))))))))
+
+(defn- focus-step!
+  [id]
+  (js/setTimeout
+   (fn []
+     (when-let [element (js/document.getElementById
+                         (str "editor-step-" id))]
+       (.scrollIntoView element #js {:block "center"})
+       (when-let [control (.querySelector element "select")]
+         (.focus control))))
+   0))
+
+(defn- add-normalize-step!
+  []
+  (let [state @editor-state]
+    (if (add-step-enabled? state)
+      (let [id (:next-step-id state)]
+        (swap! editor-state
+               (fn [state*]
+                 (-> state*
+                     (update :steps conj (new-step :normalize-scale id))
+                     (assoc :next-step-id (inc id)
+                            :open-item id
+                            :export-modal-open? false))))
+        (focus-step! id))
+      (swap! editor-state
+             assoc-in
+             [:export :error]
+             "Apply the current transformation step before adding normalization."))))
+
+(defn- export-modal
+  []
+  (let [state @editor-state
+        export-data (or (:export state) {})
+        format (:format export-data)]
+    (modal/modal
+     {:open? (:export-modal-open? state)
+      :close-fn close-export-modal!
+      :max-width "560px"
+      :z-index 1300
+      :stop-propagation? true
+      :children
+      (when (:export-modal-open? state)
+        [:div
+         [:h2 {:style {:margin-top 0}} "Export scale"]
+         [:label [:span "Format"]
+          [:select {:style {:display "block"
+                            :width "100%"}
+                    :value (if format (name format) "scl")
+                    :on-change (fn [event]
+                                 (let [value (.. event -target -value)]
+                                   (swap! editor-state
+                                          (fn [state*]
+                                            (-> state*
+                                                (assoc-in [:export :format]
+                                                          (keyword value))
+                                                (assoc-in [:export :warning] nil)
+                                                (assoc-in [:export :error] nil))))))}
+           [:option {:value "scl"} "Scala .scl"]
+           [:option {:value "scl-kbm"} "Scala .scl + .kbm"]]]
+         [:label {:style {:display "block" :margin-top 8}}
+          [:span "SCL name"]
+          [:input {:type "text"
+                   :style {:display "block"
+                           :width "100%"}
+                   :value (:name export-data)
+                   :on-change (fn [event]
+                                (set-export-field!
+                                 :name
+                                 (.. event -target -value)))}]]
+         [:label {:style {:display "block" :margin-top 8}}
+          [:span "Description"]
+          [:textarea {:rows 4
+                      :style {:display "block"
+                              :width "100%"
+                              :box-sizing "border-box"
+                              :font-family "inherit"}
+                      :value (:description export-data)
+                      :on-change (fn [event]
+                                   (set-export-field!
+                                    :description
+                                    (.. event -target -value)))}]]
+         (when (= format :scl-kbm)
+           [:div
+            [:p {:style {:font-size 12
+                         :color "#555"
+                         :margin "12px 0 4px"}}
+             "KBM options"]
+            [:label [:span "Middle/reference note (MIDI)"]
+             [:input {:type "number"
+                      :min 0
+                      :max 127
+                      :style {:display "block"
+                              :width "100%"}
+                      :value (:kbm-middle-note export-data)
+                      :on-change (fn [event]
+                                   (set-export-field!
+                                    :kbm-middle-note
+                                    (.. event -target -value)))}]]
+            [:label {:style {:display "block" :margin-top 8}}
+             [:span "Reference frequency (Hz)"]
+             [:input {:type "number"
+                      :min 0
+                      :step "any"
+                      :style {:display "block"
+                              :width "100%"}
+                      :value (:kbm-frequency export-data)
+                      :on-change (fn [event]
+                                   (set-export-field!
+                                    :kbm-frequency
+                                    (.. event -target -value)))}]]
+            [:label {:style {:display "block" :margin-top 8}}
+             [:span "Mapping degrees"]
+             [:input {:type "text"
+                      :style {:display "block"
+                              :width "100%"}
+                      :value (:kbm-degrees export-data)
+                      :on-change (fn [event]
+                                   (set-export-field!
+                                    :kbm-degrees
+                                    (.. event -target -value)))}]]
+            [:p {:style {:font-size 12
+                         :color "#555"
+                         :margin "4px 0 0"}}
+             "Degrees are indices into the supertuning. The .kbm maps only the final scale's degrees."]])
+         (when (:warning export-data)
+           [:div {:role "alert"
+                  :style {:margin-top 12
+                          :padding 8
+                          :border "1px solid #d99"
+                          :background "#fff6f6"}}
+            [:p {:style {:margin "0 0 8px"}}
+             (:warning export-data)]
+            [:button {:type "button"
+                      :on-click (fn [_] (add-normalize-step!))}
+             "Add normalize step"]])
+         (when (:error export-data)
+           [:p {:role "alert"
+                :style {:color "red"}}
+            (:error export-data)])
+         [:div {:style {:margin-top 12}}
+          [:button {:type "button"
+                    :on-click (fn [_] (export-scale!))}
+           (if (= format :scl-kbm)
+             "Download .scl + .kbm"
+             "Download .scl")]]])})))
+
+(defn- open-scale-save-dialog!
+  []
+  (reset! scale-save-dialog
+          {:description (or (:description @editor-state) "")
+           :error nil
+           :confirm? false}))
+
+(defn- submit-scale-save-dialog!
+  []
+  (let [{:keys [description confirm?]} @scale-save-dialog
+        name (or (:name @editor-state) "")]
+    (cond
+      (str/blank? name)
+      (swap! scale-save-dialog assoc
+             :error "Enter a scale name before saving.")
+
+      (and (not confirm?)
+           (entry-by-name @scale-library name))
+      (swap! scale-save-dialog assoc
+             :confirm? true
+             :error nil)
+
+      :else
+      (do
+        (save-scale-entry! name (or description ""))
+        (reset! scale-save-dialog nil)))))
+
+(defn- open-session-save-dialog!
+  []
+  (let [{:keys [session-name session-description]} @tab-session]
+    (reset! session-save-dialog
+            {:name (or session-name "")
+             :description (or session-description "")
+             :error nil
+             :confirm? false})))
+
+(defn- submit-session-save-dialog!
+  []
+  (let [{:keys [name description confirm?]} @session-save-dialog]
+    (cond
+      (str/blank? name)
+      (swap! session-save-dialog assoc
+             :error "Enter a session name before saving.")
+
+      (and (not confirm?)
+           (entry-by-name @session-library name))
+      (swap! session-save-dialog assoc
+             :confirm? true
+             :error nil)
+
+      :else
+      (do
+        (save-session-entry! name (or description ""))
+        (reset! session-save-dialog nil)))))
+
+(defn- copy-text!
+  [text]
+  (try
+    (when-let [clipboard (when (exists? js/navigator)
+                           (.-clipboard js/navigator))]
+      (.writeText clipboard text))
+    (catch :default _ nil)))
+
+(defn- session-header
+  []
+  (let [{:keys [tabs active-tab]} @tab-session
+        tabs (vec (or tabs []))
+        name (or (:name @editor-state) "")
+        tab-count (count tabs)]
+    [:div {:style {:margin-bottom 8}}
+     [:div {:style {:display "flex"
+                    :gap 4
+                    :flex-wrap "wrap"
+                    :align-items "center"
+                    :margin-bottom 6}}
+      [:div {:role "tablist"
+             :aria-label "Scale tabs"
+             :data-testid "scale-tabs"
+             :style {:display "flex"
+                     :gap 4
+                     :flex-wrap "wrap"}}
+       (for [index (range tab-count)]
+         (let [active? (= index active-tab)]
+           ^{:key index}
+           [:button {:type "button"
+                     :role "tab"
+                     :title (str "Switch to tab " (inc index))
+                     :aria-selected active?
+                     :on-click (fn [_] (switch-tab! index))
+                     :style {:min-width 28
+                             :padding "4px 8px"
+                             :border "1px solid #999"
+                             :background (if active? "#333" "#fff")
+                             :color (if active? "#fff" "#333")
+                             :cursor "pointer"}}
+            (str (inc index))]))]
+      [:button {:type "button"
+                :title "Add tab"
+                :on-click (fn [_] (add-tab!))
+                :style {:padding "4px 8px"
+                        :cursor "pointer"}}
+       "+"]
+      [:button {:type "button"
+                :disabled (<= tab-count 1)
+                :on-click (fn [_] (delete-current-tab!))
+                :style {:padding "4px 8px"
+                        :cursor (if (<= tab-count 1) "default" "pointer")
+                        :opacity (if (<= tab-count 1) 0.5 1)}}
+       "Delete tab"]]
+     [:div {:style {:display "flex"
+                    :gap 4
+                    :align-items "flex-end"
+                    :margin-bottom 6}}
+      [:label {:style {:flex "1"
+                       :min-width 0
+                       :display "flex"
+                       :flex-direction "column"
+                       :gap 2}}
+       [:span {:style {:font-size 12}} "Scale name"]
+       [:input {:type "text"
+                :value name
+                :data-testid "scale-name"
+                :on-change (fn [event]
+                             (swap! editor-state assoc
+                                    :name (.. event -target -value)))
+                :style {:width "100%"
+                        :box-sizing "border-box"
+                        :padding "4px 6px"}}]]
+      [:button {:type "button"
+                :disabled (str/blank? name)
+                :title (if (str/blank? name)
+                         "Enter a scale name first"
+                         "Save this scale to the library")
+                :on-click (fn [_] (open-scale-save-dialog!))
+                :style {:padding "4px 6px"
+                        :cursor (if (str/blank? name) "default" "pointer")
+                        :opacity (if (str/blank? name) 0.5 1)}}
+       "Save to library"]]
+     [:div {:style {:display "flex"
+                    :gap 4
+                    :flex-wrap "wrap"}}
+      [:button {:type "button"
+                :on-click (fn [_] (reset! scale-library-open? true))}
+       "Scale library"]
+      [:button {:type "button"
+                :on-click (fn [_] (open-session-save-dialog!))}
+       "Save session"]
+      [:button {:type "button"
+                :on-click (fn [_] (reset! session-library-open? true))}
+       "Session library"]
+      [:button {:type "button"
+                :on-click (fn [_] (open-share-dialog!))}
+       "Share"]]]))
+
+(defn- scale-save-modal
+  []
+  (let [dialog @scale-save-dialog
+        name (or (:name @editor-state) "")]
+    (modal/modal
+     {:open? (some? dialog)
+      :close-fn (fn [] (reset! scale-save-dialog nil))
+      :max-width "480px"
+      :z-index 1400
+      :stop-propagation? true
+      :children
+      (when dialog
+        (if (:confirm? dialog)
+          [:div
+           [:h2 {:style {:margin-top 0}} "Replace saved scale?"]
+           [:p
+            (str "A scale named \"" name "\" already exists. Replace it?")]
+           [:div {:style {:display "flex"
+                          :gap 8
+                          :justify-content "flex-end"}}
+            [:button {:type "button"
+                      :on-click (fn [_] (submit-scale-save-dialog!))}
+             "Replace"]
+            [:button {:type "button"
+                      :on-click (fn [_] (reset! scale-save-dialog nil))}
+             "Cancel"]]]
+          [:div
+           [:h2 {:style {:margin-top 0}} "Save scale to library"]
+           [:p
+            "Name: "
+            [:strong name]]
+           [:label {:style {:display "flex"
+                            :flex-direction "column"
+                            :gap 4}}
+            [:span "Description"]
+            [:textarea {:value (or (:description dialog) "")
+                        :rows 4
+                        :aria-label "Description"
+                        :on-change (fn [event]
+                                     (swap! scale-save-dialog assoc
+                                            :description
+                                            (.. event -target -value)))}]]
+           (when (:error dialog)
+             [:p {:role "alert"
+                  :style {:color "red"}}
+              (:error dialog)])
+           [:div {:style {:display "flex"
+                          :gap 8
+                          :justify-content "flex-end"
+                          :margin-top 12}}
+            [:button {:type "button"
+                      :on-click (fn [_] (submit-scale-save-dialog!))}
+             "Save"]
+            [:button {:type "button"
+                      :on-click (fn [_] (reset! scale-save-dialog nil))}
+             "Cancel"]]]))})))
+
+(defn- scale-library-modal
+  []
+  (let [entries @scale-library]
+    (modal/modal
+     {:open? @scale-library-open?
+      :close-fn (fn [] (reset! scale-library-open? false))
+      :max-width "640px"
+      :z-index 1400
+      :stop-propagation? true
+      :children
+      (when @scale-library-open?
+        [:div
+         [:h2 {:style {:margin-top 0}} "Scale library"]
+         (if (seq entries)
+           (for [[index entry] (map-indexed vector entries)]
+             ^{:key (str "scale-library-" index)}
+             [:div {:data-testid (str "scale-library-entry-" index)
+                    :style {:border-bottom "1px solid #ddd"
+                            :padding "8px 0"}}
+              [:div
+               [:span {:style {:margin-right 8}}
+                (str "#" (inc index))]
+               [:strong (:name entry)]
+               [:span {:style {:margin-left 8
+                               :color "#666"}}
+                (str (count (get-in entry [:state :scale-data :scale]))
+                     " notes")]]
+              [:p {:style {:margin "4px 0"}}
+               (or (:description entry) "")]
+              [:div {:style {:display "flex"
+                             :gap 8}}
+               [:button {:type "button"
+                         :on-click (fn [_] (load-scale-entry! entry))}
+                "Load"]
+               [:button {:type "button"
+                         :on-click (fn [_] (delete-scale-entry! entry))}
+                "Delete"]]])
+           [:p "No saved scales yet."])])})))
+
+(defn- session-save-modal
+  []
+  (let [dialog @session-save-dialog]
+    (modal/modal
+     {:open? (some? dialog)
+      :close-fn (fn [] (reset! session-save-dialog nil))
+      :max-width "480px"
+      :z-index 1400
+      :stop-propagation? true
+      :children
+      (when dialog
+        (if (:confirm? dialog)
+          [:div
+           [:h2 {:style {:margin-top 0}} "Replace saved session?"]
+           [:p
+            (str "A session named \"" (:name dialog)
+                 "\" already exists. Replace it?")]
+           [:div {:style {:display "flex"
+                          :gap 8
+                          :justify-content "flex-end"}}
+            [:button {:type "button"
+                      :on-click (fn [_] (submit-session-save-dialog!))}
+             "Replace"]
+            [:button {:type "button"
+                      :on-click (fn [_] (reset! session-save-dialog nil))}
+             "Cancel"]]]
+          [:div
+           [:h2 {:style {:margin-top 0}} "Save session to library"]
+           [:label {:style {:display "flex"
+                            :flex-direction "column"
+                            :gap 4}}
+            [:span "Session name"]
+            [:input {:type "text"
+                     :value (or (:name dialog) "")
+                     :on-change (fn [event]
+                                  (swap! session-save-dialog assoc
+                                         :name
+                                         (.. event -target -value)))}]]
+           [:label {:style {:display "flex"
+                            :flex-direction "column"
+                            :gap 4
+                            :margin-top 8}}
+            [:span "Description"]
+            [:textarea {:value (or (:description dialog) "")
+                        :rows 4
+                        :aria-label "Description"
+                        :on-change (fn [event]
+                                     (swap! session-save-dialog assoc
+                                            :description
+                                            (.. event -target -value)))}]]
+           (when (:error dialog)
+             [:p {:role "alert"
+                  :style {:color "red"}}
+              (:error dialog)])
+           [:div {:style {:display "flex"
+                          :gap 8
+                          :justify-content "flex-end"
+                          :margin-top 12}}
+            [:button {:type "button"
+                      :on-click (fn [_] (submit-session-save-dialog!))}
+             "Save"]
+            [:button {:type "button"
+                      :on-click (fn [_] (reset! session-save-dialog nil))}
+             "Cancel"]]]))})))
+
+(defn- session-library-modal
+  []
+  (let [entries @session-library]
+    (modal/modal
+     {:open? @session-library-open?
+      :close-fn (fn [] (reset! session-library-open? false))
+      :max-width "640px"
+      :z-index 1400
+      :stop-propagation? true
+      :children
+      (when @session-library-open?
+        [:div
+         [:h2 {:style {:margin-top 0}} "Session library"]
+         (if (seq entries)
+           (for [[index entry] (map-indexed vector entries)]
+             ^{:key (str "session-library-" index)}
+             [:div {:data-testid (str "session-library-entry-" index)
+                    :style {:border-bottom "1px solid #ddd"
+                            :padding "8px 0"}}
+              [:div
+               [:span {:style {:margin-right 8}}
+                (str "#" (inc index))]
+               [:strong (:name entry)]
+               [:span {:style {:margin-left 8
+                               :color "#666"}}
+                (str (count (:tabs entry)) " tabs")]]
+              [:p {:style {:margin "4px 0"}}
+               (or (:description entry) "")]
+              [:div {:style {:display "flex"
+                             :gap 8}}
+               [:button {:type "button"
+                         :on-click (fn [_] (load-session-entry! entry))}
+                "Load"]
+               [:button {:type "button"
+                         :on-click (fn [_] (delete-session-entry! entry))}
+                "Delete"]]])
+           [:p "No saved sessions yet."])])})))
+
+(defn- share-link-block
+  [kind title button-label copy-label link-label]
+  (let [{:keys [loading? url error]} (get @share-requests kind)]
+    [:div {:style {:margin-top 16}}
+     [:h3 {:style {:margin "0 0 6px"}} title]
+     [:button {:type "button"
+               :disabled (boolean loading?)
+               :on-click (fn [_] (generate-share-link! kind))}
+      button-label]
+     (when loading?
+       [:p {:style {:color "#666"}} "Generating link..."])
+     (when error
+       [:p {:role "alert"
+            :style {:color "red"}}
+        error])
+     (when url
+       [:div {:style {:margin-top 8}}
+        [:label {:style {:display "block"}}
+         [:span link-label]
+         [:input {:type "text"
+                  :read-only true
+                  :value url
+                  :style {:width "100%"
+                          :box-sizing "border-box"
+                          :margin-top 4}}]]
+        [:button {:type "button"
+                  :on-click (fn [_] (copy-text! url))}
+         copy-label]])]))
+
+(defn- share-modal
+  []
+  (modal/modal
+   {:open? @share-dialog-open?
+    :close-fn close-share-dialog!
+    :max-width "760px"
+    :z-index 1400
+    :stop-propagation? true
+    :children
+    (when @share-dialog-open?
+      [:div
+       [:h2 {:style {:margin-top 0}} "Share"]
+       [:p
+        "Share links are generated only when requested. They are stored in MongoDB and use a shortcode."]
+       (share-link-block
+        :scale
+        "Current tab"
+        "Generate current tab link"
+        "Copy current tab link"
+        "Current tab link")
+       (share-link-block
+        :session
+        "Whole session"
+        "Generate whole session link"
+        "Copy session link"
+        "Whole session link")])}))
+
+(defn- effective-lattice-coords-mode
+  [state scale-data]
+  (let [mode (:lattice/coords-mode state)
+        limit (lattice-config/prime-limit scale-data)]
+    (if (= mode :auto)
+      (if (and limit (<= limit lattice-config/base-coord-limit))
+        :default
+        :limitless)
+      mode)))
+
+(defn- toggle-custom-edge!
+  [interval checked?]
+  (swap! editor-state update :lattice/custom-edges
+         (fn [edges]
+           (let [edges (or edges #{})]
+             (if checked?
+               (conj edges interval)
+               (disj edges interval))))))
+
+(defn- visualizer-panel
+  []
+  (let [state @editor-state
+        scale-data (:scale-data state)
+        has-scale? (boolean (seq (:scale scale-data)))
+        ratio-based? (lattice-config/ratio-based-scale? scale-data)
+        selected-visualizer (or (:visualizer state) :pitch-wheel)
+        visualizer (if (and (= selected-visualizer :lattice) ratio-based?)
+                     :lattice
+                     :pitch-wheel)
+        coords-mode (when (= visualizer :lattice)
+                      (effective-lattice-coords-mode state scale-data))
+        coords-result (when (= visualizer :lattice)
+                        (lattice-config/coords-for-mode scale-data coords-mode))
+        coords-error (:error coords-result)
+        coords (:coords coords-result)
+        intervals (when (and ratio-based? (= visualizer :lattice))
+                    (lattice-config/scale-intervals scale-data))
+        interval-set (set intervals)
+        selected-edges (or (:lattice/custom-edges state) #{})
+        effective-edges (into #{} (filter interval-set selected-edges))]
+    [:div {:style {:flex "1"
+                   :min-width 610
+                   :min-height 600
+                   :box-sizing "border-box"
+                   :border "1px solid #999"
+                   :display "flex"
+                   :flex-direction "column"}}
+     (when has-scale?
+       [:div {:style {:padding 8
+                      :border-bottom "1px solid #ddd"}}
+        [:div {:style {:display "flex"
+                       :gap 12
+                       :align-items "flex-end"
+                       :flex-wrap "wrap"}}
+         [:label [:span "Visualizer"]
+          [:select {:style {:display "block"}
+                    :value (name visualizer)
+                    :on-change (fn [event]
+                                 (swap! editor-state assoc
+                                        :visualizer
+                                        (keyword (.. event -target -value))))}
+           [:option {:value "pitch-wheel"} "Pitch wheel"]
+           [:option {:value "lattice"
+                     :disabled (not ratio-based?)}
+            "Lattice"]]]
+         (when (= visualizer :lattice)
+           [:span {:style {:font-size 12
+                           :color "#555"}}
+            (format "Prime limit: %d"
+                    (or (lattice-config/prime-limit scale-data) 0))])]
+        (when (= visualizer :lattice)
+          [:div {:style {:margin-top 8}}
+           [:label [:span "Lattice coordinates"]
+            [:select {:style {:display "block"}
+                      :value (name coords-mode)
+                      :on-change (fn [event]
+                                   (swap! editor-state assoc
+                                          :lattice/coords-mode
+                                          (keyword (.. event -target -value))))}
+             [:option {:value "default"} "Default"]
+             [:option {:value "limitless"} "Limitless"]]]
+           (when coords-error
+             [:p {:style {:color "red"
+                          :font-size 12}}
+              coords-error])
+           [:div {:style {:margin-top 8}}
+            [:div {:style {:font-size 12
+                           :font-weight 600
+                           :margin-bottom 4}}
+             "Custom edges"]
+            (if (seq intervals)
+              [:div {:style {:max-height 120
+                             :overflow "auto"
+                             :border "1px solid #ddd"
+                             :padding 4}}
+               (for [[index interval] (map-indexed vector intervals)]
+                 ^{:key index}
+                 [:label {:style {:display "block"
+                                  :font-size 12}}
+                  [:input {:type "checkbox"
+                           :checked (contains? selected-edges interval)
+                           :on-change (fn [event]
+                                        (toggle-custom-edge!
+                                         interval
+                                         (.. event -target -checked)))}]
+                  " "
+                  (format "%s · %sc"
+                          (ratio-display interval)
+                          (.toFixed (conv/ratio->cents interval) 1))])]
+              [:span {:style {:font-size 12 :color "#666"}}
+               "No intervals available."])]])])
+     [:div {:style {:flex "1"
+                    :display "flex"
+                    :align-items "center"
+                    :justify-content "center"
+                    :overflow "auto"}}
+      (cond
+        (not has-scale?)
+        [:div {:style {:text-align "center"
+                       :color "#666"}}
+         [:p "No scale loaded."]
+         [:button {:type "button"
+                   :on-click (fn [_] (open-generator-picker!))}
+          "Choose a tuning"]]
+
+        (= visualizer :lattice)
+        (if coords-error
+          [:p {:style {:color "red" :max-width 420}} coords-error]
+          [lattice-view/lattice-view
+           {:scale-data scale-data
+            :coords coords
+            :custom-edges effective-edges}])
+
+        :else
+        [pitch-wheel/pitch-wheel-view {:scale-data scale-data}])]]))
+
+(defn- editor-layout
+  []
+  (let [state @editor-state
         steps (:steps state)]
     [:div
      [:div {:style {:display "flex"
@@ -2480,22 +3711,7 @@
                     :padding "64px 16px 16px"
                     :min-height "100vh"
                     :box-sizing "border-box"}}
-      [:div {:style {:flex "1"
-                     :min-width 610
-                     :min-height 600
-                     :box-sizing "border-box"
-                     :border "1px solid #999"
-                     :display "flex"
-                     :align-items "center"
-                     :justify-content "center"}}
-       (if (seq (:scale scale-data))
-         [pitch-wheel/pitch-wheel-view {:scale-data scale-data}]
-         [:div {:style {:text-align "center"
-                        :color "#666"}}
-          [:p "No scale loaded."]
-          [:button {:type "button"
-                    :on-click (fn [_] (open-generator-picker!))}
-           "Choose a tuning"]])]
+      [visualizer-panel]
       (when (:scale-panel-open? state)
         [scale-ratios-panel])
       [:div {:style {:width 280
@@ -2503,6 +3719,7 @@
                      :min-height 600
                      :display "flex"
                      :flex-direction "column"}}
+       [session-header]
        [generator-block]
        [:div
         (for [[index step] (map-indexed vector steps)]
@@ -2511,12 +3728,34 @@
            (step-input-scale state index)
            (= (:id step) (:open-item state))])]
        [add-step-button]
+       [:button {:type "button"
+                 :disabled (not (seq (:scale (:scale-data state))))
+                 :on-click (fn [_] (open-export-modal!))
+                 :style {:width "100%"
+                         :margin-top 8
+                         :padding "6px 8px"
+                         :border "1px solid #999"
+                         :background "#fff"
+                         :cursor (if (seq (:scale (:scale-data state)))
+                                   "pointer"
+                                   "default")
+                         :opacity (if (seq (:scale (:scale-data state)))
+                                    1
+                                    0.5)
+                         :text-align "left"}}
+        "Export scale"]
        [:div {:style {:margin-top "auto"
                       :align-self "flex-end"
                       :padding-top 16}}
         [stairs-button]]]]
      [generator-modal]
      [add-step-modal]
+     [export-modal]
+     [scale-save-modal]
+     [scale-library-modal]
+     [session-save-modal]
+     [session-library-modal]
+     [share-modal]
      (when (:meru-favorites-open? state)
        [meru-picker/picker
         {:on-close close-meru-favorites!
@@ -2527,15 +3766,29 @@
   (r/create-class
    {:component-did-mount
     (fn []
+      (load-shared-link!)
       (sync-scale-to-runtime!))
+    :component-did-update
+    (fn [_ _ _ _]
+      (let [{:keys [scale-data visualizer]} @editor-state]
+        (when (and (= visualizer :lattice)
+                   (not (lattice-config/ratio-based-scale? scale-data)))
+          (swap! editor-state assoc :visualizer :pitch-wheel))))
     :component-will-unmount
     (fn []
+      (reset! scale-save-dialog nil)
+      (reset! scale-library-open? false)
+      (reset! session-save-dialog nil)
+      (reset! session-library-open? false)
+      (reset! share-dialog-open? false)
+      (reset! share-requests {})
       (swap! editor-state
              (fn [state*]
                (-> state*
                    (assoc :generator-modal-open? false
                           :meru-favorites-open? false
-                          :add-step-modal-open? false)
+                          :add-step-modal-open? false
+                          :export-modal-open? false)
                    clear-generator-preview-flags)))
       (reset! meru/selected-horogram nil)
       (swap! meru/filter-data assoc :favorites-only? false)

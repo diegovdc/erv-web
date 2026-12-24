@@ -95,6 +95,9 @@ Run the unit tests:
 npm test
 ```
 
+`npm test` runs both the ClojureScript unit tests and the Node tests for the
+Netlify share function.
+
 Install the Playwright Chromium browser once, then run the browser end-to-end
 tests. The end-to-end suite covers editor UI workflows only; audio output and
 MIDI hardware are not exercised.
@@ -106,6 +109,35 @@ npm run test:e2e
 
 `test:e2e` rebuilds the browser release first. To rerun against an existing
 build, use `npm run test:e2e:run`.
+
+### Shared links and MongoDB
+
+Shared scale and session links are generated only when the user requests them
+from the editor's Share dialog. The editor no longer mirrors its state into the
+browser URL; each share link points to a stored snapshot instead.
+
+The browser calls the Netlify Function at `/api/share` (see
+`netlify/functions/share.js`). The function owns the MongoDB connection, so
+credentials never enter the browser bundle. `netlify.toml` exposes the function
+at that path and keeps the editor's client-side routes working.
+
+Configure the function environment in Netlify:
+
+- `MONGODB_URI` (required) is the MongoDB connection string.
+- `MONGODB_DB` (optional) selects the database; it defaults to `erv-web`.
+- Production Netlify contexts use `scale_links_prod` and
+  `session_links_prod`.
+- Other contexts (local, deploy previews, branch deploys) use
+  `scale_links_dev` and `session_links_dev`.
+- `APP_ENV=prod` or `APP_ENV=dev` can override the context selection.
+
+The collections and their shortcode indexes are created on first use. The
+browser only sends/receives the opaque serialized editor state; `MONGODB_URI`
+and other secrets must stay in Netlify's environment settings and must not be
+committed to this repository.
+
+For local development, run the app with Netlify Dev (or another local function
+runner) so that `/api/share` is available.
 
 ### License
 
