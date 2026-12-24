@@ -14,7 +14,37 @@
                                 options))
         selected (option-by-value (str (or value "")))
         selected-value (if selected (str (:value selected)) "")
-        selected-description (:description selected)]
+        selected-description (:description selected)
+        on-key-down (fn [event]
+                      (let [key (.-key event)
+                            down? (or (= key "ArrowDown") (= key "Down"))
+                            up? (or (= key "ArrowUp") (= key "Up"))]
+                        (when (or down? up?)
+                          (.preventDefault event)
+                          (let [target (.-target event)
+                                current (.-selectedIndex target)
+                                option-count (count options)
+                                first-index (if placeholder 1 0)
+                                last-index (dec (+ option-count
+                                                  (if placeholder 1 0)))
+                                next-index (cond
+                                             (or (neg? last-index)
+                                                 (< last-index first-index))
+                                             current
+                                             (and up? (< current first-index))
+                                             current
+                                             down? (min last-index
+                                                        (max first-index
+                                                             (inc current)))
+                                             :else (max first-index
+                                                        (dec current)))]
+                            (when (not= next-index current)
+                              (set! (.-selectedIndex target) next-index)
+                              (when-let [option (get options
+                                                     (if placeholder
+                                                       (dec next-index)
+                                                       next-index))]
+                                (on-change (:value option))))))))]
     [:div {:style {:display "flex"
                    :flex-direction "column"
                    :gap 2
@@ -31,6 +61,7 @@
                 :disabled disabled?
                 :data-testid data-testid
                 :style {:width "100%"}
+                :on-key-down on-key-down
                 :on-change (fn [event]
                              (let [raw (.. event -target -value)
                                    option (option-by-value raw)]
