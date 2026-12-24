@@ -4,8 +4,10 @@
    [clojure.string :as str]
    [clojure.walk :as walk]
    [erv.utils.exact :as exact]
+   [erv.utils.scale :as scale-utils]
    [reagent.core :as r]
    [wilson-tunings.modal :as modal]
+   [wilson-tunings.quick-select :as quick-select]
    [wilson-tunings.runtime :as runtime]
    [wilson-tunings.scale-preview :as scale-preview]))
 
@@ -34,6 +36,12 @@
 (defonce scale-promises (r/atom {}))
 (defonce scale-errors (r/atom {}))
 (defonce selected-filename (r/atom nil))
+
+(defonce mini-size (r/atom ""))
+(defonce mini-rational (r/atom :any))
+(defonce mini-selected-filename (r/atom nil))
+(defonce mini-rotation (r/atom 0))
+(defonce mini-request-token (r/atom 0))
 
 (defn valid-entry?
   [{:keys [filename]}]
@@ -129,7 +137,8 @@
           :scale-archive/filename (:filename entry)
           :scale-archive/description (:description entry)
           :scale-archive/rational? (:rational? entry)
-          :scale-archive/size (:size entry)}
+          :scale-archive/size (:size entry)
+          :scale-archive/rotation 0}
    :scale scale})
 
 (defn- scale-url
@@ -203,6 +212,92 @@
                   (reset! directory-error
                           (or (.-message error)
                               "Could not load the Scale Archive directory.")))))))
+
+(defn- mini-filter-entries
+  []
+  (let [size-text (str/trim (str (or @mini-size "")))]
+    (if (str/blank? size-text)
+      []
+      (->> (filter-entries
+            (or @archive-directory [])
+            {:size size-text
+             :description ""
+             :filename ""
+             :rational @mini-rational})
+           (sort-by (fn [entry]
+                      (str/lower-case (str (:filename entry)))))
+           vec))))
+
+(defn- clear-mini-selection!
+  []
+  (reset! mini-selected-filename nil)
+  (reset! mini-rotation 0)
+  (swap! mini-request-token inc))
+
+(defn- set-mini-size!
+  [value]
+  (reset! mini-size value)
+  (clear-mini-selection!))
+
+(defn- set-mini-rational!
+  [value]
+  (reset! mini-rational value)
+  (clear-mini-selection!))
+
+(defn- mini-selected-entry
+  []
+  (some (fn [entry]
+          (when (= (:filename entry) @mini-selected-filename)
+            entry))
+        @archive-directory))
+
+(defn- commit-mini-entry!
+  [entry on-commit]
+  (let [filename (:filename entry)
+        token (swap! mini-request-token inc)]
+    (reset! mini-selected-filename filename)
+    (reset! mini-rotation 0)
+    (-> (ensure-scale! entry)
+        (.then (fn [scale]
+                 (when (and scale
+                            (= token @mini-request-token)
+                            (= filename @mini-selected-filename))
+                   (let [applied? (on-commit
+                                   (archive-scale-data entry scale))]
+                     (when (false? applied?)
+                       (clear-mini-selection!)))))))))
+
+(defn- rotate-mini-scale!
+  [on-commit]
+  (when-let [entry (mini-selected-entry)]
+    (when-let [base-scale (get @scale-cache (:filename entry))]
+      (when (pos? (count base-scale))
+        (let [next-rotation (mod (inc @mini-rotation)
+                                 (count base-scale))
+              rotated (scale-utils/rotate-scale next-rotation base-scale)
+              scale-data (-> (archive-scale-data entry rotated)
+                             (assoc-in [:meta :scale-archive/rotation]
+                                       next-rotation))]
+          (swap! mini-request-token inc)
+          (reset! mini-rotation next-rotation)
+          (when (false? (on-commit scale-data))
+            (reset! mini-rotation (mod (dec next-rotation)
+                                       (count base-scale)))))))))
+
+(defn sync-mini-selection!
+  "Mirror a scale chosen elsewhere into the mini archive browser."
+  [scale-data]
+  (let [meta* (:meta scale-data)
+        filename (:scale-archive/filename meta*)]
+    (when filename
+      (swap! mini-request-token inc)
+      (reset! mini-size
+              (str (or (:scale-archive/size meta*)
+                       (count (:scale scale-data)))))
+      (reset! mini-rational :any)
+      (reset! mini-selected-filename filename)
+      (reset! mini-rotation
+              (or (:scale-archive/rotation meta*) 0)))))
 
 (defn- select-entry!
   [entry]
@@ -542,3 +637,130 @@
 (defn picker
   [props]
   [picker-component props])
+
+(defn- mini-browser-view
+  [on-commit]
+  (let [entries (mini-filter-entries)
+        options (mapv (fn [entry]
+                        {:value (:filename entry)
+                         :label (:filename entry)
+                         :description (:description entry)})
+                      entries)
+        size-text (str/trim (str (or @mini-size "")))
+        selected (mini-selected-entry)
+        base-scale (when-let [filename @mini-selected-filename]
+                     (get @scale-cache filename))
+        directory-ready? (some? @archive-directory)
+        placeholder (cond
+                      @directory-error "Archive unavailable"
+                      (not directory-ready?) "Loading archive..."
+                      (str/blank? size-text) "Enter a size first"
+                      (empty? entries) "No matching scales"
+                      :else "Choose a scale")]
+    [:div {:data-testid "scale-archive-mini"
+           :style {:margin-top 8
+                   :padding-top 8
+                   :border-top "1px solid #ddd"}}
+     [:p {:style {:margin "0 0 6px"
+                  :font-size 11
+                  :color "#666"}}
+      "Use the Scale dropdown arrows to change and apply scales immediately."]
+     [:div {:style {:display "flex"
+                    :gap 8
+                    :flex-wrap "wrap"
+                    :align-items "flex-end"
+                    :margin-bottom 6}}
+      [:label {:style {:display "flex"
+                       :flex-direction "column"
+                       :gap 2
+                       :font-size 12
+                       :flex "1 1 80px"}}
+       [:span "Size"]
+       [:input {:type "number"
+                :min 1
+                :placeholder "Notes"
+                :value @mini-size
+                :data-testid "scale-archive-mini-size"
+                :style {:width "100%"
+                        :box-sizing "border-box"}
+                :on-change (fn [event]
+                             (set-mini-size! (.. event -target -value)))}]]
+      [:label {:style {:display "flex"
+                       :flex-direction "column"
+                       :gap 2
+                       :font-size 12
+                       :flex "1 1 100px"}}
+       [:span "Rational?"]
+       [:select {:value (case @mini-rational
+                          :any "any"
+                          true "true"
+                          false "false")
+                 :data-testid "scale-archive-mini-rational"
+                 :style {:width "100%"}
+                 :on-change (fn [event]
+                              (set-mini-rational!
+                               (case (.. event -target -value)
+                                 "true" true
+                                 "false" false
+                                 :any)))}
+        [:option {:value "any"} "Any"]
+        [:option {:value "true"} "Rational"]
+        [:option {:value "false"} "Non-rational"]]]]
+     [quick-select/quick-select
+      {:id "editor-scale-archive-mini-select"
+       :label "Scale"
+       :value @mini-selected-filename
+       :options options
+       :placeholder placeholder
+       :disabled? (or (not directory-ready?)
+                      (str/blank? size-text)
+                      (empty? entries))
+       :data-testid "scale-archive-mini-select"
+       :on-change (fn [value]
+                    (when value
+                      (when-let [entry (some (fn [entry]
+                                               (when (= value
+                                                        (:filename entry))
+                                                 entry))
+                                            entries)]
+                        (commit-mini-entry! entry on-commit))))}]
+     (when-let [error (get @scale-errors @mini-selected-filename)]
+       [:p {:style {:margin "4px 0 0"
+                    :font-size 11
+                    :color "red"}}
+        error])
+     (when selected
+       [:div {:style {:display "flex"
+                      :align-items "center"
+                      :gap 8
+                      :flex-wrap "wrap"
+                      :margin-top 8}}
+        [:button {:type "button"
+                  :title "Rotate the selected archive scale by one degree and apply it"
+                  :data-testid "scale-archive-mini-rotate"
+                  :disabled (nil? base-scale)
+                  :on-click (fn [_] (rotate-mini-scale! on-commit))}
+         "Rotate scale"]
+        [:span {:data-testid "scale-archive-mini-rotation"
+                :style {:font-size 11
+                        :color "#666"}}
+         (str "Rotation " @mini-rotation)]])]))
+
+(defn- mini-browser-component
+  []
+  (r/create-class
+   {:component-did-mount
+    (fn [_]
+      (ensure-directory!)
+      (when-let [entry (mini-selected-entry)]
+        (ensure-scale! entry)))
+    :reagent-render
+    (fn [props]
+      [mini-browser-view (:on-commit props)])}))
+
+(defonce mini-browser-instance
+  (mini-browser-component))
+
+(defn mini-browser
+  [props]
+  [mini-browser-instance props])

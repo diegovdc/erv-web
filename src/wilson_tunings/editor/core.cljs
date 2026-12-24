@@ -1805,18 +1805,36 @@
       :ring-size ring-size
       :summary summary})))
 
+(defn- scale-archive-summary
+  [scale-data]
+  (let [meta* (:meta scale-data)
+        filename (or (get meta* :scale-archive/filename) "")
+        rotation (or (get meta* :scale-archive/rotation) 0)]
+    (format "Scale Archive %s · %d notes%s"
+            filename
+            (count (:scale scale-data))
+            (if (pos? rotation)
+              (str " · rotation " rotation)
+              ""))))
+
+(defn- apply-scale-archive-scale!
+  [scale-data]
+  (apply-generator-scale!
+   scale-data
+   {:type :scale-archive
+    :filename (get-in scale-data [:meta :scale-archive/filename])
+    :summary (scale-archive-summary scale-data)}))
+
 (defn- use-scale-archive-scale!
   [scale-data]
-  (let [filename (get-in scale-data
-                         [:meta :scale-archive/filename])
-        summary (format "Scale Archive %s · %d notes"
-                        (or filename "")
-                        (count (:scale scale-data)))]
-    (apply-generator-scale!
-     scale-data
-     {:type :scale-archive
-      :filename filename
-      :summary summary})))
+  (let [applied? (apply-scale-archive-scale! scale-data)]
+    (when applied?
+      (scale-archive/sync-mini-selection! scale-data))
+    applied?))
+
+(defn- commit-scale-archive-scale!
+  [scale-data]
+  (apply-scale-archive-scale! scale-data))
 
 (defn- generate-cps!
   []
@@ -2050,7 +2068,10 @@
             :diamond "Open Diamond generator"
             :meru "Open Meru favorites"
             :scale-archive "Open Scale Archive"
-            "Open generator")]]])]))
+            "Open generator")]]
+        (when (= :scale-archive (:generator-type state))
+          [scale-archive/mini-browser
+           {:on-commit commit-scale-archive-scale!}])])]))
 
 (defn- step-header-summary
   [step input-scale]

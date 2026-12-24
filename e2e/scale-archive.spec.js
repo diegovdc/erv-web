@@ -45,3 +45,51 @@ test('Scale Archive filters, paginates, previews, and loads an exact scale', asy
     { exact: true },
   )).toBeVisible();
 });
+
+test('Scale Archive mini browser commits keyboard selections and rotations', async ({
+  page,
+}) => {
+  await page.locator('#editor-generator-type').selectOption('scale-archive');
+
+  const mini = page.getByTestId('scale-archive-mini');
+  await expect(mini).toBeVisible();
+
+  await mini.getByLabel('Size', { exact: true }).fill('12');
+  await mini.getByRole('combobox', { name: 'Rational?' })
+    .selectOption({ label: 'Rational' });
+
+  const select = mini.getByTestId('scale-archive-mini-select');
+  await expect(select).toBeEnabled();
+  await expect(select.locator('option', { hasText: 'fokker_12.scl' }))
+    .toHaveCount(1);
+  await expect(select.locator('option', { hasText: '12-17.scl' }))
+    .toHaveCount(0);
+
+  await select.selectOption('fokker_12.scl');
+  await expect(mini).toContainText("Fokker's 7-limit 12-tone just scale");
+  await expect(page.getByText(
+    'Scale Archive fokker_12.scl · 12 notes',
+    { exact: true },
+  )).toBeVisible();
+
+  await select.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByText(
+    'Scale Archive fokker_12a.scl · 12 notes',
+    { exact: true },
+  )).toBeVisible();
+
+  await page.keyboard.press('ArrowUp');
+  await expect(page.getByText(
+    'Scale Archive fokker_12.scl · 12 notes',
+    { exact: true },
+  )).toBeVisible();
+
+  await mini.getByTestId('scale-archive-mini-rotate').click();
+  await expect(mini.getByTestId('scale-archive-mini-rotation'))
+    .toHaveText('Rotation 1');
+  await expect(page.getByText(
+    'Scale Archive fokker_12.scl · 12 notes · rotation 1',
+    { exact: true },
+  )).toBeVisible();
+});
