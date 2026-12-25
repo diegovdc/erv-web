@@ -1691,25 +1691,6 @@
              :frequency frequency
              :degrees degrees})))
 
-(defn- download-blob!
-  [filename blob]
-  (let [url (js/URL.createObjectURL blob)
-        link (js/document.createElement "a")]
-    (set! (.-href link) url)
-    (set! (.-download link) filename)
-    (.appendChild js/document.body link)
-    (.click link)
-    (.removeChild js/document.body link)
-    (js/setTimeout (fn [] (js/URL.revokeObjectURL url)) 100)))
-
-(defn- download-text!
-  ([filename content]
-   (download-text! filename content "text/plain"))
-  ([filename content content-type]
-   (download-blob! filename
-                   (js/Blob. #js [content]
-                             #js {:type content-type}))))
-
 (defn- export-scale!
   []
   (let [state @editor-state
@@ -1740,8 +1721,11 @@
                                    :degrees (:degrees kbm-options)
                                    :middle-note (:middle-note kbm-options)
                                    :frequency (:frequency kbm-options)))])]
-              (doseq [{:keys [filename content]} files]
-                (download-text! filename content))
+              (rf/dispatch
+               [:editor/download-files
+                (mapv (fn [file]
+                        (assoc file :content-type "text/plain"))
+                      files)])
               (rf/dispatch [:editor/close-export-modal]))
             (catch :default error
               (rf/dispatch
@@ -1757,9 +1741,11 @@
   [entries]
   (let [data (collection-export/collection-data entries)
         count (count (:scales data))]
-    (download-text! collection-export/collection-edn-filename
-                    (collection-export/collection-edn entries)
-                    "application/edn;charset=utf-8")
+    (rf/dispatch
+     [:editor/download-files
+      [{:filename collection-export/collection-edn-filename
+        :content (collection-export/collection-edn entries)
+        :content-type "application/edn;charset=utf-8"}]])
     (rf/dispatch
      [:editor/set-collection-export-status
       (if (zero? count)
@@ -1770,9 +1756,11 @@
   [entries]
   (let [data (collection-export/collection-data entries)
         count (count (:scales data))]
-    (download-text! collection-export/collection-json-filename
-                    (collection-export/collection-json entries)
-                    "application/json;charset=utf-8")
+    (rf/dispatch
+     [:editor/download-files
+      [{:filename collection-export/collection-json-filename
+        :content (collection-export/collection-json entries)
+        :content-type "application/json;charset=utf-8"}]])
     (rf/dispatch
      [:editor/set-collection-export-status
       (if (zero? count)
@@ -1788,9 +1776,11 @@
        [:editor/set-collection-export-status
         "No saved scales could be exported as .scl + .kbm. Include a 1/1 note and mapping degrees."])
       (do
-        (download-blob! collection-export/collection-zip-filename
-                        (js/Blob. #js [bytes]
-                                  #js {:type "application/zip"}))
+        (rf/dispatch
+         [:editor/download-files
+          [{:filename collection-export/collection-zip-filename
+            :content bytes
+            :content-type "application/zip"}]])
         (rf/dispatch
          [:editor/set-collection-export-status
           (str "Exported "

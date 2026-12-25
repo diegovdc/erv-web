@@ -780,6 +780,11 @@
    {:fx [[:editor/copy-to-clipboard text]]}))
 
 (rf/reg-event-fx
+ :editor/download-files
+ (fn [_ [_ files]]
+   {:fx [[:editor/download-file files]]}))
+
+(rf/reg-event-fx
  :editor/sync-current-runtime
  (fn [{:keys [db]} _]
    {:fx [[:editor/sync-runtime (current-document db)]]}))

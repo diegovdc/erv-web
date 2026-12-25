@@ -95,6 +95,21 @@
      (catch :default _ nil))))
 
 (rf/reg-fx
+ :editor/download-file
+ (fn [files]
+   (doseq [{:keys [filename content content-type]} files]
+     (let [blob (js/Blob. #js [content]
+                          #js {:type (or content-type "text/plain")})
+           url (js/URL.createObjectURL blob)
+           link (js/document.createElement "a")]
+       (set! (.-href link) url)
+       (set! (.-download link) filename)
+       (.appendChild js/document.body link)
+       (.click link)
+       (.removeChild js/document.body link)
+       (js/setTimeout (fn [] (js/URL.revokeObjectURL url)) 100)))))
+
+(rf/reg-fx
  :editor/fetch-share
  (fn [{:keys [kind token title payload]}]
    (-> (js/fetch "/api/share"
