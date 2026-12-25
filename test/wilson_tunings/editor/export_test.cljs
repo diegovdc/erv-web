@@ -34,6 +34,29 @@
         selected (transform/select-degrees (:scale-data with-added) [0 1 2])]
     (is (= [0 1 2] (export/kbm-degrees (:scale-data selected))))))
 
+(deftest export-warning-test
+  (let [parent (scale-data)
+        without-root (:scale-data
+                      (transform/remove-degrees parent [0]))]
+    (is (nil? (export/export-warning parent :scl)))
+    (is (string? (export/export-warning without-root :scl)))))
+
+(deftest kbm-options-test
+  (let [parent (scale-data)
+        valid {:kbm-middle-note "69"
+               :kbm-frequency "440"
+               :kbm-degrees "0, 1, 2"}]
+    (is (= {:middle-note 69
+            :frequency 440
+            :degrees [0 1 2]}
+           (export/parse-kbm-export-options valid parent)))
+    (is (string? (export/parse-kbm-export-options
+                  (assoc valid :kbm-middle-note "bad")
+                  parent)))
+    (is (string? (export/parse-kbm-export-options
+                  (assoc valid :kbm-degrees "3")
+                  parent)))))
+
 (deftest scl-and-kbm-file-test
   (let [parent (scale-data)
         with-added (transform/add-notes parent [(ratio "7/4")])

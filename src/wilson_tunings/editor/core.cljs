@@ -1,16 +1,33 @@
 (ns wilson-tunings.editor.core
   (:require
+   [wilson-tunings.editor.actions
+    :refer
+    [add-cross-set! add-normalize-step! add-step! add-tab! close-add-step-modal! close-export-modal!
+     close-generator-modal! close-meru-favorites! close-scale-archive! commit-scale-archive-scale!
+     delete-current-tab! delete-scale-entry! delete-session-entry! export-collection-edn!
+     export-collection-json! export-collection-zip! export-scale! load-scale-entry!
+     load-session-entry! open-add-step-modal! open-export-modal! open-generator-picker!
+     open-scale-save-dialog! open-session-save-dialog! preview-scale! remove-cross-set!
+     set-cps-input! set-cross-set-ratio! set-edo-divisions! set-edo-period! set-export-field!
+     set-extra-generator-input! set-generator-rotation! set-ratio-mos-input! set-ratio-mos-selection!
+     set-step-degrees! set-step-degrees-rotation! set-step-generator!
+     set-step-marwa-permutation-index! set-step-marwa-sequence-index! set-step-normalize-custom!
+     set-step-normalize-degree! set-step-normalize-mode! set-step-notes! set-step-pattern!
+     set-step-remove-unisons! set-step-rotation! set-step-submos-index! set-step-submos-type!
+     set-step-workflow! submit-scale-save-dialog! submit-session-save-dialog! switch-tab!
+     toggle-custom-edge! toggle-open-item! use-cps-scale! use-cross-set-scale!
+     use-custom-ratios-scale! use-diamond-scale! use-edo-scale! use-meru-ring! use-ratio-mos-scale!
+     use-scale-archive-scale! use-tritriadic-scale!]]
+   [wilson-tunings.editor.presentation
+    :refer
+    [add-step-options generator-rotation generator-state normalize-note-label pattern-label
+     ratio-entry-text selected-summary step-header-summary step-summary transform-type-label]]
    [clojure.string :as str]
-   [erv.utils.conversions :as conv]
-   [erv.utils.scale :as scale-utils]
    [re-frame.core :as rf]
    [reagent.core :as r]
-   [wilson-tunings.editor.export :as export]
-   [wilson-tunings.editor.fx :as fx]
    [wilson-tunings.editor.generators :as generators]
    [wilson-tunings.editor.model :as model]
    [wilson-tunings.editor.subs]
-   [wilson-tunings.editor.transform :as transform]
    [wilson-tunings.editor.visualizer-panel :as visualizer-panel]
    [wilson-tunings.meru-catalog.core :as meru]
    [wilson-tunings.meru-picker :as meru-picker]
@@ -19,399 +36,10 @@
    [wilson-tunings.lattice :as lattice-config]
    [wilson-tunings.player :as player]
    [wilson-tunings.scale-archive :as scale-archive]
-   [wilson-tunings.scale-collection-export :as collection-export]
    [wilson-tunings.scale-explorer :as scale-explorer]
-   [wilson-tunings.utils :refer [format ratio-display]]))
+   [wilson-tunings.utils :refer [format]]))
 
 (def editor-state (rf/subscribe [:editor/document]))
-
-(def ^:private add-step-options
-  [{:type :mos
-    :label "MOS transformation"
-    :description "Pick degrees from MOS, SubMOS, or Marwa patterns."}
-   {:type :add-notes
-    :label "Add notes"
-    :description "Add ratios, floats, or cents values to the scale."}
-   {:type :select-degrees
-    :label "Select degrees"
-    :description "Keep only the listed degrees."}
-   {:type :remove-degrees
-    :label "Remove degrees"
-    :description "Remove the listed degrees."}
-   {:type :invert-scale
-    :label "Invert scale"
-    :description "Reflect each note by its reciprocal within the period."}
-   {:type :normalize-scale
-    :label "Normalize scale"
-    :description "Choose a note to become 1/1."}])
-
-(defn- transform-type-label
-  [type]
-  (case type
-    :mos "MOS transformation"
-    :add-notes "Add notes"
-    :select-degrees "Select degrees"
-    :remove-degrees "Remove degrees"
-    :invert-scale "Invert scale"
-    :normalize-scale "Normalize scale"
-    "Transformation"))
-
-(defn- switch-tab!
-  [id]
-  (rf/dispatch [:editor/switch-tab id]))
-
-(defn- add-tab!
-  []
-  (rf/dispatch [:editor/add-tab]))
-
-(defn- delete-current-tab!
-  []
-  (rf/dispatch [:editor/delete-tab]))
-
-(defn- load-scale-state!
-  [state]
-  (rf/dispatch [:editor/load-scale-state state]))
-
-(defn- load-session-data!
-  [session-data]
-  (rf/dispatch [:editor/load-session-data session-data]))
-
-(defn- save-scale-entry!
-  [name description]
-  (rf/dispatch [:editor/save-scale-entry name description]))
-
-(defn- save-session-entry!
-  [name description]
-  (rf/dispatch [:editor/save-session-entry name description]))
-
-(defn- delete-scale-entry!
-  [entry]
-  (rf/dispatch [:editor/delete-scale-entry entry]))
-
-(defn- delete-session-entry!
-  [entry]
-  (rf/dispatch [:editor/delete-session-entry entry]))
-
-(defn- load-scale-entry!
-  [entry]
-  (when (map? (:state entry))
-    (load-scale-state! (:state entry))
-    (rf/dispatch [:editor/close-scale-explorer])
-    (rf/dispatch [:editor/close-scale-save-dialog])
-    true))
-
-(defn- load-session-entry!
-  [entry]
-  (load-session-data! entry)
-  (rf/dispatch [:editor/close-session-library])
-  (rf/dispatch [:editor/close-session-save-dialog])
-  true)
-
-(defn- stop-generator-preview!
-  []
-  (rf/dispatch [:editor/stop-generator-preview]))
-
-(defn- preview-scale!
-  [generator-key scale-data]
-  (rf/dispatch [:editor/preview-scale generator-key scale-data]))
-
-(defn- selected-summary
-  [{:keys [summary period generator pattern]}]
-  (cond
-    (seq summary) summary
-    (and period generator pattern)
-    (str "MOS " period "/" generator
-         " · " (count pattern) " notes · ["
-         (str/join ", " pattern) "]")
-    :else "No scale selected."))
-
-(defn- open-generator!
-  []
-  (rf/dispatch [:editor/open-generator]))
-
-(defn- open-meru-favorites!
-  []
-  (rf/dispatch [:editor/open-meru-favorites]))
-
-(defn- close-meru-favorites!
-  []
-  (rf/dispatch [:editor/close-meru-favorites]))
-
-(defn- open-scale-archive!
-  []
-  (stop-generator-preview!)
-  (rf/dispatch [:editor/open-scale-archive]))
-
-(defn- close-scale-archive!
-  []
-  (rf/dispatch [:editor/close-scale-archive]))
-
-(defn- open-generator-picker!
-  []
-  (case (:generator-type @editor-state)
-    :meru (open-meru-favorites!)
-    :scale-archive (open-scale-archive!)
-    (open-generator!)))
-
-(defn- set-edo-divisions!
-  [value]
-  (stop-generator-preview!)
-  (rf/dispatch [:editor/set-edo-divisions value]))
-
-(defn- set-edo-period!
-  [value]
-  (stop-generator-preview!)
-  (rf/dispatch [:editor/set-edo-period value]))
-
-(defn- set-ratio-mos-input!
-  [key value]
-  (stop-generator-preview!)
-  (rf/dispatch [:editor/set-ratio-mos-input key value]))
-
-(defn- set-ratio-mos-selection!
-  [index]
-  (stop-generator-preview!)
-  (rf/dispatch [:editor/set-ratio-mos-selection index]))
-
-(defn- set-extra-generator-input!
-  [generator-key field value]
-  (stop-generator-preview!)
-  (rf/dispatch
-   [:editor/set-extra-generator-input generator-key field value]))
-
-(defn- set-cross-set-ratio!
-  [index value]
-  (stop-generator-preview!)
-  (rf/dispatch [:editor/set-cross-set-ratio index value]))
-
-(defn- add-cross-set!
-  []
-  (stop-generator-preview!)
-  (rf/dispatch [:editor/add-cross-set]))
-
-(defn- remove-cross-set!
-  [index]
-  (stop-generator-preview!)
-  (rf/dispatch [:editor/remove-cross-set index]))
-
-(defn- toggle-open-item!
-  [item]
-  (rf/dispatch [:editor/toggle-open-item item]))
-
-(defn- note-cents
-  [note]
-  (or (:cents note)
-      (some-> (:bounded-ratio note) conv/ratio->cents)))
-
-(defn- ratio-entry-text
-  [index note]
-  (let [ratio (:bounded-ratio note)
-        cents (note-cents note)
-        ratio-text (when (some? ratio)
-                     (ratio-display ratio))
-        cents-text (when (some? cents)
-                     (str (.toFixed cents 2) "c"))
-        degree (or (:edo/degree note)
-                   (:degree note)
-                   index)]
-    (if ratio-text
-      (str degree ": " ratio-text
-           (when cents-text
-             (str " · " cents-text)))
-      (str degree ": " (or cents-text "")))))
-
-(defn- non-empty-text
-  [value]
-  (let [text (str/trim (str value))]
-    (when (seq text) text)))
-
-(defn- step-summary
-  [step input-scale]
-  (case (model/step-type step)
-    :mos
-    (if-let [pattern (model/step-effective-pattern step)]
-      (str (case (:workflow step)
-             :submos "SubMOS "
-             :marwa "Marwa "
-             "MOS ")
-           "[" (str/join ", " pattern) "] → degrees ["
-           (str/join ", " (model/step-degrees step)) "]")
-      "No pattern selected.")
-
-    :add-notes
-    (if-let [text (non-empty-text (:notes step))]
-      (str "Add notes: " text)
-      "No notes entered.")
-
-    :select-degrees
-    (if-let [text (non-empty-text (:degrees step))]
-      (str "Select degrees: " text)
-      "No degrees selected.")
-
-    :remove-degrees
-    (if-let [text (non-empty-text (:degrees step))]
-      (str "Remove degrees: " text)
-      "No degrees selected.")
-
-    :invert-scale
-    "Reflect notes by reciprocals within the period."
-
-    :normalize-scale
-    (if (= :custom (:normalize-mode step))
-      (if-let [text (non-empty-text (:normalize-custom step))]
-        (str "Normalize to custom " text)
-        "Enter a custom ratio or cents value.")
-      (if-let [index (:normalize-degree step)]
-        (if-let [note (nth (:scale input-scale) index nil)]
-          (format "Normalize to degree %d · %s"
-                  index
-                  (ratio-display (:bounded-ratio note)))
-          "Select a note to normalize.")
-        "Select a note to normalize."))
-
-    "No transformation selected."))
-
-(defn- open-add-step-modal!
-  []
-  (when (model/add-step-enabled? @editor-state)
-    (rf/dispatch [:editor/open-add-step-modal])))
-
-(defn- close-add-step-modal!
-  []
-  (rf/dispatch [:editor/close-add-step-modal]))
-
-(defn- add-step!
-  [type]
-  (rf/dispatch [:editor/add-step type]))
-
-(defn- set-step-notes!
-  [id notes]
-  (rf/dispatch [:editor/set-step-fields id {:notes notes}]))
-
-(defn- set-step-degrees!
-  [id degrees]
-  (rf/dispatch [:editor/set-step-fields id {:degrees degrees}]))
-
-(defn- set-step-normalize-mode!
-  [id mode]
-  (rf/dispatch [:editor/set-step-fields id {:normalize-mode mode}]))
-
-(defn- set-step-normalize-degree!
-  [id index]
-  (rf/dispatch
-   [:editor/set-step-fields
-    id
-    {:normalize-mode :degree
-     :normalize-degree index}]))
-
-(defn- set-step-normalize-custom!
-  [id value]
-  (rf/dispatch
-   [:editor/set-step-fields
-    id
-    {:normalize-mode :custom
-     :normalize-custom value}]))
-
-(defn- set-step-generator!
-  [id generator]
-  (rf/dispatch [:editor/set-step-generator id generator]))
-
-(defn- set-step-pattern!
-  [id pattern-index]
-  (rf/dispatch [:editor/set-step-pattern id pattern-index]))
-
-(defn- set-step-workflow!
-  [id workflow]
-  (rf/dispatch [:editor/set-step-workflow id workflow]))
-
-(defn- set-step-submos-type!
-  [id submos-type]
-  (rf/dispatch
-   [:editor/set-step-fields
-    id
-    {:submos-type submos-type
-     :submos-index nil}]))
-
-(defn- set-step-submos-index!
-  [id submos-index]
-  (rf/dispatch
-   [:editor/set-step-fields id {:submos-index submos-index}]))
-
-(defn- set-step-marwa-sequence-index!
-  [id sequence-index]
-  (rf/dispatch
-   [:editor/set-step-marwa-sequence-index id sequence-index]))
-
-(defn- set-step-marwa-permutation-index!
-  [id permutation-index]
-  (rf/dispatch
-   [:editor/set-step-fields
-    id
-    {:marwa-permutation-index permutation-index}]))
-
-(defn- set-step-remove-unisons!
-  [id remove-unisons?]
-  (rf/dispatch
-   [:editor/set-step-remove-unisons id remove-unisons?]))
-
-(defn- set-step-rotation!
-  [id rotation]
-  (rf/dispatch [:editor/set-step-fields id {:rotation rotation}]))
-
-(defn- set-step-degrees-rotation!
-  [id rotation]
-  (rf/dispatch
-   [:editor/set-step-fields id {:degrees-rotation rotation}]))
-
-(defn- apply-generator-scale!
-  ([scale-data selected]
-   (apply-generator-scale! scale-data selected false))
-  ([scale-data selected sync-confirm?]
-   (if sync-confirm?
-     (let [plan (model/generator-application-plan
-                 @editor-state scale-data selected)]
-       (if (and (:needs-confirm? plan)
-                (not (fx/confirm! (:message plan))))
-         false
-         (do
-           (rf/dispatch
-            [:editor/apply-generator-scale
-             scale-data selected (boolean (:needs-confirm? plan))])
-           true)))
-     (do
-       (rf/dispatch [:editor/apply-generator-scale scale-data selected])
-       true))))
-
-(defn- generator-rotation
-  [scale-data]
-  (if-let [note-count (some-> scale-data :scale count)]
-    (if (pos? note-count)
-      (mod (or (get-in scale-data [:meta :generator/rotation])
-               (get-in scale-data [:meta :scale-archive/rotation])
-               0)
-           note-count)
-      0)
-    0))
-
-(defn- set-generator-rotation!
-  [rotation]
-  (let [state @editor-state
-        scale-data (:generator-scale-data state)
-        scale (:scale scale-data)
-        selected (:selected state)
-        note-count (count scale)]
-    (when (and selected (pos? note-count))
-      (let [current (generator-rotation scale-data)
-            target (mod rotation note-count)]
-        (when (not= target current)
-          (let [delta (mod (- target current) note-count)
-                rotated (scale-utils/rotate-scale delta scale)
-                scale* (-> scale-data
-                           (assoc :scale rotated)
-                           (assoc-in [:meta :generator/rotation] target)
-                           (assoc-in [:meta :scale-archive/rotation] target)
-                           model/normalize-scale-data)]
-            (apply-generator-scale! scale* selected)))))))
 
 (defn- generator-rotation-control
   []
@@ -435,154 +63,6 @@
                               (if (js/Number.isNaN value)
                                 0
                                 value))))}]]))
-
-(defn- cps-selected-summary
-  [scale-data]
-  (let [meta* (:meta scale-data)
-        factors (or (:cps/factors meta*) [])]
-    (format "CPS set %s · [%s] · period %s · %d notes"
-            (:cps/size meta*)
-            (str/join ", " factors)
-            (:period meta*)
-            (count (:scale scale-data)))))
-
-(defn- use-cps-scale!
-  [scale-data]
-  (apply-generator-scale!
-   scale-data
-   {:type :cps
-    :summary (cps-selected-summary scale-data)}))
-
-(defn- use-edo-scale!
-  [scale-data]
-  (apply-generator-scale!
-   scale-data
-   {:type :edo
-    :summary (format "EDO %s · period %sc · %d notes"
-                     (get-in scale-data [:meta :edo/divisions])
-                     (get-in scale-data [:meta :edo/period-cents])
-                     (count (:scale scale-data)))}))
-
-(defn- use-ratio-mos-scale!
-  [scale-data]
-  (let [{:keys [generator period]} (:ratio-mos @editor-state)]
-     (apply-generator-scale!
-     scale-data
-     {:type :ratio-mos
-      :summary (format "Ratio MOS %s · period %s · %s"
-                       (str/trim (str generator))
-                       (str/trim (str period))
-                       (generators/ratio-mos-label scale-data))})))
-
-(defn- use-custom-ratios-scale!
-  [scale-data]
-  (let [{:keys [ratios period]} (:custom-ratios @editor-state)]
-    (apply-generator-scale!
-     scale-data
-     {:type :custom-ratios
-      :summary (format "Custom (ratios->scale) %s · period %s · %d notes"
-                       (str/trim (str ratios))
-                       (str/trim (str period))
-                       (count (:scale scale-data)))})))
-
-(defn- use-tritriadic-scale!
-  [scale-data]
-  (let [{:keys [triad-ratios period]} (:tritriadic @editor-state)]
-    (apply-generator-scale!
-     scale-data
-     {:type :tritriadic
-      :summary (format "Tritriadic %s · period %s · %d notes"
-                       (str/trim (str triad-ratios))
-                       (str/trim (str period))
-                       (count (:scale scale-data)))})))
-
-(defn- use-cross-set-scale!
-  [scale-data]
-  (let [{:keys [sets period]} (:cross-set @editor-state)]
-    (apply-generator-scale!
-     scale-data
-     {:type :cross-set
-      :summary (format "Cross-set %d sets · period %s · %d notes"
-                       (count sets)
-                       (str/trim (str period))
-                       (count (:scale scale-data)))})))
-
-(defn- use-diamond-scale!
-  [scale-data]
-  (let [{:keys [factors period]} (:diamond @editor-state)]
-    (apply-generator-scale!
-     scale-data
-     {:type :diamond
-      :summary (format "Diamond %s · period %s · %d notes"
-                       (str/trim (str factors))
-                       (str/trim (str period))
-                       (count (:scale scale-data)))})))
-
-(defn- use-meru-ring!
-  [{:keys [series scale ring-index ring-size]}]
-  (let [{:keys [coefs g]} series
-        formula (meru/coefs->formula coefs)
-        seed (get-in series [:recurrent-series :seed])
-        seed-index (get-in series [:recurrent-series :index])
-        scale-data (meru/ring-scale-data scale [coefs g] ring-index)
-        summary (format "Meru %s · ring %d%s · %d notes"
-                        formula
-                        (inc ring-index)
-                        (if seed
-                          (format " · seed [%s] index %d"
-                                  (meru/seed->text seed)
-                                  seed-index)
-                          "")
-                        ring-size)]
-    (apply-generator-scale!
-     scale-data
-     {:type :meru
-      :formula formula
-      :ring-index ring-index
-      :ring-size ring-size
-      :summary summary})))
-
-(defn- scale-archive-summary
-  [scale-data]
-  (let [meta* (:meta scale-data)
-        filename (or (get meta* :scale-archive/filename) "")
-        rotation (or (get meta* :scale-archive/rotation) 0)]
-    (format "Scale Archive %s · %d notes%s"
-            filename
-            (count (:scale scale-data))
-            (if (pos? rotation)
-              (str " · rotation " rotation)
-              ""))))
-
-(defn- apply-scale-archive-scale!
-  [scale-data]
-  (apply-generator-scale!
-   scale-data
-   {:type :scale-archive
-    :filename (get-in scale-data [:meta :scale-archive/filename])
-    :summary (scale-archive-summary scale-data)}
-   true))
-
-(defn- use-scale-archive-scale!
-  [scale-data]
-  (let [applied? (apply-scale-archive-scale! scale-data)]
-    (when applied?
-      (scale-archive/sync-mini-selection! scale-data))
-    applied?))
-
-(defn- commit-scale-archive-scale!
-  [scale-data]
-  (apply-scale-archive-scale! scale-data))
-
-(defn- set-cps-input!
-  [key value]
-  (stop-generator-preview!)
-  (rf/dispatch [:editor/set-cps-input key value]))
-
-(defn- close-generator-modal!
-  []
-  (stop-generator-preview!)
-  (rf/dispatch [:editor/close-generator-modal]))
 
 (defn- scale-ratios-panel
   []
@@ -679,17 +159,6 @@
         (when (= :scale-archive (:generator-type state))
           [scale-archive/mini-browser
            {:on-commit commit-scale-archive-scale!}])])]))
-
-(defn- step-header-summary
-  [step input-scale]
-  (str (step-summary step input-scale)
-       (when (and (:result step)
-                  (not (model/step-applied-and-current? step)))
-         " · pending changes")))
-
-(defn- pattern-label
-  [index pattern]
-  (str index " · [" (str/join ", " pattern) "] · " (count pattern) " notes"))
 
 (defn- workflow-controls
   [step]
@@ -929,13 +398,6 @@
                   :color "#666"}}
       hint]]))
 
-(defn- normalize-note-label
-  [index note]
-  (format "%d · %s · %sc"
-          index
-          (ratio-display (:bounded-ratio note))
-          (.toFixed (conv/ratio->cents (:bounded-ratio note)) 1)))
-
 (defn- normalize-step-controls
   [step input-scale]
   (let [id (:id step)
@@ -1117,11 +579,6 @@
                     :color "#111"}}
    [stairs-icon]])
 
-(defn- generator-state
-  [state tab-ui generator-key]
-  (assoc (get state generator-key)
-         :preview? (= generator-key (:generator-preview tab-ui))))
-
 (defn- generator-modal
   []
   (let [state @editor-state
@@ -1277,188 +734,6 @@
             ^{:key (:type option)}
             [add-step-option-button option])]])})))
 
-(defn- parse-positive-number
-  [value]
-  (let [number (js/Number (str/trim (str value)))]
-    (when (and (not (js/Number.isNaN number))
-               (js/Number.isFinite number)
-               (pos? number))
-      number)))
-
-(defn- export-description
-  [state scale-data]
-  (let [summary (selected-summary (:selected state))
-        added (transform/added-note-ratios scale-data)]
-    (cond-> summary
-      (seq added)
-      (str "\nAdded notes: " (str/join ", " (map ratio-display added))))))
-
-(defn- open-export-modal!
-  []
-  (let [state @editor-state
-        scale-data (:scale-data state)
-        degrees (export/kbm-degrees scale-data)]
-    (when (seq (:scale scale-data))
-      (rf/dispatch
-       [:editor/open-export-modal
-        {:format :scl
-         :name "scale.scl"
-         :description (export-description state scale-data)
-         :kbm-middle-note "60"
-         :kbm-frequency (format "%.6f" (conv/midi->cps 60))
-         :kbm-degrees (if degrees
-                        (str/join ", " degrees)
-                        "")
-         :warning nil
-         :error nil}]))))
-
-(defn- close-export-modal!
-  []
-  (rf/dispatch [:editor/close-export-modal]))
-
-(defn- set-export-field!
-  [key value]
-  (rf/dispatch [:editor/set-export-field key value]))
-
-(defn- export-target-scale-data
-  [scale-data format]
-  (if (= format :scl-kbm)
-    (export/supertuning-scale-data scale-data "" "")
-    scale-data))
-
-(defn- export-warning
-  [scale-data format]
-  (cond
-    (not (export/has-period-note? scale-data))
-    "This scale has no 1/1 (period) note. Normalize the scale first."
-
-    (and (= format :scl-kbm)
-         (not (export/has-period-note?
-               (export-target-scale-data scale-data format))))
-    "The supertuning has no 1/1 (period) note. Normalize the scale first."
-
-    :else nil))
-
-(defn- parse-kbm-export-options
-  [export-data scale-data]
-  (let [middle-note (model/parse-whole-number (:kbm-middle-note export-data))
-        frequency (parse-positive-number (:kbm-frequency export-data))
-        degrees (model/parse-degree-list (:kbm-degrees export-data))
-        supertuning-size (count (transform/supertuning-notes scale-data))]
-    (cond
-      (nil? middle-note) "Enter a MIDI note number from 0 to 127."
-      (> middle-note 127) "Enter a MIDI note number from 0 to 127."
-      (nil? frequency) "Enter a positive reference frequency in Hz."
-      (nil? degrees) "Enter one or more mapping degrees."
-      (some #(>= % supertuning-size) degrees)
-      (format "Mapping degrees must be less than %d." supertuning-size)
-      :else {:middle-note middle-note
-             :frequency frequency
-             :degrees degrees})))
-
-(defn- export-scale!
-  []
-  (let [state @editor-state
-        tab-ui @(rf/subscribe [:editor/active-ui])
-        export-data (:export tab-ui)
-        scale-data (:scale-data state)
-        format (:format export-data)
-        warning (export-warning scale-data format)]
-    (if warning
-      (rf/dispatch [:editor/set-export-warning warning])
-      (let [kbm-options (when (= format :scl-kbm)
-                          (parse-kbm-export-options export-data scale-data))]
-        (if (string? kbm-options)
-          (rf/dispatch [:editor/set-export-error kbm-options])
-          (try
-            (let [name (export/ensure-scl-name (:name export-data))
-                  description (str/trim (or (:description export-data) ""))
-                  options {:name name
-                           :description description}
-                  files (case format
-                          :scl
-                          [(export/make-scl-file scale-data options)]
-
-                          :scl-kbm
-                          [(export/make-supertuning-scl-file scale-data options)
-                           (export/make-kbm-file
-                            scale-data
-                            (assoc options
-                                   :degrees (:degrees kbm-options)
-                                   :middle-note (:middle-note kbm-options)
-                                   :frequency (:frequency kbm-options)))])]
-              (rf/dispatch
-               [:editor/download-files
-                (mapv (fn [file]
-                        (assoc file :content-type "text/plain"))
-                      files)])
-              (rf/dispatch [:editor/close-export-modal]))
-            (catch :default error
-              (rf/dispatch
-               [:editor/set-export-error
-                (str "Export failed: "
-                     (or (.-message error) error))]))))))))
-
-(defn- scale-count-label
-  [count]
-  (str count " scale" (when (not= 1 count) "s")))
-
-(defn- export-collection-edn!
-  [entries]
-  (let [data (collection-export/collection-data entries)
-        count (count (:scales data))]
-    (rf/dispatch
-     [:editor/download-files
-      [{:filename collection-export/collection-edn-filename
-        :content (collection-export/collection-edn entries)
-        :content-type "application/edn;charset=utf-8"}]])
-    (rf/dispatch
-     [:editor/set-collection-export-status
-      (if (zero? count)
-        "No saved scales were exported."
-        (str "Exported " (scale-count-label count) " as EDN."))])))
-
-(defn- export-collection-json!
-  [entries]
-  (let [data (collection-export/collection-data entries)
-        count (count (:scales data))]
-    (rf/dispatch
-     [:editor/download-files
-      [{:filename collection-export/collection-json-filename
-        :content (collection-export/collection-json entries)
-        :content-type "application/json;charset=utf-8"}]])
-    (rf/dispatch
-     [:editor/set-collection-export-status
-      (if (zero? count)
-        "No saved scales were exported."
-        (str "Exported " (scale-count-label count) " as JSON."))])))
-
-(defn- export-collection-zip!
-  [entries]
-  (let [{:keys [files skipped bytes]}
-        (collection-export/collection-zip entries)]
-    (if (empty? files)
-      (rf/dispatch
-       [:editor/set-collection-export-status
-        "No saved scales could be exported as .scl + .kbm. Include a 1/1 note and mapping degrees."])
-      (do
-        (rf/dispatch
-         [:editor/download-files
-          [{:filename collection-export/collection-zip-filename
-            :content bytes
-            :content-type "application/zip"}]])
-        (rf/dispatch
-         [:editor/set-collection-export-status
-          (str "Exported "
-               (scale-count-label (quot (count files) 2))
-               " as .scl + .kbm."
-               (when (seq skipped)
-                 (str " Skipped " (scale-count-label (count skipped)) ".")))])))))
-
-(defn- add-normalize-step!
-  []
-  (rf/dispatch [:editor/add-normalize-step]))
-
 (defn- export-modal
   []
   (let [tab-ui @(rf/subscribe [:editor/active-ui])
@@ -1571,54 +846,6 @@
            (if (= format :scl-kbm)
              "Download .scl + .kbm"
              "Download .scl")]]])})))
-
-(defn- open-scale-save-dialog!
-  []
-  (rf/dispatch
-   [:editor/open-scale-save-dialog
-    (or (:description @editor-state) "")]))
-
-(defn- submit-scale-save-dialog!
-  [dialog library]
-  (let [{:keys [description confirm?]} dialog
-        name (or (:name @editor-state) "")]
-    (cond
-      (str/blank? name)
-      (rf/dispatch
-       [:editor/fail-scale-save "Enter a scale name before saving."])
-
-      (and (not confirm?)
-           (model/entry-by-name library name))
-      (rf/dispatch [:editor/confirm-scale-save])
-
-      :else
-      (do
-        (save-scale-entry! name (or description ""))
-        (rf/dispatch [:editor/close-scale-save-dialog])))))
-
-(defn- open-session-save-dialog!
-  [session]
-  (rf/dispatch
-   [:editor/open-session-save-dialog
-    (or (:session-name session) "")
-    (or (:session-description session) "")]))
-
-(defn- submit-session-save-dialog!
-  [dialog library]
-  (let [{:keys [name description confirm?]} dialog]
-    (cond
-      (str/blank? name)
-      (rf/dispatch
-       [:editor/fail-session-save "Enter a session name before saving."])
-
-      (and (not confirm?)
-           (model/entry-by-name library name))
-      (rf/dispatch [:editor/confirm-session-save])
-
-      :else
-      (do
-        (save-session-entry! name (or description ""))
-        (rf/dispatch [:editor/close-session-save-dialog])))))
 
 (defn- session-header
   []
@@ -2131,10 +1358,6 @@
           "Generate whole session link"
           "Copy session link"
           "Whole session link")])})))
-
-(defn- toggle-custom-edge!
-  [interval checked?]
-  (rf/dispatch [:editor/toggle-custom-edge interval checked?]))
 
 (defn- editor-layout
   []

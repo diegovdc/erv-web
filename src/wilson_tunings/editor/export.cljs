@@ -3,7 +3,9 @@
    [clojure.string :as str]
    [erv.scale.scl :as scl]
    [erv.utils.exact :as exact]
-   [wilson-tunings.editor.transform :as transform]))
+   [wilson-tunings.editor.model :as model]
+   [wilson-tunings.editor.transform :as transform]
+   [wilson-tunings.utils :refer [format]]))
 
 (defn has-period-note?
   [scale-data]
@@ -78,3 +80,47 @@
                   :comments? true})]
     {:filename kbm-filename
      :content content}))
+
+(defn- parse-positive-number
+  [value]
+  (let [number (js/Number (str/trim (str value)))]
+    (when (and (not (js/Number.isNaN number))
+               (js/Number.isFinite number)
+               (pos? number))
+      number)))
+
+(defn export-target-scale-data
+  [scale-data format]
+  (if (= format :scl-kbm)
+    (supertuning-scale-data scale-data "" "")
+    scale-data))
+
+(defn export-warning
+  [scale-data format]
+  (cond
+    (not (has-period-note? scale-data))
+    "This scale has no 1/1 (period) note. Normalize the scale first."
+
+    (and (= format :scl-kbm)
+         (not (has-period-note?
+               (export-target-scale-data scale-data format))))
+    "The supertuning has no 1/1 (period) note. Normalize the scale first."
+
+    :else nil))
+
+(defn parse-kbm-export-options
+  [export-data scale-data]
+  (let [middle-note (model/parse-whole-number (:kbm-middle-note export-data))
+        frequency (parse-positive-number (:kbm-frequency export-data))
+        degrees (model/parse-degree-list (:kbm-degrees export-data))
+        supertuning-size (count (transform/supertuning-notes scale-data))]
+    (cond
+      (nil? middle-note) "Enter a MIDI note number from 0 to 127."
+      (> middle-note 127) "Enter a MIDI note number from 0 to 127."
+      (nil? frequency) "Enter a positive reference frequency in Hz."
+      (nil? degrees) "Enter one or more mapping degrees."
+      (some #(>= % supertuning-size) degrees)
+      (format "Mapping degrees must be less than %d." supertuning-size)
+      :else {:middle-note middle-note
+             :frequency frequency
+             :degrees degrees})))
