@@ -192,17 +192,11 @@
 
 (defn- stop-generator-preview!
   []
-  (when (model/generator-preview? @editor-state)
-    (document/update! model/clear-generator-preview-flags)
-    (sync-scale-to-runtime!)))
+  (rf/dispatch [:editor/stop-generator-preview]))
 
 (defn- preview-scale!
   [generator-key scale-data]
-  (stop-generator-preview!)
-  (document/update! model/set-generator-preview generator-key)
-  (runtime/set-scale!
-   {:context [scale-data]
-    :active-scale 0}))
+  (rf/dispatch [:editor/preview-scale generator-key scale-data]))
 
 (defn- selected-summary
   [{:keys [summary period generator pattern]}]
@@ -265,44 +259,25 @@
                     (-> (edo/from-pattern (repeat divisions* 1)
                                           (conv/cents->ratio period-cents))
                         (assoc-in [:meta :edo/period-cents] period-cents)))]
-        (document/update!
-               (fn [state*]
-                 (-> state*
-                     (assoc-in [:edo :result] result)
-                     (assoc-in [:edo :error] nil)
-                     (assoc-in [:edo :preview?] false))))
+        (rf/dispatch [:editor/set-generator-result :edo result nil])
         result)
       (do
-        (document/update!
-               (fn [state*]
-                 (-> state*
-                     (assoc-in [:edo :result] nil)
-                     (assoc-in [:edo :error]
-                               "Enter a whole number of divisions, 2 or greater, and a period in cents greater than 0.")
-                     (assoc-in [:edo :preview?] false))))
+        (rf/dispatch
+         [:editor/set-generator-result
+          :edo
+          nil
+          "Enter a whole number of divisions, 2 or greater, and a period in cents greater than 0."])
         nil))))
 
 (defn- set-edo-divisions!
   [value]
   (stop-generator-preview!)
-  (document/update!
-         (fn [state*]
-           (-> state*
-               (assoc-in [:edo :divisions] value)
-               (assoc-in [:edo :result] nil)
-               (assoc-in [:edo :error] nil)
-               (assoc-in [:edo :preview?] false)))))
+  (rf/dispatch [:editor/set-edo-divisions value]))
 
 (defn- set-edo-period!
   [value]
   (stop-generator-preview!)
-  (document/update!
-         (fn [state*]
-           (-> state*
-               (assoc-in [:edo :period] value)
-               (assoc-in [:edo :result] nil)
-               (assoc-in [:edo :error] nil)
-               (assoc-in [:edo :preview?] false)))))
+  (rf/dispatch [:editor/set-edo-period value]))
 
 (defn- generate-ratio-mos!
   []
@@ -316,115 +291,67 @@
         (let [results (vec (mos/gen->scale-data-vec generator* period*))]
           (if (seq results)
             (do
-              (document/update!
-                     (fn [state*]
-                       (-> state*
-                           (assoc-in [:ratio-mos :results] results)
-                           (assoc-in [:ratio-mos :selected-index] 0)
-                           (assoc-in [:ratio-mos :error] nil)
-                           (assoc-in [:ratio-mos :preview?] false))))
+              (rf/dispatch
+               [:editor/set-ratio-mos-results results 0 nil])
               results)
             (do
-              (document/update!
-                     (fn [state*]
-                       (-> state*
-                           (assoc-in [:ratio-mos :results] [])
-                           (assoc-in [:ratio-mos :selected-index] nil)
-                           (assoc-in [:ratio-mos :error]
-                                     "No ratio MOS scales found for those inputs.")
-                           (assoc-in [:ratio-mos :preview?] false))))
+              (rf/dispatch
+               [:editor/set-ratio-mos-results
+                []
+                nil
+                "No ratio MOS scales found for those inputs."])
               nil)))
         (catch :default error
-          (document/update!
-                 (fn [state*]
-                   (-> state*
-                       (assoc-in [:ratio-mos :results] [])
-                       (assoc-in [:ratio-mos :selected-index] nil)
-                       (assoc-in [:ratio-mos :error]
-                                 (str "Could not generate ratio MOS scales: "
-                                      (or (.-message error) error)))
-                       (assoc-in [:ratio-mos :preview?] false))))
+          (rf/dispatch
+           [:editor/set-ratio-mos-results
+            []
+            nil
+            (str "Could not generate ratio MOS scales: "
+                 (or (.-message error) error))])
           nil))
       (do
-        (document/update!
-               (fn [state*]
-                 (-> state*
-                     (assoc-in [:ratio-mos :results] [])
-                     (assoc-in [:ratio-mos :selected-index] nil)
-                     (assoc-in [:ratio-mos :error]
-                               "Enter a generator ratio greater than 1 and a period greater than 1.")
-                     (assoc-in [:ratio-mos :preview?] false))))
+        (rf/dispatch
+         [:editor/set-ratio-mos-results
+          []
+          nil
+          "Enter a generator ratio greater than 1 and a period greater than 1."])
         nil))))
 
 (defn- set-ratio-mos-input!
   [key value]
   (stop-generator-preview!)
-  (document/update!
-         (fn [state*]
-           (-> state*
-               (assoc-in [:ratio-mos key] value)
-               (assoc-in [:ratio-mos :results] [])
-               (assoc-in [:ratio-mos :selected-index] nil)
-               (assoc-in [:ratio-mos :error] nil)
-               (assoc-in [:ratio-mos :preview?] false)))))
+  (rf/dispatch [:editor/set-ratio-mos-input key value]))
 
 (defn- set-ratio-mos-selection!
   [index]
   (stop-generator-preview!)
-  (document/update!
-         (fn [state*]
-           (-> state*
-               (assoc-in [:ratio-mos :selected-index] index)
-               (assoc-in [:ratio-mos :error] nil)
-               (assoc-in [:ratio-mos :preview?] false)))))
+  (rf/dispatch [:editor/set-ratio-mos-selection index]))
 
 (defn- set-generator-result!
   [generator-key result error]
-  (document/update!
-         (fn [state*]
-           (-> state*
-               (assoc-in [generator-key :result] result)
-               (assoc-in [generator-key :error] error)
-               (assoc-in [generator-key :preview?] false)))))
+  (rf/dispatch
+   [:editor/set-generator-result generator-key result error]))
 
 (defn- set-extra-generator-input!
   [generator-key field value]
   (stop-generator-preview!)
-  (document/update!
-         (fn [state*]
-           (-> state*
-               (assoc-in [generator-key field] value)
-               (assoc-in [generator-key :result] nil)
-               (assoc-in [generator-key :error] nil)
-               (assoc-in [generator-key :preview?] false)))))
-
-(defn- update-cross-set-sets!
-  [f]
-  (stop-generator-preview!)
-  (document/update!
-         (fn [state*]
-           (-> state*
-               (update-in [:cross-set :sets] f)
-               (assoc-in [:cross-set :result] nil)
-               (assoc-in [:cross-set :error] nil)
-               (assoc-in [:cross-set :preview?] false)))))
+  (rf/dispatch
+   [:editor/set-extra-generator-input generator-key field value]))
 
 (defn- set-cross-set-ratio!
   [index value]
-  (update-cross-set-sets!
-   (fn [sets]
-     (assoc (vec sets) index value))))
+  (stop-generator-preview!)
+  (rf/dispatch [:editor/set-cross-set-ratio index value]))
 
 (defn- add-cross-set!
   []
-  (update-cross-set-sets! #(conj % "")))
+  (stop-generator-preview!)
+  (rf/dispatch [:editor/add-cross-set]))
 
 (defn- remove-cross-set!
   [index]
-  (update-cross-set-sets!
-   (fn [sets]
-     (vec (concat (take index sets)
-                  (drop (inc index) sets))))))
+  (stop-generator-preview!)
+  (rf/dispatch [:editor/remove-cross-set index]))
 
 (defn- generate-custom-ratios!
   []
@@ -1113,33 +1040,20 @@
     (stop-generator-preview!)
     (if (cps-inputs/valid-inputs? set-size factors period)
       (let [result (cps-inputs/generate set-size factors period)]
-        (document/update!
-               (fn [state*]
-                 (-> state*
-                     (assoc-in [:cps :result] result)
-                     (assoc-in [:cps :error] nil)
-                     (assoc-in [:cps :preview?] false))))
+        (rf/dispatch [:editor/set-generator-result :cps result nil])
         result)
       (do
-        (document/update!
-               (fn [state*]
-                 (-> state*
-                     (assoc-in [:cps :result] nil)
-                     (assoc-in [:cps :error]
-                               "Enter factors, a positive set size, and a period greater than 1.")
-                     (assoc-in [:cps :preview?] false))))
+        (rf/dispatch
+         [:editor/set-generator-result
+          :cps
+          nil
+          "Enter factors, a positive set size, and a period greater than 1."])
         nil))))
 
 (defn- set-cps-input!
   [key value]
   (stop-generator-preview!)
-  (document/update!
-         (fn [state*]
-           (-> state*
-               (assoc-in [:cps key] value)
-               (assoc-in [:cps :result] nil)
-               (assoc-in [:cps :error] nil)
-               (assoc-in [:cps :preview?] false)))))
+  (rf/dispatch [:editor/set-cps-input key value]))
 
 (defn- close-generator-modal!
   []

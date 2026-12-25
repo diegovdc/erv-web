@@ -22,13 +22,21 @@
  (fn [entries]
    (storage/write-stored-library! storage/session-library-storage-key entries)))
 
+(defn- set-runtime-scale!
+  [scale-data]
+  (if scale-data
+    (runtime/set-scale! {:context [scale-data]
+                         :active-scale 0})
+    (runtime/clear-scale!)))
+
 (rf/reg-fx
  :editor/sync-runtime
  (fn [document]
-   (if-let [scale-data (:scale-data document)]
-     (runtime/set-scale! {:context [scale-data]
-                          :active-scale 0})
-     (runtime/clear-scale!))))
+   (set-runtime-scale! (:scale-data document))))
+
+(rf/reg-fx
+ :editor/set-runtime-scale
+ set-runtime-scale!)
 
 (rf/reg-fx
  :editor/fetch-shared-link

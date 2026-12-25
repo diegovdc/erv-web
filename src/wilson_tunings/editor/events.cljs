@@ -159,6 +159,150 @@
                            :export-modal-open? false)
                     model/clear-generator-preview-flags)))))
 
+(rf/reg-event-fx
+ :editor/stop-generator-preview
+ (fn [{:keys [db]} _]
+   (let [document (current-document db)]
+     (if (model/generator-preview? document)
+       (let [document* (model/clear-generator-preview-flags document)]
+         {:db (assoc-in db [:editor :document] document*)
+          :fx [[:editor/sync-runtime document*]]})
+       {:db db}))))
+
+(rf/reg-event-fx
+ :editor/preview-scale
+ (fn [{:keys [db]} [_ generator-key scale-data]]
+   (let [document (model/set-generator-preview
+                   (current-document db)
+                   generator-key)]
+     {:db (assoc-in db [:editor :document] document)
+      :fx [[:editor/set-runtime-scale scale-data]]})))
+
+(rf/reg-event-db
+ :editor/set-generator-result
+ (fn [db [_ generator-key result error]]
+   (let [document (current-document db)]
+     (assoc-in db [:editor :document]
+               (-> document
+                   (assoc-in [generator-key :result] result)
+                   (assoc-in [generator-key :error] error)
+                   (assoc-in [generator-key :preview?] false))))))
+
+(rf/reg-event-db
+ :editor/set-ratio-mos-results
+ (fn [db [_ results selected-index error]]
+   (let [document (current-document db)]
+     (assoc-in db [:editor :document]
+               (-> document
+                   (assoc-in [:ratio-mos :results] results)
+                   (assoc-in [:ratio-mos :selected-index] selected-index)
+                   (assoc-in [:ratio-mos :error] error)
+                   (assoc-in [:ratio-mos :preview?] false))))))
+
+(rf/reg-event-db
+ :editor/set-edo-divisions
+ (fn [db [_ value]]
+   (let [document (current-document db)]
+     (assoc-in db [:editor :document]
+               (-> document
+                   (assoc-in [:edo :divisions] value)
+                   (assoc-in [:edo :result] nil)
+                   (assoc-in [:edo :error] nil)
+                   (assoc-in [:edo :preview?] false))))))
+
+(rf/reg-event-db
+ :editor/set-edo-period
+ (fn [db [_ value]]
+   (let [document (current-document db)]
+     (assoc-in db [:editor :document]
+               (-> document
+                   (assoc-in [:edo :period] value)
+                   (assoc-in [:edo :result] nil)
+                   (assoc-in [:edo :error] nil)
+                   (assoc-in [:edo :preview?] false))))))
+
+(rf/reg-event-db
+ :editor/set-ratio-mos-input
+ (fn [db [_ key value]]
+   (let [document (current-document db)]
+     (assoc-in db [:editor :document]
+               (-> document
+                   (assoc-in [:ratio-mos key] value)
+                   (assoc-in [:ratio-mos :results] [])
+                   (assoc-in [:ratio-mos :selected-index] nil)
+                   (assoc-in [:ratio-mos :error] nil)
+                   (assoc-in [:ratio-mos :preview?] false))))))
+
+(rf/reg-event-db
+ :editor/set-ratio-mos-selection
+ (fn [db [_ index]]
+   (let [document (current-document db)]
+     (assoc-in db [:editor :document]
+               (-> document
+                   (assoc-in [:ratio-mos :selected-index] index)
+                   (assoc-in [:ratio-mos :error] nil)
+                   (assoc-in [:ratio-mos :preview?] false))))))
+
+(rf/reg-event-db
+ :editor/set-extra-generator-input
+ (fn [db [_ generator-key field value]]
+   (let [document (current-document db)]
+     (assoc-in db [:editor :document]
+               (-> document
+                   (assoc-in [generator-key field] value)
+                   (assoc-in [generator-key :result] nil)
+                   (assoc-in [generator-key :error] nil)
+                   (assoc-in [generator-key :preview?] false))))))
+
+(rf/reg-event-db
+ :editor/set-cps-input
+ (fn [db [_ key value]]
+   (let [document (current-document db)]
+     (assoc-in db [:editor :document]
+               (-> document
+                   (assoc-in [:cps key] value)
+                   (assoc-in [:cps :result] nil)
+                   (assoc-in [:cps :error] nil)
+                   (assoc-in [:cps :preview?] false))))))
+
+(rf/reg-event-db
+ :editor/set-cross-set-ratio
+ (fn [db [_ index value]]
+   (let [document (current-document db)]
+     (assoc-in db [:editor :document]
+               (-> document
+                   (update-in [:cross-set :sets]
+                              (fn [sets]
+                                (assoc (vec sets) index value)))
+                   (assoc-in [:cross-set :result] nil)
+                   (assoc-in [:cross-set :error] nil)
+                   (assoc-in [:cross-set :preview?] false))))))
+
+(rf/reg-event-db
+ :editor/add-cross-set
+ (fn [db _]
+   (let [document (current-document db)]
+     (assoc-in db [:editor :document]
+               (-> document
+                   (update-in [:cross-set :sets] #(conj % ""))
+                   (assoc-in [:cross-set :result] nil)
+                   (assoc-in [:cross-set :error] nil)
+                   (assoc-in [:cross-set :preview?] false))))))
+
+(rf/reg-event-db
+ :editor/remove-cross-set
+ (fn [db [_ index]]
+   (let [document (current-document db)]
+     (assoc-in db [:editor :document]
+               (-> document
+                   (update-in [:cross-set :sets]
+                              (fn [sets]
+                                (vec (concat (take index sets)
+                                             (drop (inc index) sets)))))
+                   (assoc-in [:cross-set :result] nil)
+                   (assoc-in [:cross-set :error] nil)
+                   (assoc-in [:cross-set :preview?] false))))))
+
 (rf/reg-event-db
  :editor/set-step-fields
  (fn [db [_ id fields]]
