@@ -100,7 +100,8 @@
      :degree degree
      :ratio (:bounded-ratio (nth scale bounded-index))}))
 
-(defn- active-note-payloads
+(defn active-note-payloads
+  "Return the active note payloads, sorted by MIDI note number."
   []
   (->> @active-notes
        vals

@@ -136,7 +136,7 @@
   (when-let [state @lattice-state]
     (lattice/remove-all-played-ratios state)
     (when @lattice-scale-matched?
-      (lattice-notes-added! (vals @runtime/active-notes)))))
+      (lattice-notes-added! (runtime/active-note-payloads)))))
 
 (defn load-scale-to-midi!
   []

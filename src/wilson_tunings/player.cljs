@@ -77,6 +77,12 @@
   (install-midi-handlers!)
   (midi/enable! (synth/start!)))
 
+(defn install-runtime-hooks!
+  "Install the MIDI handler and synth reset callback."
+  []
+  (install-midi-handlers!)
+  (synth/set-on-reset! runtime/clear-active-notes!))
+
 (defn play-test-note!
   []
   (-> (synth/start!)
@@ -215,6 +221,3 @@
                 "base frequency " (Math/round base-frequency) " Hz.")
            "No scale loaded.")]
      [settings-panel]]))
-
-(install-midi-handlers!)
-(synth/set-on-reset! runtime/clear-active-notes!)

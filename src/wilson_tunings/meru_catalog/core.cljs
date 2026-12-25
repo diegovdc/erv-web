@@ -494,8 +494,8 @@
 
 (defn active-highlight-cells
   [{:keys [ring-size]}]
-  (->> (keys @runtime/active-notes)
-       (map #(mod (- % runtime/degree-zero-midi-note) ring-size))
+  (->> (runtime/active-note-payloads)
+       (map #(mod (:degree %) ring-size))
        set))
 
 (defn clear-applied-note-highlights!

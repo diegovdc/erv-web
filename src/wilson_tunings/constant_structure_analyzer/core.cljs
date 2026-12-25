@@ -139,7 +139,7 @@
   (when-let [state @pitch-wheel-state]
     (pitch-wheel/remove-all-played-ratios state)
     (when @pitch-wheel-scale-matched?
-      (pitch-wheel-notes-added! (vals @runtime/active-notes)))))
+      (pitch-wheel-notes-added! (runtime/active-note-payloads)))))
 
 (defn current-player-scale-data
   []

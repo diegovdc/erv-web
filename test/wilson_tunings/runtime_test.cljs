@@ -162,6 +162,18 @@
     (runtime/note-started! 60 0.7)
     (is (empty? @events))))
 
+(deftest active-note-payloads-test
+  (reset-runtime!)
+  (runtime/set-scale! context-a)
+  (runtime/note-started! 63 0.4)
+  (runtime/note-started! 61 0.8)
+  (let [payloads (runtime/active-note-payloads)]
+    (is (= [61 63] (mapv :note payloads)))
+    (is (= [1 3] (mapv :degree payloads)))
+    (is (= [0.8 0.4] (mapv :velocity payloads))))
+  (runtime/clear-active-notes!)
+  (is (empty? (runtime/active-note-payloads))))
+
 (deftest registration-seeds-active-notes-test
   (reset-runtime!)
   (runtime/set-scale! context-a)
