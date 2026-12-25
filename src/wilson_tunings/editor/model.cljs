@@ -98,6 +98,7 @@
    (fn [state* generator-key]
      (assoc-in state* [generator-key :preview?] false))
    (-> (normalize-tab-state state)
+       (dissoc :id)
        (assoc :generator-modal-open? false
               :meru-favorites-open? false
               :add-step-modal-open? false
