@@ -143,6 +143,7 @@ There's quite a bit of debt in this project.
 - [ ] Ideally all of the non-performance critical stuff [[#performance-critical-features]] should be structured using =re-frame=. This will simplify architecture and allow for more unit testing.
   Currently there's a lot of state that is not centralized in re-frame's atom.
   The goal here is to convert side-effectful functions into pure functions, so that they can be tested much more easily and that code becomes more readable and predictable.
+  See =ARCHITECTURE.md= for the ownership map and migration plan.
   Question:
   - [ ] Will relying on re-frame have performance implications for the critical stuff?
 - [ ] Updating dependencies (including reagent and re-frame).
@@ -152,7 +153,7 @@ There's quite a bit of debt in this project.
 - [x] refactoring the midi namespace is necessary, as there is a lot of coupling there with the horogram rendering logic.
   - [x] Visualizers  should be their own components. The same with synths. MIDI should also be decoupled.
 - [x] We need to decide which parts of the UI should be componentized (e.g. scale/tuning generators) and how.
-- [ ] All tools should be able to share the URL of whatever is currently on their state. A generalized query-string updater is necessary as well as implementation of this at the router level (is possible) and a homogeneous strategy for applying this to every tool including the editor.
+- [ ] All tools except the editor should be able to share the URL of whatever is currently on their state. A generalized query-string updater is necessary as well as implementation of this at the router level (is possible) and a homogeneous strategy for applying this to every tool other than the editor. The editor's state is too large for a query string, so it continues to use explicit share links.
   Question: is there anything missing here?
 **** IDEA Using tailwind
 Not necessarily the last step of this tech debts part.
@@ -160,7 +161,7 @@ Not necessarily the last step of this tech debts part.
 
 We should add tailwind for the styling unless any performance problems could be foreseen.
 Many of the basic default styles used will be broken though (specially H headings and tables). What can we do about them?
-Maybe this can be deferred for the future.
+Deferred until after the editor state/re-frame migration.
 Question: what would be the advantages or disadvantages of tackling this at this stage?
 ***** We should create a "design system" page where all components can be visualized quickly.
 Just a simple page for now that lists the most basic HTML elements in use.
@@ -177,7 +178,8 @@ Should be provided by the =erv= library.
 
 3. We will allow a user to load a lattice scale to the midi player. When a note is played then the lattice component should receive a message and highlight the corresponding node, on note off, the node should be dehighlighted. 
 - [x] Lattice scales are loaded in the editor's runtime and active notes highlight the corresponding lattice nodes (item 3).
-- [ ] Show unused supertuning tones faded/dotted in the pitch wheel and lattice.
+- [x] Show unused supertuning tones faded/dotted in the pitch wheel and lattice.
+  - Implemented as the Source tuning option for the pitch wheel and lattice.
 ** DONE Editor implementation
 This is incomplete, needs some complementation and suggestions.
 *** DONE POC Implementing scale generators and a basic visualizer (pitchweel)
