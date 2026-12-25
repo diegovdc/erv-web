@@ -13,6 +13,7 @@
    [wilson-tunings.editor.export :as export]
    [wilson-tunings.editor.session :as session]
    [wilson-tunings.editor.transform :as transform]
+   [wilson-tunings.intervals :as intervals]
    [wilson-tunings.marwa :as marwa]
    [wilson-tunings.meru-catalog.core :as meru]
    [wilson-tunings.meru-picker :as meru-picker]
@@ -625,57 +626,6 @@
     (when (re-matches #"\d+" text)
       (js/parseInt text 10))))
 
-(defn- parse-cents
-  [value]
-  (let [number (js/Number (str/trim (str value)))]
-    (when (and (not (js/Number.isNaN number))
-               (js/Number.isFinite number))
-      number)))
-
-(defn- parse-rational-input
-  [value]
-  (let [text (str/trim (str value))]
-    (when (seq text)
-      (try
-        (if (re-matches #"-?\d+(/-?\d+)?" text)
-          (exact/parse-ratio text)
-          (let [number (js/Number text)]
-            (when (and (not (js/Number.isNaN number))
-                       (js/Number.isFinite number))
-              (exact/rationalize number))))
-        (catch :default _ nil)))))
-
-(defn- parse-ratio-list
-  [value]
-  (try
-    (let [ratios* (vec (exact/parse-ratios (str value)))]
-      (when (and (seq ratios*)
-                 (every? #(and % (pos? (ratio->number %))) ratios*))
-        ratios*))
-    (catch :default _ nil)))
-
-(defn- parse-note-value
-  [value]
-  (let [text (str/trim (str value))
-        lower (str/lower-case text)]
-    (if (str/ends-with? lower "c")
-      (let [number (js/Number (subs text 0 (dec (count text))))]
-        (when (and (js/Number.isFinite number)
-                   (pos? number))
-          (exact/rationalize (conv/cents->ratio number))))
-      (let [ratio (parse-rational-input text)]
-        (when (and ratio (pos? (ratio->number ratio)))
-          ratio)))))
-
-(defn- parse-note-list
-  [value]
-  (let [tokens (->> (str/split (str value) #"[,\s]+")
-                    (remove str/blank?))]
-    (when (seq tokens)
-      (let [parsed (mapv parse-note-value tokens)]
-        (when (every? some? parsed)
-          parsed)))))
-
 (defn- parse-degree-list
   [value]
   (let [tokens (->> (str/split (str value) #"[,\s]+")
@@ -725,7 +675,7 @@
   []
   (let [{:keys [divisions period]} (:edo @editor-state)
         divisions* (parse-whole-number divisions)
-        period-cents (parse-cents period)]
+        period-cents (intervals/parse-cents period)]
     (stop-generator-preview!)
     (if (and divisions* (>= divisions* 2)
              period-cents (> period-cents 0))
@@ -775,8 +725,8 @@
 (defn- generate-ratio-mos!
   []
   (let [{:keys [generator period]} (:ratio-mos @editor-state)
-        generator* (parse-rational-input generator)
-        period* (parse-rational-input period)]
+        generator* (intervals/parse-ratio generator)
+        period* (intervals/parse-ratio period)]
     (stop-generator-preview!)
     (if (and (positive-rational-greater-than-one? generator*)
              (positive-rational-greater-than-one? period*))
@@ -897,8 +847,8 @@
 (defn- generate-custom-ratios!
   []
   (let [{:keys [ratios period]} (:custom-ratios @editor-state)
-        ratios* (parse-ratio-list ratios)
-        period* (parse-rational-input period)]
+        ratios* (intervals/parse-positive-ratio-list ratios)
+        period* (intervals/parse-ratio period)]
     (stop-generator-preview!)
     (cond
       (nil? ratios*)
@@ -933,8 +883,8 @@
 (defn- generate-tritriadic!
   []
   (let [{:keys [triad-ratios period]} (:tritriadic @editor-state)
-        triad* (parse-ratio-list triad-ratios)
-        period* (parse-rational-input period)]
+        triad* (intervals/parse-positive-ratio-list triad-ratios)
+        period* (intervals/parse-ratio period)]
     (stop-generator-preview!)
     (cond
       (nil? triad*)
@@ -976,8 +926,8 @@
 (defn- generate-cross-set!
   []
   (let [{:keys [sets period]} (:cross-set @editor-state)
-        parsed-sets (mapv parse-ratio-list sets)
-        period* (parse-rational-input period)]
+        parsed-sets (mapv intervals/parse-positive-ratio-list sets)
+        period* (intervals/parse-ratio period)]
     (stop-generator-preview!)
     (cond
       (or (empty? parsed-sets) (some nil? parsed-sets))
@@ -1009,8 +959,8 @@
 (defn- generate-diamond!
   []
   (let [{:keys [factors period]} (:diamond @editor-state)
-        factors* (parse-ratio-list factors)
-        period* (parse-rational-input period)]
+        factors* (intervals/parse-positive-ratio-list factors)
+        period* (intervals/parse-ratio period)]
     (stop-generator-preview!)
     (cond
       (nil? factors*)
@@ -1233,7 +1183,7 @@
 (defn- normalize-reference
   [step input-scale]
   (case (:normalize-mode step)
-    :custom (parse-note-value (:normalize-custom step))
+    :custom (intervals/parse-interval (:normalize-custom step))
     (let [index (:normalize-degree step)
           notes (:scale input-scale)]
       (when (and (some? index)
@@ -1583,7 +1533,7 @@
       {:error "Select a pattern for the chosen workflow."})
 
     :add-notes
-    (if-let [notes* (parse-note-list (:notes step))]
+    (if-let [notes* (intervals/parse-interval-list (:notes step))]
       (let [result (transform/add-notes input-scale notes*)]
         {:result {:type :add-notes
                   :notes (:notes step)

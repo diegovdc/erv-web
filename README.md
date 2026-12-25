@@ -125,6 +125,9 @@ build, use `npm run test:e2e:run`.
   the selected degree pattern before applying it.
 - Invert scale reflects each note through the period using its reciprocal.
   Normalize scale can target a listed degree or a custom ratio/cents interval.
+- Ratio fields and note lists share one interval parser. Ratio fields accept
+  integers, fractions, decimals, scientific notation, and spaces around `/`;
+  note fields also accept cents such as `700c`.
 - The Scale library modal is a Scale explorer with size, name/description, and
   rational filters plus pagination for saved scales.
 - The Scale explorer can export the saved collection as EDN or JSON, or as a

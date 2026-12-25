@@ -1,30 +1,11 @@
 (ns wilson-tunings.constant-structure-analyzer.core
   (:require
-   [clojure.edn :as edn]
    [clojure.string :as str]
-   [erv.utils.conversions :as convo]
-   [erv.utils.exact :as eu]
    [erv.visualizers.pitch-wheel.v1.pitch-wheel :as pitch-wheel]
    [reagent.core :as r]
    [wilson-tunings.modal :refer [modal]]
+   [wilson-tunings.intervals :as intervals]
    [wilson-tunings.runtime :as runtime]))
-
-(defn parse-cents
-  [cents-string]
-  (convo/cents->ratio cents-string))
-
-(defn parse-ratio [ratio-string]
-  (-> ratio-string
-      str/trim
-      (str/split #"/")
-      (->> (map edn/read-string)
-           (apply /))))
-
-(defn parse-number
-  [num-string]
-  (if (str/includes? num-string "/")
-    (parse-ratio num-string)
-    (parse-cents num-string)))
 
 (defn remove-comments [strings]
   (remove
@@ -37,7 +18,8 @@
        (map str/trim)
        remove-comments
        (remove empty?)
-       (map eu/parse-ratio)))
+       (str/join "\n")
+       intervals/parse-ratio-list))
 (def scale-ratios (r/atom ";; 1.3.7.9.11.15 Eikosany
 45/44
 35/33
@@ -77,7 +59,7 @@
 
 (defn parse-period
   []
-  (eu/parse-ratio (str/trim @period-string)))
+  (intervals/parse-ratio @period-string))
 
 (defn pitch-wheel-scale-data
   [period]

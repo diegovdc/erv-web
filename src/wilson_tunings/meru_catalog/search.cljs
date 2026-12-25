@@ -4,7 +4,8 @@
    [erv.mos.ratios :as mos]
    [erv.utils.conversions :as conv]
    [erv.utils.core :refer [round2]]
-   [erv.utils.exact :as exact]))
+   [erv.utils.exact :as exact]
+   [wilson-tunings.intervals :as intervals]))
 
 (defn coefs->formula
   [coefs]
@@ -128,38 +129,20 @@
             series))
         data))
 
-(defn- parse-number-field
-  [value]
-  (let [text (some-> value str str/trim)]
-    (cond
-      (str/blank? text) nil
-      :else (let [n (js/Number text)]
-              (if (js/isFinite n) n ::invalid)))))
-
-(defn- parse-ratio-field
-  [value]
-  (let [text (some-> value str str/trim)]
-    (cond
-      (str/blank? text) nil
-      :else
-      (let [normalized (str/replace text #"\s*/\s*" "/")
-            parts (str/split normalized #"/" -1)]
-        (if (= 2 (count parts))
-          (let [numerator (parse-number-field (first parts))
-                denominator (parse-number-field (second parts))]
-            (if (and (number? numerator)
-                     (number? denominator)
-                     (not (zero? denominator)))
-              (/ numerator denominator)
-              ::invalid))
-          (let [number (parse-number-field normalized)]
-            (if (number? number) number ::invalid)))))))
-
 (defn- parse-generator-value
   [units value]
-  (if (= units :ratio)
-    (parse-ratio-field value)
-    (parse-number-field value)))
+  (let [text (some-> value str str/trim)]
+    (cond
+      (str/blank? text) nil
+
+      (= units :ratio)
+      (if-let [ratio (intervals/parse-ratio text)]
+        (exact/->native ratio)
+        ::invalid)
+
+      :else
+      (or (intervals/parse-number text)
+          ::invalid))))
 
 (defn- generator-bounds
   [center range units]

@@ -3,9 +3,10 @@
    ["tone" :as Tone]
    [clojure.string :as str]
    [erv.beating-analyzer.v1 :as ba]
-   [erv.utils.exact :as eu :refer [parse-ratios]]
+   [erv.utils.exact :as eu]
    [re-frame.core :as rf]
    [wilson-tunings.beating-analyzer.synths :as bas]
+   [wilson-tunings.intervals :as intervals]
    [wilson-tunings.modal :refer [modal]]
    [wilson-tunings.synthesis :as wt.s]
    [wilson-tunings.utils :refer [format parse-integers]]))
@@ -126,7 +127,7 @@
  (fn [{:keys [db]}]
    (let [period (::period db 2)
          root-freq (::root-freq db 1)
-         parsed-ratios (parse-ratios (::ratios db))
+         parsed-ratios (intervals/parse-ratio-list (::ratios db))
          beat-data (map-indexed
                     #(assoc %2 ::id %1)
                     (ba/get-beat-data (eu/->exact period)

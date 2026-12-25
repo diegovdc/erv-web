@@ -147,7 +147,7 @@ There's quite a bit of debt in this project.
 - [ ] Updating dependencies (including reagent and re-frame).
 - [ ] Adding unit tests for at the most fundamental things (i.e. the edges of the program) and for the things that are most transcendental for implementing and developing the editor in the future.
   This may imply refactoring of the different tools structure.
-- [ ] Ratio parsing consolidation: the library has (or had) a ratio-parsing helper; generator inputs should use that same helper instead of duplicating parsing logic. Ensure there is only one, most-robust ratio parser.
+- [x] Ratio parsing consolidation: the library has (or had) a ratio-parsing helper; generator inputs should use that same helper instead of duplicating parsing logic. Ensure there is only one, most-robust ratio parser.
 - [ ] refactoring the midi namespace is necessary, as there is a lot of coupling there with the horogram rendering logic.
   - [ ] Visualizers  should be their own components. The same with synths. MIDI should also be decoupled.
 - [ ] We need to decide which parts of the UI should be componentized (e.g. scale/tuning generators) and how.

@@ -1,11 +1,11 @@
 (ns wilson-tunings.lattice-maker.core
   (:require
-   [clojure.string :as str]
    [erv.utils.core :refer [period-reduce]]
    [erv.utils.exact :as exact.utils]
    [erv.utils.ratios :refer [ratios->scale]]
    [erv.visualizers.lattice.v1.lattice :as lattice]
    [reagent.core :as r]
+   [wilson-tunings.intervals :as intervals]
    [wilson-tunings.modal :as modal]
    [wilson-tunings.runtime :as runtime]
    [wilson-tunings.utils :refer [set-body-scrolling!]]))
@@ -38,11 +38,11 @@
 (defonce lattice-state (atom nil))
 
 (defonce lattice-ratios
-  (atom (vec (exact.utils/parse-ratios @scale-string))))
+  (atom (vec (intervals/parse-ratio-list @scale-string))))
 
 (defonce text-type (r/atom :ratios))
 
-(defonce lattice-period (atom (exact.utils/parse-ratio @period-string)))
+(defonce lattice-period (atom (intervals/parse-ratio @period-string)))
 (def lattice-id :lattice-maker)
 (def lattice-visualizer-id ::lattice)
 
@@ -51,7 +51,7 @@
 
 (defn parse-period
   [period-string]
-  (exact.utils/parse-ratio (str/trim period-string)))
+  (intervals/parse-ratio period-string))
 
 (defn ratio-key
   [ratio]
@@ -199,7 +199,7 @@
 
 (defn update-lattice!
   []
-  (let [ratios (vec (exact.utils/parse-ratios @scale-string))
+  (let [ratios (vec (intervals/parse-ratio-list @scale-string))
         period (parse-period @period-string)
         state @lattice-state
         period-changed? (and state
