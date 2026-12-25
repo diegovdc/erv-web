@@ -11,6 +11,7 @@
    [wilson-tunings.cps-inputs :as cps-inputs]
    [wilson-tunings.editor.export :as export]
    [wilson-tunings.editor.generators :as generators]
+   [wilson-tunings.editor.model :as model]
    [wilson-tunings.editor.session :as session]
    [wilson-tunings.editor.transform :as transform]
    [wilson-tunings.editor.visualizer-panel :as visualizer-panel]
@@ -28,79 +29,14 @@
    [wilson-tunings.scale-explorer :as scale-explorer]
    [wilson-tunings.utils :refer [format ratio-display]]))
 
-(def ^:private initial-editor-state
-  {:name ""
-   :description ""
-   :generator-type :edo
-    :open-item :generator
-    :generator-modal-open? false
-    :meru-favorites-open? false
-    :scale-archive-open? false
-    :add-step-modal-open? false
-    :export-modal-open? false
-    :export nil
-    :visualizer :pitch-wheel
-    :visualizer/source-tuning? false
-    :lattice/coords-mode :auto
-    :lattice/custom-edges #{}
-    :lattice/hide-virtual-node-labels? false
-    :scale-panel-open? true
-    :edo {:divisions "12"
-          :period "1200"
-          :result nil
-          :error nil
-          :preview? false}
-    :ratio-mos {:generator "3/2"
-                :period "2"
-                :results []
-                :selected-index nil
-                :error nil
-                :preview? false}
-    :cps {:factors "1,3,5,7"
-          :set-size "2"
-          :period 2
-          :result nil
-          :error nil
-          :preview? false}
-    :custom-ratios {:ratios "1, 3, 5/4"
-                    :period "2"
-                    :result nil
-                    :error nil
-                    :preview? false}
-    :tritriadic {:triad-ratios "1, 7/6, 3/2"
-                 :period "2"
-                 :result nil
-                 :error nil
-                 :preview? false}
-    :cross-set {:sets ["1, 3, 9"
-                       "1, 5, 25"
-                       "1, 7, 49"]
-                :period "2"
-                :result nil
-                :error nil
-                :preview? false}
-    :diamond {:factors "1, 3, 5, 7, 9"
-              :period "2"
-              :result nil
-              :error nil
-              :preview? false}
-    :selected nil
-    :generator-scale-data nil
-    :scale-data nil
-    :steps []
-    :next-step-id 1})
-
-(defonce editor-state (r/atom initial-editor-state))
+(defonce editor-state (r/atom model/initial-tab-state))
 
 (defonce tab-session
-  (r/atom {:tabs [initial-editor-state]
+  (r/atom {:tabs [model/initial-tab-state]
            :active-tab 0
            :session-name ""
            :session-description ""
            :initialized? false}))
-
-(def ^:private generator-preview-keys
-  [:cps :edo :ratio-mos :custom-ratios :tritriadic :cross-set :diamond])
 
 (def ^:private scale-library-storage-key
   "erv-web/editor/scale-library")
@@ -147,26 +83,6 @@
 (defonce session-library-open? (r/atom false))
 (defonce share-dialog-open? (r/atom false))
 
-(defn- normalize-tab-state
-  [state]
-  (let [state (if (map? state) state {})]
-    (merge initial-editor-state
-           state
-           {:name (or (:name state) "")
-            :description (or (:description state) "")})))
-
-(defn- snapshot-tab-state
-  [state]
-  (reduce
-   (fn [state* generator-key]
-     (assoc-in state* [generator-key :preview?] false))
-   (-> (normalize-tab-state state)
-       (assoc :generator-modal-open? false
-              :meru-favorites-open? false
-              :add-step-modal-open? false
-              :export-modal-open? false))
-   generator-preview-keys))
-
 (def ^:private add-step-options
   [{:type :mos
     :label "MOS transformation"
@@ -198,28 +114,6 @@
     :normalize-scale "Normalize scale"
     "Transformation"))
 
-(defn- step-type
-  [step]
-  (or (:type step) :mos))
-
-(defn- clear-generator-preview-flags
-  [state*]
-  (reduce (fn [state** key]
-            (assoc-in state** [key :preview?] false))
-          state*
-          generator-preview-keys))
-
-(defn- normalize-scale-data
-  [scale-data]
-  (let [period (or (get-in scale-data [:meta :period])
-                   (get-in scale-data [:meta :edo/period]))]
-    (cond-> scale-data
-      period (assoc-in [:meta :period] period)
-      (nil? (get-in scale-data [:meta :supertuning]))
-      (assoc-in [:meta :supertuning] (vec (:scale scale-data)))
-      (nil? (get-in scale-data [:meta :supertuning/added-ratios]))
-      (assoc-in [:meta :supertuning/added-ratios] []))))
-
 (defn- ratio->number
   [ratio]
   (if (exact/exact? ratio)
@@ -234,109 +128,44 @@
       :active-scale 0})
     (runtime/clear-scale!)))
 
-(defn- tabs-with-current
-  []
-  (let [{:keys [tabs active-tab]} @tab-session
-        tabs (vec (if (sequential? tabs) tabs []))]
-    (if (and (integer? active-tab)
-             (<= 0 active-tab)
-             (< active-tab (count tabs)))
-      (assoc tabs active-tab (snapshot-tab-state @editor-state))
-      (conj tabs (snapshot-tab-state @editor-state)))))
-
-(defn- current-session-data
-  []
-  (let [{:keys [active-tab session-name session-description]} @tab-session
-        tabs (tabs-with-current)
-        active (if (and (integer? active-tab)
-                        (<= 0 active-tab)
-                        (< active-tab (count tabs)))
-                 active-tab
-                 0)]
-    {:name (or session-name "")
-     :description (or session-description "")
-     :tabs tabs
-     :active-tab active}))
-
 (defn- switch-tab!
   [index]
-  (let [{:keys [tabs active-tab]} @tab-session]
-    (when (and (not= index active-tab)
-               (integer? index)
-               (<= 0 index)
-               (< index (count tabs)))
-      (let [tabs* (assoc (vec tabs)
-                         active-tab
-                         (snapshot-tab-state @editor-state))]
-        (swap! tab-session assoc
-               :tabs tabs*
-               :active-tab index)
-        (reset! editor-state (normalize-tab-state (nth tabs* index)))
-        (sync-scale-to-runtime!)))))
+  (when-let [{:keys [session current]}
+             (model/switch-tab @tab-session @editor-state index)]
+    (reset! tab-session session)
+    (reset! editor-state current)
+    (sync-scale-to-runtime!)))
 
 (defn- add-tab!
   []
-  (let [tabs (tabs-with-current)
-        new-index (count tabs)
-        fresh-tab (snapshot-tab-state initial-editor-state)
-        tabs* (conj tabs fresh-tab)]
-    (swap! tab-session assoc
-           :tabs tabs*
-           :active-tab new-index)
-    (reset! editor-state fresh-tab)
+  (let [{:keys [session current]}
+        (model/add-tab @tab-session @editor-state)]
+    (reset! tab-session session)
+    (reset! editor-state current)
     (sync-scale-to-runtime!)))
 
 (defn- delete-current-tab!
   []
-  (let [{:keys [tabs active-tab]} @tab-session
-        tabs (vec (if (sequential? tabs) tabs []))]
-    (when (and (> (count tabs) 1)
-               (integer? active-tab)
-               (<= 0 active-tab)
-               (< active-tab (count tabs)))
-      (let [remaining (vec (concat (subvec tabs 0 active-tab)
-                                   (subvec tabs (inc active-tab))))
-            new-index (min active-tab (dec (count remaining)))]
-        (swap! tab-session assoc
-               :tabs remaining
-               :active-tab new-index)
-        (reset! editor-state (normalize-tab-state (nth remaining new-index)))
-        (sync-scale-to-runtime!)))))
+  (when-let [{:keys [session current]}
+             (model/delete-current-tab @tab-session)]
+    (reset! tab-session session)
+    (reset! editor-state current)
+    (sync-scale-to-runtime!)))
 
 (defn- load-scale-state!
   [state]
-  (let [state* (snapshot-tab-state state)
-        active-tab (:active-tab @tab-session)
-        tabs (tabs-with-current)
-        tabs* (if (and (integer? active-tab)
-                       (<= 0 active-tab)
-                       (< active-tab (count tabs)))
-                (assoc tabs active-tab state*)
-                (conj tabs state*))]
-    (swap! tab-session assoc :tabs tabs*)
-    (reset! editor-state state*)
+  (let [{:keys [session current]}
+        (model/load-scale-state @tab-session @editor-state state)]
+    (reset! tab-session session)
+    (reset! editor-state current)
     (sync-scale-to-runtime!)))
 
 (defn- load-session-data!
   [session-data]
-  (let [raw-tabs (if (and (map? session-data)
-                          (sequential? (:tabs session-data)))
-                   (:tabs session-data)
-                   [])
-        tabs (vec (map normalize-tab-state raw-tabs))
-        tabs (if (seq tabs) tabs [initial-editor-state])
-        raw-active (:active-tab session-data)
-        active (if (and (integer? raw-active)
-                        (<= 0 raw-active)
-                        (< raw-active (count tabs)))
-                 raw-active
-                 0)]
-    (swap! tab-session assoc
-           :tabs tabs
-           :active-tab active
-           :session-name (or (:name session-data) "")
-           :session-description (or (:description session-data) ""))
-    (reset! editor-state (nth tabs active))
+  (let [{:keys [session current]}
+        (model/load-session-data @tab-session session-data)]
+    (reset! tab-session session)
+    (reset! editor-state current)
     (sync-scale-to-runtime!)))
 
 (defn- entry-by-name
@@ -365,7 +194,7 @@
                      :description description)
         entry {:name name
                :description description
-               :state (snapshot-tab-state state)}
+               :state (model/snapshot-tab-state state)}
         entries (upsert-entry @scale-library entry)]
     (reset! scale-library entries)
     (write-stored-library! scale-library-storage-key entries)
@@ -377,13 +206,14 @@
                (if (and (integer? active)
                         (<= 0 active)
                         (< active (count tabs)))
-                 (assoc-in session* [:tabs active] (snapshot-tab-state state))
+                 (assoc-in session* [:tabs active]
+                           (model/snapshot-tab-state state))
                  session*))))
     entry))
 
 (defn- save-session-entry!
   [name description]
-  (let [session-data (-> (current-session-data)
+  (let [session-data (-> (model/current-session-data @tab-session @editor-state)
                          (assoc :name name
                                 :description description))
         entries (upsert-entry @session-library session-data)]
@@ -478,9 +308,10 @@
                  "Enter a session or scale name before sharing.")})
       (let [payload (case kind
                       :scale (session/encode-data
-                              (snapshot-tab-state @editor-state))
+                              (model/snapshot-tab-state @editor-state))
                       :session (session/encode-data
-                                (current-session-data)))]
+                                (model/current-session-data
+                                 @tab-session @editor-state)))]
         (set-share-request! kind {:loading? true})
         (-> (js/fetch "/api/share"
                       #js {:method "POST"
@@ -513,7 +344,7 @@
 
 (defn- replace-with-shared-tab!
   [state]
-  (let [state* (snapshot-tab-state state)]
+  (let [state* (model/snapshot-tab-state state)]
     (swap! tab-session assoc
            :tabs [state*]
            :active-tab 0
@@ -561,9 +392,9 @@
   []
   (let [preview? (some (fn [key]
                          (get-in @editor-state [key :preview?]))
-                       generator-preview-keys)]
+                       model/generator-preview-keys)]
     (when preview?
-      (swap! editor-state clear-generator-preview-flags)
+      (swap! editor-state model/clear-generator-preview-flags)
       (sync-scale-to-runtime!))))
 
 (defn- preview-scale!
@@ -650,7 +481,7 @@
     (stop-generator-preview!)
     (if (and divisions* (>= divisions* 2)
              period-cents (> period-cents 0))
-      (let [result (normalize-scale-data
+      (let [result (model/normalize-scale-data
                     (-> (edo/from-pattern (repeat divisions* 1)
                                           (conv/cents->ratio period-cents))
                         (assoc-in [:meta :edo/period-cents] period-cents)))]
@@ -1158,7 +989,7 @@
 
 (defn- step-summary
   [step input-scale]
-  (case (step-type step)
+  (case (model/step-type step)
     :mos
     (if-let [pattern (step-effective-pattern step)]
       (str (case (:workflow step)
@@ -1205,7 +1036,7 @@
 (defn- step-applied-and-current?
   [step]
   (let [result (:result step)
-        type (step-type step)]
+        type (model/step-type step)]
     (and (some? result)
          (= type (or (:type result) :mos))
          (case type
@@ -1481,7 +1312,7 @@
 
 (defn- step-transform
   [step input-scale]
-  (case (step-type step)
+  (case (model/step-type step)
     :mos
     (if-let [pattern (step-pattern step)]
       (let [result (transform/apply-mos input-scale
@@ -1564,83 +1395,9 @@
 
     {:error "Unknown transformation type."}))
 
-(defn- normalize-reference-from-result
-  [result input-scale]
-  (if (= :custom (:normalize-mode result))
-    (:normalize-ratio result)
-    (let [index (:normalize-degree result)
-          notes (:scale input-scale)]
-      (when (and (some? index)
-                 (<= 0 index)
-                 (< index (count notes)))
-        (:bounded-ratio (nth notes index))))))
-
-(defn- reapply-result
-  [step input-scale]
-  (let [result (:result step)
-        type (step-type step)]
-    (case type
-      :mos
-      (let [transformed (transform/apply-mos
-                         input-scale
-                         {:pattern (:mos-pattern result)
-                          :rotation (:rotation result)
-                          :degrees-rotation (:degrees-rotation result)})]
-        (assoc step :result
-               (assoc result
-                      :mos-degrees (:degrees transformed)
-                      :scale-data (:scale-data transformed))))
-
-      :add-notes
-      (assoc-in step [:result :scale-data]
-                (:scale-data (transform/add-notes input-scale (:ratios result))))
-
-      :select-degrees
-      (assoc-in step [:result :scale-data]
-                (:scale-data (transform/select-degrees input-scale (:degree-indices result))))
-
-      :remove-degrees
-      (assoc-in step [:result :scale-data]
-                (:scale-data (transform/remove-degrees input-scale (:degree-indices result))))
-
-      :invert-scale
-      (assoc-in step [:result :scale-data]
-                (:scale-data (transform/invert-scale input-scale)))
-
-      :normalize-scale
-      (let [reference (normalize-reference-from-result result input-scale)
-            transformed (transform/normalize-scale input-scale reference)]
-        (assoc step :result
-               (assoc result
-                      :normalize-ratio reference
-                      :scale-data (:scale-data transformed))))
-
-      step)))
-
-(defn- recompute-applied-chain
-  [steps input-scale-data]
-  (let [[applied remaining] (split-with :result steps)
-        [recomputed final-scale]
-        (reduce
-         (fn [[updated-steps current-scale] step]
-           (let [updated-step (reapply-result step current-scale)]
-             [(conj updated-steps updated-step)
-              (get-in updated-step [:result :scale-data])]))
-         [[] input-scale-data]
-         applied)]
-    {:steps (into recomputed remaining)
-     :scale-data final-scale}))
-
-(defn- chain-current-scale-data
-  [steps fallback]
-  (or (last (keep (fn [step]
-                    (some-> step :result :scale-data))
-                  steps))
-      fallback))
-
 (defn- apply-generator-scale!
   [scale-data selected]
-  (let [scale-data (normalize-scale-data scale-data)
+  (let [scale-data (model/normalize-scale-data scale-data)
         state @editor-state
         steps (:steps state)
         old-scale-data (:generator-scale-data state)
@@ -1663,7 +1420,7 @@
       (let [{recomputed-steps :steps
              recomputed-scale :scale-data}
             (when recompute-steps?
-              (recompute-applied-chain steps scale-data))]
+              (model/recompute-applied-chain steps scale-data))]
         (swap! editor-state
                (fn [state*]
                  (cond-> (-> state*
@@ -1673,7 +1430,7 @@
                                     :generator-modal-open? false
                                     :meru-favorites-open? false
                                     :scale-archive-open? false)
-                             clear-generator-preview-flags)
+                             model/clear-generator-preview-flags)
                    (or (empty? steps) clear-steps?)
                    (assoc :scale-data scale-data)
                    clear-steps?
@@ -1718,7 +1475,7 @@
                            (assoc :scale rotated)
                            (assoc-in [:meta :generator/rotation] target)
                            (assoc-in [:meta :scale-archive/rotation] target)
-                           normalize-scale-data)]
+                           model/normalize-scale-data)]
             (apply-generator-scale! scale* selected)))))))
 
 (defn- generator-rotation-control
@@ -1971,7 +1728,7 @@
                   base-steps (conj (subvec steps 0 index) result-step)
                   recomputed (when (and (seq downstream)
                                         (not size-changed?))
-                               (recompute-applied-chain
+                               (model/recompute-applied-chain
                                 downstream
                                 result-scale-data))
                   new-steps (if (and (seq downstream)
@@ -2009,7 +1766,7 @@
           (let [remaining (subvec steps 0 index)
                 removed-ids (into #{id}
                                   (map :id (subvec steps (inc index))))
-                scale-data (chain-current-scale-data
+                scale-data (model/chain-current-scale-data
                             remaining
                             (:generator-scale-data state))]
             (swap! editor-state
@@ -2424,7 +2181,7 @@
 
 (defn- step-controls
   [step input-scale]
-  (case (step-type step)
+  (case (model/step-type step)
     :mos [mos-step-controls step input-scale]
     :add-notes [add-notes-step-controls step]
     :select-degrees [degree-step-controls
@@ -2468,7 +2225,7 @@
                         :text-align "left"}}
        [:div {:style {:min-width 0}}
         [:div {:style {:font-weight 600}}
-         (transform-type-label (step-type step))]
+         (transform-type-label (model/step-type step))]
         [:div {:style {:font-size 12
                        :color "#555"
                        :margin-top 4}}
@@ -2492,7 +2249,7 @@
                        :flex-wrap "wrap"
                        :margin "8px 0"}}
          [:span "Transformation type"]
-         [:strong (transform-type-label (step-type step))]
+         [:strong (transform-type-label (model/step-type step))]
          [:button {:type "button"
                    :on-click (fn [_] (apply-step! id))}
           "Transform"]]
@@ -3726,7 +3483,7 @@
                           :scale-archive-open? false
                           :add-step-modal-open? false
                           :export-modal-open? false)
-                   clear-generator-preview-flags)))
+                   model/clear-generator-preview-flags)))
       (reset! meru/selected-horogram nil)
       (swap! meru/filter-data assoc :favorites-only? false)
       (sync-scale-to-runtime!))
