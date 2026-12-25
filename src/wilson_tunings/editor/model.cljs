@@ -77,13 +77,6 @@
    :steps []
    :next-step-id 1})
 
-(def initial-session-state
-  {:tabs [initial-tab-state]
-   :active-tab 0
-   :session-name ""
-   :session-description ""
-   :initialized? false})
-
 (defn normalize-tab-state
   [state]
   (let [state (if (map? state) state {})]
@@ -135,107 +128,6 @@
       (nil? (get-in scale-data [:meta :supertuning/added-ratios]))
       (assoc-in [:meta :supertuning/added-ratios] []))))
 
-(defn tabs-with-current
-  [session current]
-  (let [{:keys [tabs active-tab]} session
-        tabs (vec (if (sequential? tabs) tabs []))]
-    (if (and (integer? active-tab)
-             (<= 0 active-tab)
-             (< active-tab (count tabs)))
-      (assoc tabs active-tab (snapshot-tab-state current))
-      (conj tabs (snapshot-tab-state current)))))
-
-(defn current-session-data
-  [session current]
-  (let [{:keys [active-tab session-name session-description]} session
-        tabs (tabs-with-current session current)
-        active (if (and (integer? active-tab)
-                        (<= 0 active-tab)
-                        (< active-tab (count tabs)))
-                 active-tab
-                 0)]
-    {:name (or session-name "")
-     :description (or session-description "")
-     :tabs tabs
-     :active-tab active}))
-
-(defn switch-tab
-  [session current index]
-  (let [{:keys [tabs active-tab]} session
-        tabs (vec (if (sequential? tabs) tabs []))]
-    (when (and (not= index active-tab)
-               (integer? index)
-               (<= 0 index)
-               (< index (count tabs)))
-      (let [tabs* (assoc tabs
-                         active-tab
-                         (snapshot-tab-state current))]
-        {:session (assoc session
-                         :tabs tabs*
-                         :active-tab index)
-         :current (normalize-tab-state (nth tabs* index))}))))
-
-(defn add-tab
-  [session current]
-  (let [tabs (tabs-with-current session current)
-        new-index (count tabs)
-        fresh-tab (snapshot-tab-state initial-tab-state)
-        tabs* (conj tabs fresh-tab)]
-    {:session (assoc session
-                     :tabs tabs*
-                     :active-tab new-index)
-     :current fresh-tab}))
-
-(defn delete-current-tab
-  [session]
-  (let [{:keys [tabs active-tab]} session
-        tabs (vec (if (sequential? tabs) tabs []))]
-    (when (and (> (count tabs) 1)
-               (integer? active-tab)
-               (<= 0 active-tab)
-               (< active-tab (count tabs)))
-      (let [remaining (vec (concat (subvec tabs 0 active-tab)
-                                   (subvec tabs (inc active-tab))))
-            new-index (min active-tab (dec (count remaining)))]
-        {:session (assoc session
-                         :tabs remaining
-                         :active-tab new-index)
-         :current (normalize-tab-state (nth remaining new-index))}))))
-
-(defn load-scale-state
-  [session current state]
-  (let [state* (snapshot-tab-state state)
-        active-tab (:active-tab session)
-        tabs (tabs-with-current session current)
-        tabs* (if (and (integer? active-tab)
-                       (<= 0 active-tab)
-                       (< active-tab (count tabs)))
-                (assoc tabs active-tab state*)
-                (conj tabs state*))]
-    {:session (assoc session :tabs tabs*)
-     :current state*}))
-
-(defn load-session-data
-  [session session-data]
-  (let [raw-tabs (if (and (map? session-data)
-                          (sequential? (:tabs session-data)))
-                   (:tabs session-data)
-                   [])
-        tabs (vec (map normalize-tab-state raw-tabs))
-        tabs (if (seq tabs) tabs [initial-tab-state])
-        raw-active (:active-tab session-data)
-        active (if (and (integer? raw-active)
-                        (<= 0 raw-active)
-                        (< raw-active (count tabs)))
-                 raw-active
-                 0)]
-    {:session (assoc session
-                     :tabs tabs
-                     :active-tab active
-                     :session-name (or (:name session-data) "")
-                     :session-description (or (:description session-data) ""))
-     :current (nth tabs active)}))
-
 (defn entry-by-name
   [entries name]
   (some (fn [entry]
@@ -258,41 +150,6 @@
 (defn remove-entry
   [entries name]
   (filterv #(not= name (:name %)) entries))
-
-(defn save-scale-entry
-  [state session library name description]
-  (let [state* (assoc state
-                      :name name
-                      :description description)
-        entry {:name name
-               :description description
-               :state (snapshot-tab-state state*)}
-        entries (upsert-entry library entry)
-        active (:active-tab session)
-        tabs (vec (:tabs session))
-        session* (if (and (integer? active)
-                          (<= 0 active)
-                          (< active (count tabs)))
-                   (assoc-in session [:tabs active]
-                             (snapshot-tab-state state*))
-                   session)]
-    {:state state*
-     :session session*
-     :library entries
-     :entry entry}))
-
-(defn save-session-entry
-  [state session library name description]
-  (let [session-data (-> (current-session-data session state)
-                         (assoc :name name
-                                :description description))
-        entries (upsert-entry library session-data)
-        session* (assoc session
-                        :session-name name
-                        :session-description description)]
-    {:session session*
-     :library entries
-     :session-data session-data}))
 
 (defn share-name
   [state session kind]

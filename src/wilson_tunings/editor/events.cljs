@@ -454,15 +454,6 @@
        (assoc-in [:editor :ui :share-requests] {}))))
 
 (event-registration/reg-editor-event-db
- :editor/share-request-started
- (fn [db [_ kind token]]
-   (update-in db
-              [:editor :ui :share-requests]
-              model/share-request-started
-              kind
-              token)))
-
-(event-registration/reg-editor-event-db
  :editor/share-request-succeeded
  (fn [db [_ kind token url]]
    (update-in db

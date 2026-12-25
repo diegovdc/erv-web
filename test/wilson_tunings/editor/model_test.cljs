@@ -25,14 +25,6 @@
   (assoc (model/snapshot-tab-state model/initial-tab-state)
          :name name))
 
-(defn- session
-  [tabs active-tab]
-  {:tabs tabs
-   :active-tab active-tab
-   :session-name "Test session"
-   :session-description "Test description"
-   :initialized? true})
-
 (deftest normalize-and-snapshot-tab-state-test
   (testing "normalization fills missing names and defaults"
     (let [normalized (model/normalize-tab-state {:name nil :description nil})]
@@ -61,99 +53,6 @@
       (is (false? (get-in snapshot [:custom-ratios :preview?])))
       (is (= "12" (get-in snapshot [:edo :divisions])))
       (is (= [{:id 1}] (:steps snapshot))))))
-
-(deftest tabs-with-current-and-session-data-test
-  (let [one (tab-state "one")
-        two (tab-state "two")
-        current (assoc-in two [:edo :preview?] true)
-        current-session (session [one two] 1)
-        tabs (model/tabs-with-current current-session current)]
-    (is (= 2 (count tabs)))
-    (is (= "one" (:name (nth tabs 0))))
-    (is (= "two" (:name (nth tabs 1))))
-    (is (false? (get-in (nth tabs 1) [:edo :preview?]))))
-
-  (testing "an invalid active index appends the current tab"
-    (let [one (tab-state "one")
-          current (tab-state "current")
-          tabs (model/tabs-with-current (session [one] 5) current)]
-      (is (= 2 (count tabs)))
-      (is (= one (nth tabs 0)))
-      (is (= "current" (:name (nth tabs 1))))))
-
-  (testing "session data carries the edited active tab"
-    (let [one (tab-state "one")
-          two (tab-state "two")
-          current (assoc one :name "one edited")
-          data (model/current-session-data (session [one two] 0) current)]
-      (is (= "Test session" (:name data)))
-      (is (= "Test description" (:description data)))
-      (is (= 0 (:active-tab data)))
-      (is (= "one edited" (get-in data [:tabs 0 :name])))
-      (is (= two (get-in data [:tabs 1]))))))
-
-(deftest tab-transitions-test
-  (let [one (tab-state "one")
-        two (tab-state "two")
-        current-session (session [one two] 0)
-        current (assoc one :name "one edited")]
-
-    (testing "switching saves the edited active tab and loads the target"
-      (let [result (model/switch-tab current-session current 1)]
-        (is (= 1 (get-in result [:session :active-tab])))
-        (is (= "one edited" (get-in result [:session :tabs 0 :name])))
-        (is (= "two" (get-in result [:current :name])))
-        (is (nil? (model/switch-tab current-session current 0)))))
-
-    (testing "adding a tab appends a fresh tab and activates it"
-      (let [result (model/add-tab current-session current)]
-        (is (= 3 (count (get-in result [:session :tabs]))))
-        (is (= 2 (get-in result [:session :active-tab])))
-        (is (= "one edited" (get-in result [:session :tabs 0 :name])))
-        (is (= (model/snapshot-tab-state model/initial-tab-state)
-               (:current result)))))
-
-    (testing "deleting the active tab keeps a valid neighbor active"
-      (let [result (model/delete-current-tab (session [one two] 1))]
-        (is (= [one] (get-in result [:session :tabs])))
-        (is (= 0 (get-in result [:session :active-tab])))
-        (is (= "one" (:name (:current result))))
-        (is (nil? (model/delete-current-tab (session [one] 0))))))
-
-    (testing "loading a scale replaces the active tab"
-      (let [loaded (assoc one
-                          :name "loaded"
-                          :generator-modal-open? true)
-            result (model/load-scale-state current-session current loaded)]
-        (is (= "loaded" (:name (:current result))))
-        (is (false? (:generator-modal-open? (:current result))))
-        (is (= "loaded" (get-in result [:session :tabs 0 :name])))
-        (is (= two (get-in result [:session :tabs 1])))))
-
-    (testing "loading sessions normalizes tabs and preserves session state"
-      (let [result (model/load-session-data
-                    current-session
-                    {:name "Loaded session"
-                     :description "Loaded description"
-                     :tabs [{:name "A"} {:name "B"}]
-                     :active-tab 1})]
-        (is (= "Loaded session"
-               (get-in result [:session :session-name])))
-        (is (= "Loaded description"
-               (get-in result [:session :session-description])))
-        (is (= 1 (get-in result [:session :active-tab])))
-        (is (= 2 (count (get-in result [:session :tabs]))))
-        (is (= "B" (:name (:current result))))
-        (is (true? (get-in result [:session :initialized?])))))
-
-    (testing "empty session data falls back to a normalized initial tab"
-      (let [result (model/load-session-data
-                    current-session
-                    {:tabs [] :active-tab 9})]
-        (is (= 0 (get-in result [:session :active-tab])))
-        (is (= 1 (count (get-in result [:session :tabs]))))
-        (is (= model/initial-tab-state (:current result)))
-        (is (= "" (get-in result [:session :session-name])))))))
 
 (deftest step-chain-recompute-test
   (let [input (scale-data [1 1.25 1.5])
@@ -308,56 +207,6 @@
            (model/upsert-entry [a b] {:name "B" :value 3})))
     (is (= [a] (model/remove-entry [a b] "B")))
     (is (= [a b] (model/remove-entry [a b] "C")))))
-
-(deftest save-scale-entry-test
-  (let [one (tab-state "one")
-        two (tab-state "two")
-        current-session (session [one two] 0)
-        current (assoc one :name "draft")
-        library [{:name "Other" :value 1}
-                 {:name "Saved" :description "old" :state {}}]
-        result (model/save-scale-entry
-                current current-session library "Saved" "Description")
-        saved-state (:state result)
-        saved-tab (get-in result [:session :tabs 0])]
-    (is (= "Saved" (:name saved-state)))
-    (is (= "Description" (:description saved-state)))
-    (is (= "Saved" (get-in result [:entry :name])))
-    (is (= "Description" (get-in result [:entry :description])))
-    (is (= (model/snapshot-tab-state saved-state)
-           (get-in result [:entry :state])))
-    (is (= 2 (count (:library result))))
-    (is (= "Other" (get-in result [:library 0 :name])))
-    (is (= "Saved" (get-in result [:library 1 :name])))
-    (is (= (model/snapshot-tab-state saved-state) saved-tab))
-    (is (= two (get-in result [:session :tabs 1])))))
-
-(deftest save-session-entry-test
-  (let [one (tab-state "one")
-        two (tab-state "two")
-        current-session (session [one two] 1)
-        current (assoc two :name "two edited")
-        expected-session-data (-> (model/current-session-data
-                                   current-session current)
-                                  (assoc :name "Saved session"
-                                         :description "Session description"))
-        library [{:name "Other" :value 1}
-                 {:name "Saved session" :tabs []}]
-        result (model/save-session-entry
-                current current-session library
-                "Saved session" "Session description")]
-    (is (= expected-session-data (:session-data result)))
-    (is (= "two edited"
-           (get-in result [:session-data :tabs 1 :name])))
-    (is (= 2 (count (:library result))))
-    (is (= "Other" (get-in result [:library 0 :name])))
-    (is (= expected-session-data (get-in result [:library 1])))
-    (is (= "Saved session"
-           (get-in result [:session :session-name])))
-    (is (= "Session description"
-           (get-in result [:session :session-description])))
-    (is (= #{:name :description :tabs :active-tab}
-           (set (keys (:session-data result)))))))
 
 (deftest share-name-test
   (is (= "Scale" (model/share-name
