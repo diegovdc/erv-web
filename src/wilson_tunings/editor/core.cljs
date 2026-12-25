@@ -74,13 +74,7 @@
   (r/atom (read-stored-library session-library-storage-key)))
 
 (defonce scale-save-dialog (r/atom nil))
-(defonce scale-library-open? (r/atom false))
-(defonce collection-export-status (r/atom nil))
-(defonce scale-explorer-filters
-  (r/atom {:size "" :text "" :rational :any}))
-(defonce scale-explorer-page (r/atom 0))
 (defonce session-save-dialog (r/atom nil))
-(defonce session-library-open? (r/atom false))
 
 (def ^:private add-step-options
   [{:type :mos
@@ -204,21 +198,14 @@
   [entry]
   (when (map? (:state entry))
     (load-scale-state! (:state entry))
-    (reset! scale-library-open? false)
+    (rf/dispatch [:editor/close-scale-explorer])
     (reset! scale-save-dialog nil)
     true))
-
-(defn- open-scale-explorer!
-  []
-  (reset! scale-explorer-filters {:size "" :text "" :rational :any})
-  (reset! scale-explorer-page 0)
-  (reset! collection-export-status nil)
-  (reset! scale-library-open? true))
 
 (defn- load-session-entry!
   [entry]
   (load-session-data! entry)
-  (reset! session-library-open? false)
+  (rf/dispatch [:editor/close-session-library])
   (reset! session-save-dialog nil)
   true)
 
@@ -2285,10 +2272,11 @@
     (download-text! collection-export/collection-edn-filename
                     (collection-export/collection-edn entries)
                     "application/edn;charset=utf-8")
-    (reset! collection-export-status
-            (if (zero? count)
-              "No saved scales were exported."
-              (str "Exported " (scale-count-label count) " as EDN.")))))
+    (rf/dispatch
+     [:editor/set-collection-export-status
+      (if (zero? count)
+        "No saved scales were exported."
+        (str "Exported " (scale-count-label count) " as EDN."))])))
 
 (defn- export-collection-json!
   []
@@ -2298,28 +2286,31 @@
     (download-text! collection-export/collection-json-filename
                     (collection-export/collection-json entries)
                     "application/json;charset=utf-8")
-    (reset! collection-export-status
-            (if (zero? count)
-              "No saved scales were exported."
-              (str "Exported " (scale-count-label count) " as JSON.")))))
+    (rf/dispatch
+     [:editor/set-collection-export-status
+      (if (zero? count)
+        "No saved scales were exported."
+        (str "Exported " (scale-count-label count) " as JSON."))])))
 
 (defn- export-collection-zip!
   []
   (let [{:keys [files skipped bytes]}
         (collection-export/collection-zip @scale-library)]
     (if (empty? files)
-      (reset! collection-export-status
-              "No saved scales could be exported as .scl + .kbm. Include a 1/1 note and mapping degrees.")
+      (rf/dispatch
+       [:editor/set-collection-export-status
+        "No saved scales could be exported as .scl + .kbm. Include a 1/1 note and mapping degrees."])
       (do
         (download-blob! collection-export/collection-zip-filename
                         (js/Blob. #js [bytes]
                                   #js {:type "application/zip"}))
-        (reset! collection-export-status
-                (str "Exported "
-                     (scale-count-label (quot (count files) 2))
-                     " as .scl + .kbm."
-                     (when (seq skipped)
-                       (str " Skipped " (scale-count-label (count skipped)) "."))))))))
+        (rf/dispatch
+         [:editor/set-collection-export-status
+          (str "Exported "
+               (scale-count-label (quot (count files) 2))
+               " as .scl + .kbm."
+               (when (seq skipped)
+                 (str " Skipped " (scale-count-label (count skipped)) ".")))])))))
 
 (defn- focus-step!
   [id]
@@ -2615,13 +2606,13 @@
                     :align-items "center"
                     :flex "0 0 auto"}}
       [:button {:type "button"
-                :on-click (fn [_] (open-scale-explorer!))}
+                :on-click (fn [_] (rf/dispatch [:editor/open-scale-explorer]))}
        "Scale library"]
       [:button {:type "button"
                 :on-click (fn [_] (open-session-save-dialog!))}
        "Save session"]
       [:button {:type "button"
-                :on-click (fn [_] (reset! session-library-open? true))}
+                :on-click (fn [_] (rf/dispatch [:editor/open-session-library]))}
        "Session library"]
       [:button {:type "button"
                 :on-click (fn [_] (rf/dispatch [:editor/open-share-dialog]))}
@@ -2684,27 +2675,25 @@
                       :on-click (fn [_] (reset! scale-save-dialog nil))}
              "Cancel"]]]))})))
 
-(defn- set-scale-explorer-filter!
-  [key value]
-  (swap! scale-explorer-filters assoc key value)
-  (reset! scale-explorer-page 0))
-
 (defn- scale-library-modal
   []
   (let [entries @scale-library
-        filters @scale-explorer-filters
+        filters @(rf/subscribe [:editor/scale-explorer-filters])
+        open? @(rf/subscribe [:editor/scale-library-open?])
+        status @(rf/subscribe [:editor/collection-export-status])
         filtered (scale-explorer/filtered-entries entries filters)
         page-count (scale-explorer/page-count filtered)
-        page (min @scale-explorer-page (dec page-count))
+        page (min @(rf/subscribe [:editor/scale-explorer-page])
+                 (dec page-count))
         page-entries (scale-explorer/page-entries filtered page)]
     (modal/modal
-     {:open? @scale-library-open?
-      :close-fn (fn [] (reset! scale-library-open? false))
+     {:open? open?
+      :close-fn (fn [] (rf/dispatch [:editor/close-scale-explorer]))
       :max-width "760px"
       :z-index 1400
       :stop-propagation? true
       :children
-      (when @scale-library-open?
+      (when open?
         [:div
          [:h2 {:style {:margin-top 0}} "Scale explorer"]
          [:p {:style {:margin "0 0 8px"
@@ -2739,13 +2728,13 @@
                         :data-testid "scale-explorer-export-zip"
                         :on-click (fn [_] (export-collection-zip!))}
                "Download collection as .scl + .kbm zip"]]
-             (when @collection-export-status
+             (when status
                [:p {:role "status"
                     :data-testid "scale-explorer-export-status"
                     :style {:margin "8px 0 0"
                             :font-size 12
                             :color "#555"}}
-                @collection-export-status])]
+                status])]
             [:div {:style {:display "flex"
                            :gap 8
                            :flex-wrap "wrap"
@@ -2762,9 +2751,10 @@
                        :style {:width 80}
                        :value (:size filters)
                        :on-change (fn [event]
-                                    (set-scale-explorer-filter!
-                                     :size
-                                     (.. event -target -value)))}]]
+                                    (rf/dispatch
+                                     [:editor/set-scale-explorer-filter
+                                      :size
+                                      (.. event -target -value)]))}]]
              [:label {:style {:display "flex"
                               :flex-direction "column"
                               :gap 2
@@ -2777,9 +2767,10 @@
                                :box-sizing "border-box"}
                        :value (:text filters)
                        :on-change (fn [event]
-                                    (set-scale-explorer-filter!
-                                     :text
-                                     (.. event -target -value)))}]]
+                                    (rf/dispatch
+                                     [:editor/set-scale-explorer-filter
+                                      :text
+                                      (.. event -target -value)]))}]]
              [:div {:style {:display "flex"
                             :flex-direction "column"
                             :gap 2
@@ -2792,12 +2783,13 @@
                                  true "true"
                                  false "false")
                         :on-change (fn [event]
-                                     (set-scale-explorer-filter!
-                                      :rational
-                                      (case (.. event -target -value)
-                                        "true" true
-                                        "false" false
-                                        :any)))}
+                                     (rf/dispatch
+                                      [:editor/set-scale-explorer-filter
+                                       :rational
+                                       (case (.. event -target -value)
+                                         "true" true
+                                         "false" false
+                                         :any)]))}
                [:option {:value "any"} "Any"]
                [:option {:value "true"} "Rational"]
                [:option {:value "false"} "Non-rational"]]]
@@ -2846,16 +2838,18 @@
                [:button {:type "button"
                          :disabled (zero? page)
                          :on-click (fn [_]
-                                     (swap! scale-explorer-page
-                                            #(max 0 (dec %))))}
+                                     (rf/dispatch
+                                      [:editor/set-scale-explorer-page
+                                       (max 0 (dec page))]))}
                 "Previous"]
                [:span (str "Page " (inc page) " of " page-count)]
                [:button {:type "button"
                          :disabled (>= page (dec page-count))
                          :on-click (fn [_]
-                                     (swap! scale-explorer-page
-                                            #(min (dec page-count)
-                                                  (inc %))))}
+                                     (rf/dispatch
+                                      [:editor/set-scale-explorer-page
+                                       (min (dec page-count)
+                                            (inc page))]))}
                 "Next"]])]
            [:p "No saved scales yet."])])})))
 
@@ -2926,15 +2920,16 @@
 
 (defn- session-library-modal
   []
-  (let [entries @session-library]
+  (let [entries @session-library
+        open? @(rf/subscribe [:editor/session-library-open?])]
     (modal/modal
-     {:open? @session-library-open?
-      :close-fn (fn [] (reset! session-library-open? false))
+     {:open? open?
+      :close-fn (fn [] (rf/dispatch [:editor/close-session-library]))
       :max-width "640px"
       :z-index 1400
       :stop-propagation? true
       :children
-      (when @session-library-open?
+      (when open?
         [:div
          [:h2 {:style {:margin-top 0}} "Session library"]
          (if (seq entries)
@@ -3135,9 +3130,9 @@
     :component-will-unmount
     (fn []
       (reset! scale-save-dialog nil)
-      (reset! scale-library-open? false)
+      (rf/dispatch [:editor/close-scale-explorer])
       (reset! session-save-dialog nil)
-      (reset! session-library-open? false)
+      (rf/dispatch [:editor/close-session-library])
       (rf/dispatch [:editor/close-share-dialog])
       (swap! editor-state
              (fn [state*]
