@@ -5,10 +5,159 @@
    [wilson-tunings.editor.model :as model]
    [wilson-tunings.editor.session :as session]))
 
+(defn- current-document
+  [db]
+  (or (get-in db [:editor :document])
+      model/initial-tab-state))
+
 (rf/reg-event-db
  :editor/replace-document
  (fn [db [_ document]]
    (assoc-in db [:editor :document] document)))
+
+(rf/reg-event-db
+ :editor/open-generator
+ (fn [db _]
+   (assoc-in db [:editor :document :generator-modal-open?] true)))
+
+(rf/reg-event-db
+ :editor/open-meru-favorites
+ (fn [db _]
+   (-> db
+       (assoc-in [:editor :document :generator-modal-open?] false)
+       (assoc-in [:editor :document :meru-favorites-open?] true))))
+
+(rf/reg-event-fx
+ :editor/close-meru-favorites
+ (fn [{:keys [db]} _]
+   (let [document (assoc-in (current-document db)
+                            [:meru-favorites-open?] false)]
+     {:db (assoc-in db [:editor :document] document)
+      :fx [[:editor/sync-runtime document]]})))
+
+(rf/reg-event-db
+ :editor/open-scale-archive
+ (fn [db _]
+   (-> db
+       (assoc-in [:editor :document :generator-modal-open?] false)
+       (assoc-in [:editor :document :meru-favorites-open?] false)
+       (assoc-in [:editor :document :scale-archive-open?] true))))
+
+(rf/reg-event-fx
+ :editor/close-scale-archive
+ (fn [{:keys [db]} _]
+   (let [document (assoc-in (current-document db)
+                            [:scale-archive-open?] false)]
+     {:db (assoc-in db [:editor :document] document)
+      :fx [[:editor/sync-runtime document]]})))
+
+(rf/reg-event-db
+ :editor/toggle-open-item
+ (fn [db [_ item]]
+   (update-in db [:editor :document :open-item]
+              (fn [current]
+                (when-not (= current item) item)))))
+
+(rf/reg-event-db
+ :editor/open-add-step-modal
+ (fn [db _]
+   (assoc-in db [:editor :document :add-step-modal-open?] true)))
+
+(rf/reg-event-db
+ :editor/close-add-step-modal
+ (fn [db _]
+   (assoc-in db [:editor :document :add-step-modal-open?] false)))
+
+(rf/reg-event-db
+ :editor/close-generator-modal
+ (fn [db _]
+   (assoc-in db [:editor :document :generator-modal-open?] false)))
+
+(rf/reg-event-db
+ :editor/open-export-modal
+ (fn [db [_ export]]
+   (-> db
+       (assoc-in [:editor :document :export-modal-open?] true)
+       (assoc-in [:editor :document :export] export))))
+
+(rf/reg-event-db
+ :editor/close-export-modal
+ (fn [db _]
+   (assoc-in db [:editor :document :export-modal-open?] false)))
+
+(rf/reg-event-db
+ :editor/set-export-field
+ (fn [db [_ key value]]
+   (-> db
+       (assoc-in [:editor :document :export key] value)
+       (assoc-in [:editor :document :export :error] nil))))
+
+(rf/reg-event-db
+ :editor/set-export-format
+ (fn [db [_ format]]
+   (-> db
+       (assoc-in [:editor :document :export :format] format)
+       (assoc-in [:editor :document :export :warning] nil)
+       (assoc-in [:editor :document :export :error] nil))))
+
+(rf/reg-event-db
+ :editor/set-name
+ (fn [db [_ name]]
+   (assoc-in db [:editor :document :name] name)))
+
+(rf/reg-event-db
+ :editor/set-generator-type
+ (fn [db [_ generator-type]]
+   (assoc-in db [:editor :document :generator-type] generator-type)))
+
+(rf/reg-event-db
+ :editor/toggle-scale-panel
+ (fn [db _]
+   (update-in db [:editor :document :scale-panel-open?] not)))
+
+(rf/reg-event-db
+ :editor/set-visualizer
+ (fn [db [_ visualizer]]
+   (assoc-in db [:editor :document :visualizer] visualizer)))
+
+(rf/reg-event-db
+ :editor/set-coords-mode
+ (fn [db [_ mode]]
+   (assoc-in db [:editor :document :lattice/coords-mode] mode)))
+
+(rf/reg-event-db
+ :editor/set-source-tuning
+ (fn [db [_ enabled?]]
+   (assoc-in db [:editor :document :visualizer/source-tuning?] enabled?)))
+
+(rf/reg-event-db
+ :editor/set-hide-virtual-node-labels
+ (fn [db [_ hidden?]]
+   (assoc-in db [:editor :document :lattice/hide-virtual-node-labels?]
+             hidden?)))
+
+(rf/reg-event-db
+ :editor/toggle-custom-edge
+ (fn [db [_ interval checked?]]
+   (update-in db [:editor :document :lattice/custom-edges]
+              (fn [edges]
+                (let [edges (or edges #{})]
+                  (if checked?
+                    (conj edges interval)
+                    (disj edges interval)))))))
+
+(rf/reg-event-db
+ :editor/close-overlays
+ (fn [db _]
+   (update-in db [:editor :document]
+              (fn [document]
+                (-> document
+                    (assoc :generator-modal-open? false
+                           :meru-favorites-open? false
+                           :scale-archive-open? false
+                           :add-step-modal-open? false
+                           :export-modal-open? false)
+                    model/clear-generator-preview-flags)))))
 
 (rf/reg-event-db
  :editor/open-share-dialog

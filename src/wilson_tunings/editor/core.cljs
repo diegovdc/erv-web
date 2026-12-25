@@ -216,31 +216,24 @@
 
 (defn- open-generator!
   []
-  (document/update! assoc :generator-modal-open? true))
+  (rf/dispatch [:editor/open-generator]))
 
 (defn- open-meru-favorites!
   []
-  (document/update! assoc
-         :generator-modal-open? false
-         :meru-favorites-open? true))
+  (rf/dispatch [:editor/open-meru-favorites]))
 
 (defn- close-meru-favorites!
   []
-  (document/update! assoc :meru-favorites-open? false)
-  (sync-scale-to-runtime!))
+  (rf/dispatch [:editor/close-meru-favorites]))
 
 (defn- open-scale-archive!
   []
   (stop-generator-preview!)
-  (document/update! assoc
-         :generator-modal-open? false
-         :meru-favorites-open? false
-         :scale-archive-open? true))
+  (rf/dispatch [:editor/open-scale-archive]))
 
 (defn- close-scale-archive!
   []
-  (document/update! assoc :scale-archive-open? false)
-  (sync-scale-to-runtime!))
+  (rf/dispatch [:editor/close-scale-archive]))
 
 (defn- open-generator-picker!
   []
@@ -580,9 +573,7 @@
 
 (defn- toggle-open-item!
   [item]
-  (document/update! update :open-item
-         (fn [current]
-           (when-not (= current item) item))))
+  (rf/dispatch [:editor/toggle-open-item item]))
 
 (defn- step-index
   [steps id]
@@ -791,11 +782,11 @@
 (defn- open-add-step-modal!
   []
   (when (add-step-enabled? @editor-state)
-    (document/update! assoc :add-step-modal-open? true)))
+    (rf/dispatch [:editor/open-add-step-modal])))
 
 (defn- close-add-step-modal!
   []
-  (document/update! assoc :add-step-modal-open? false))
+  (rf/dispatch [:editor/close-add-step-modal]))
 
 (defn- add-step!
   [type]
@@ -1202,7 +1193,7 @@
 (defn- close-generator-modal!
   []
   (stop-generator-preview!)
-  (document/update! assoc :generator-modal-open? false))
+  (rf/dispatch [:editor/close-generator-modal]))
 
 (defn- apply-step!
   [id]
@@ -1366,12 +1357,13 @@
                        :margin-bottom 8
                        :flex-wrap "wrap"}}
          [:label {:for "editor-generator-type"} "Generator type"]
-         [:select {:id "editor-generator-type"
-                   :value (name (:generator-type state))
-                   :on-change (fn [event]
-                                (document/update! assoc
-                                       :generator-type
-                                       (keyword (.. event -target -value))))}
+          [:select {:id "editor-generator-type"
+                    :value (name (:generator-type state))
+                    :on-change (fn [event]
+                                 (rf/dispatch
+                                  [:editor/set-generator-type
+                                   (keyword
+                                    (.. event -target -value))]))}
           [:option {:value "edo"} "EDO"]
           [:option {:value "ratio-mos"} "Ratio MOS"]
           [:option {:value "cps"} "CPS"]
@@ -1830,7 +1822,7 @@
             :aria-label "Show or hide scale ratios"
             :title "Show/hide scale ratios"
             :on-click (fn [_]
-                        (document/update! update :scale-panel-open? not))
+                        (rf/dispatch [:editor/toggle-scale-panel]))
             :style {:padding 4
                     :border "none"
                     :background "none"
@@ -2009,31 +2001,26 @@
         scale-data (:scale-data state)
         degrees (export/kbm-degrees scale-data)]
     (when (seq (:scale scale-data))
-      (document/update!
-             assoc
-             :export-modal-open? true
-             :export {:format :scl
-                      :name "scale.scl"
-                      :description (export-description state scale-data)
-                      :kbm-middle-note "60"
-                      :kbm-frequency (format "%.6f" (conv/midi->cps 60))
-                      :kbm-degrees (if degrees
-                                     (str/join ", " degrees)
-                                     "")
-                      :warning nil
-                      :error nil}))))
+      (rf/dispatch
+       [:editor/open-export-modal
+        {:format :scl
+         :name "scale.scl"
+         :description (export-description state scale-data)
+         :kbm-middle-note "60"
+         :kbm-frequency (format "%.6f" (conv/midi->cps 60))
+         :kbm-degrees (if degrees
+                        (str/join ", " degrees)
+                        "")
+         :warning nil
+         :error nil}]))))
 
 (defn- close-export-modal!
   []
-  (document/update! assoc :export-modal-open? false))
+  (rf/dispatch [:editor/close-export-modal]))
 
 (defn- set-export-field!
   [key value]
-  (document/update!
-         (fn [state*]
-           (-> state*
-               (assoc-in [:export key] value)
-               (assoc-in [:export :error] nil)))))
+  (rf/dispatch [:editor/set-export-field key value]))
 
 (defn- export-target-scale-data
   [scale-data format]
@@ -2233,14 +2220,10 @@
                             :width "100%"}
                     :value (if format (name format) "scl")
                     :on-change (fn [event]
-                                 (let [value (.. event -target -value)]
-                                   (document/update!
-                                          (fn [state*]
-                                            (-> state*
-                                                (assoc-in [:export :format]
-                                                          (keyword value))
-                                                (assoc-in [:export :warning] nil)
-                                                (assoc-in [:export :error] nil))))))}
+                                 (rf/dispatch
+                                  [:editor/set-export-format
+                                   (keyword
+                                    (.. event -target -value))]))}
            [:option {:value "scl"} "Scala .scl"]
            [:option {:value "scl-kbm"} "Scala .scl + .kbm"]]]
          [:label {:style {:display "block" :margin-top 8}}
@@ -2448,11 +2431,12 @@
                        :gap 2}}
        [:span {:style {:font-size 12}} "Scale name"]
        [:input {:type "text"
-                :value name
-                :data-testid "scale-name"
-                :on-change (fn [event]
-                             (document/update! assoc
-                                    :name (.. event -target -value)))
+                 :value name
+                 :data-testid "scale-name"
+                 :on-change (fn [event]
+                             (rf/dispatch
+                              [:editor/set-name
+                               (.. event -target -value)]))
                 :style {:width "100%"
                         :box-sizing "border-box"
                         :padding "4px 6px"}}]]
@@ -2897,12 +2881,7 @@
 
 (defn- toggle-custom-edge!
   [interval checked?]
-  (document/update! update :lattice/custom-edges
-         (fn [edges]
-           (let [edges (or edges #{})]
-             (if checked?
-               (conj edges interval)
-               (disj edges interval))))))
+  (rf/dispatch [:editor/toggle-custom-edge interval checked?]))
 
 (defn- editor-layout
   []
@@ -2927,18 +2906,18 @@
         (:lattice/hide-virtual-node-labels? state)
         :source-tuning? (:visualizer/source-tuning? state)
         :on-visualizer-change (fn [visualizer]
-                                (document/update!
-                                       assoc :visualizer visualizer))
+                                (rf/dispatch
+                                 [:editor/set-visualizer visualizer]))
         :on-coords-mode-change (fn [mode]
-                                 (document/update!
-                                        assoc :lattice/coords-mode mode))
+                                 (rf/dispatch
+                                  [:editor/set-coords-mode mode]))
         :on-source-tuning-change (fn [enabled?]
-                                   (document/update!
-                                          assoc :visualizer/source-tuning? enabled?))
+                                   (rf/dispatch
+                                    [:editor/set-source-tuning enabled?]))
         :on-hide-virtual-node-labels-change
         (fn [hidden?]
-          (document/update! assoc
-                 :lattice/hide-virtual-node-labels? hidden?))
+          (rf/dispatch
+           [:editor/set-hide-virtual-node-labels hidden?]))
         :on-toggle-custom-edge toggle-custom-edge!
         :on-open-generator open-generator-picker!}]
       (when (:scale-panel-open? state)
@@ -3007,7 +2986,7 @@
       (let [{:keys [scale-data visualizer]} @editor-state]
         (when (and (contains? #{:lattice :both} visualizer)
                    (not (lattice-config/ratio-based-scale? scale-data)))
-          (document/update! assoc :visualizer :pitch-wheel))))
+          (rf/dispatch [:editor/set-visualizer :pitch-wheel]))))
     :component-will-unmount
     (fn []
       (rf/dispatch [:editor/close-scale-save-dialog])
@@ -3015,15 +2994,7 @@
       (rf/dispatch [:editor/close-session-save-dialog])
       (rf/dispatch [:editor/close-session-library])
       (rf/dispatch [:editor/close-share-dialog])
-      (document/update!
-             (fn [state*]
-               (-> state*
-                   (assoc :generator-modal-open? false
-                          :meru-favorites-open? false
-                          :scale-archive-open? false
-                          :add-step-modal-open? false
-                          :export-modal-open? false)
-                   model/clear-generator-preview-flags)))
+      (rf/dispatch [:editor/close-overlays])
       (reset! meru/selected-horogram nil)
       (swap! meru/filter-data assoc :favorites-only? false)
       (sync-scale-to-runtime!))
