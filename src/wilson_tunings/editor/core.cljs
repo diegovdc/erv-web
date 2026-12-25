@@ -168,25 +168,6 @@
     (reset! editor-state current)
     (sync-scale-to-runtime!)))
 
-(defn- entry-by-name
-  [entries name]
-  (some (fn [entry]
-          (when (= name (:name entry))
-            entry))
-        entries))
-
-(defn- upsert-entry
-  [entries entry]
-  (let [entries (vec entries)
-        index (first (keep-indexed
-                      (fn [index existing]
-                        (when (= (:name existing) (:name entry))
-                          index))
-                      entries))]
-    (if (some? index)
-      (assoc entries index entry)
-      (conj entries entry))))
-
 (defn- save-scale-entry!
   [name description]
   (let [state (assoc @editor-state
@@ -195,7 +176,7 @@
         entry {:name name
                :description description
                :state (model/snapshot-tab-state state)}
-        entries (upsert-entry @scale-library entry)]
+        entries (model/upsert-entry @scale-library entry)]
     (reset! scale-library entries)
     (write-stored-library! scale-library-storage-key entries)
     (reset! editor-state state)
@@ -216,7 +197,7 @@
   (let [session-data (-> (model/current-session-data @tab-session @editor-state)
                          (assoc :name name
                                 :description description))
-        entries (upsert-entry @session-library session-data)]
+        entries (model/upsert-entry @session-library session-data)]
     (reset! session-library entries)
     (write-stored-library! session-library-storage-key entries)
     (swap! tab-session assoc
@@ -226,15 +207,13 @@
 
 (defn- delete-scale-entry!
   [entry]
-  (let [entries (filterv #(not= (:name entry) (:name %))
-                         @scale-library)]
+  (let [entries (model/remove-entry @scale-library (:name entry))]
     (reset! scale-library entries)
     (write-stored-library! scale-library-storage-key entries)))
 
 (defn- delete-session-entry!
   [entry]
-  (let [entries (filterv #(not= (:name entry) (:name %))
-                         @session-library)]
+  (let [entries (model/remove-entry @session-library (:name entry))]
     (reset! session-library entries)
     (write-stored-library! session-library-storage-key entries)))
 
@@ -390,17 +369,14 @@
 
 (defn- stop-generator-preview!
   []
-  (let [preview? (some (fn [key]
-                         (get-in @editor-state [key :preview?]))
-                       model/generator-preview-keys)]
-    (when preview?
-      (swap! editor-state model/clear-generator-preview-flags)
-      (sync-scale-to-runtime!))))
+  (when (model/generator-preview? @editor-state)
+    (swap! editor-state model/clear-generator-preview-flags)
+    (sync-scale-to-runtime!)))
 
 (defn- preview-scale!
   [generator-key scale-data]
   (stop-generator-preview!)
-  (swap! editor-state assoc-in [generator-key :preview?] true)
+  (swap! editor-state model/set-generator-preview generator-key)
   (runtime/set-scale!
    {:context [scale-data]
     :active-scale 0}))
@@ -1397,18 +1373,10 @@
 
 (defn- apply-generator-scale!
   [scale-data selected]
-  (let [scale-data (model/normalize-scale-data scale-data)
-        state @editor-state
+  (let [state @editor-state
         steps (:steps state)
-        old-scale-data (:generator-scale-data state)
-        old-size (count (:scale old-scale-data))
-        new-size (count (:scale scale-data))
-        size-changed? (not= old-size new-size)
-        generator-changed? (not= scale-data old-scale-data)
-        clear-steps? (and (seq steps) size-changed?)
-        recompute-steps? (and (seq steps)
-                              (not size-changed?)
-                              generator-changed?)]
+        {:keys [next-state clear-steps? sync-runtime? runtime-scale-data]}
+        (model/generator-application state scale-data selected)]
     (if (and clear-steps?
              (not (js/confirm
                    (str "Changing the tuning generator to a different scale size will remove "
@@ -1417,33 +1385,11 @@
                         (when (not= 1 (count steps)) "s")
                         ". Continue?"))))
       false
-      (let [{recomputed-steps :steps
-             recomputed-scale :scale-data}
-            (when recompute-steps?
-              (model/recompute-applied-chain steps scale-data))]
-        (swap! editor-state
-               (fn [state*]
-                 (cond-> (-> state*
-                             (assoc :selected selected
-                                    :generator-scale-data scale-data
-                                    :generator-type (:type selected)
-                                    :generator-modal-open? false
-                                    :meru-favorites-open? false
-                                    :scale-archive-open? false)
-                             model/clear-generator-preview-flags)
-                   (or (empty? steps) clear-steps?)
-                   (assoc :scale-data scale-data)
-                   clear-steps?
-                   (assoc :steps []
-                          :open-item :generator)
-                   recompute-steps?
-                   (assoc :steps recomputed-steps
-                          :scale-data recomputed-scale))))
-        (when (or (empty? steps) clear-steps? recompute-steps?)
+      (do
+        (reset! editor-state next-state)
+        (when sync-runtime?
           (runtime/set-scale!
-           {:context [(if recompute-steps?
-                        recomputed-scale
-                        scale-data)]
+           {:context [runtime-scale-data]
             :active-scale 0}))
         true))))
 
@@ -2821,7 +2767,7 @@
              :error "Enter a scale name before saving.")
 
       (and (not confirm?)
-           (entry-by-name @scale-library name))
+           (model/entry-by-name @scale-library name))
       (swap! scale-save-dialog assoc
              :confirm? true
              :error nil)
@@ -2849,7 +2795,7 @@
              :error "Enter a session name before saving.")
 
       (and (not confirm?)
-           (entry-by-name @session-library name))
+           (model/entry-by-name @session-library name))
       (swap! session-save-dialog assoc
              :confirm? true
              :error nil)

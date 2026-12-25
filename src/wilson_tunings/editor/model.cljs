@@ -98,6 +98,18 @@
           state*
           generator-preview-keys))
 
+(defn generator-preview?
+  [state]
+  (boolean (some (fn [key]
+                   (get-in state [key :preview?]))
+                 generator-preview-keys)))
+
+(defn set-generator-preview
+  [state generator-key]
+  (assoc-in (clear-generator-preview-flags state)
+            [generator-key :preview?]
+            true))
+
 (defn normalize-scale-data
   [scale-data]
   (let [period (or (get-in scale-data [:meta :period])
@@ -210,6 +222,29 @@
                      :session-description (or (:description session-data) ""))
      :current (nth tabs active)}))
 
+(defn entry-by-name
+  [entries name]
+  (some (fn [entry]
+          (when (= name (:name entry))
+            entry))
+        entries))
+
+(defn upsert-entry
+  [entries entry]
+  (let [entries (vec entries)
+        index (first (keep-indexed
+                      (fn [index existing]
+                        (when (= (:name existing) (:name entry))
+                          index))
+                      entries))]
+    (if (some? index)
+      (assoc entries index entry)
+      (conj entries entry))))
+
+(defn remove-entry
+  [entries name]
+  (filterv #(not= name (:name %)) entries))
+
 (defn step-type
   [step]
   (or (:type step) :mos))
@@ -289,3 +324,44 @@
                     (some-> step :result :scale-data))
                   steps))
       fallback))
+
+(defn generator-application
+  [state scale-data selected]
+  (let [scale-data (normalize-scale-data scale-data)
+        steps (:steps state)
+        old-scale-data (:generator-scale-data state)
+        old-size (count (:scale old-scale-data))
+        new-size (count (:scale scale-data))
+        size-changed? (not= old-size new-size)
+        generator-changed? (not= scale-data old-scale-data)
+        clear-steps? (boolean (and (seq steps) size-changed?))
+        recompute-steps? (boolean (and (seq steps)
+                                       (not size-changed?)
+                                       generator-changed?))
+        recomputed (when recompute-steps?
+                     (recompute-applied-chain steps scale-data))
+        sync-runtime? (or (empty? steps) clear-steps? recompute-steps?)
+        runtime-scale-data (when sync-runtime?
+                             (if recompute-steps?
+                               (:scale-data recomputed)
+                               scale-data))
+        next-state (cond-> (-> state
+                               (assoc :selected selected
+                                      :generator-scale-data scale-data
+                                      :generator-type (:type selected)
+                                      :generator-modal-open? false
+                                      :meru-favorites-open? false
+                                      :scale-archive-open? false)
+                               clear-generator-preview-flags)
+                     (or (empty? steps) clear-steps?)
+                     (assoc :scale-data scale-data)
+                     clear-steps?
+                     (assoc :steps []
+                            :open-item :generator)
+                     recompute-steps?
+                     (assoc :steps (:steps recomputed)
+                            :scale-data (:scale-data recomputed)))]
+    {:next-state next-state
+     :clear-steps? clear-steps?
+     :sync-runtime? sync-runtime?
+     :runtime-scale-data runtime-scale-data}))

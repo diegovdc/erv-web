@@ -213,3 +213,98 @@
                     (map approx=
                          (bounded-ratios (:scale-data result))
                          (bounded-ratios normalized))))))))
+
+(deftest generator-preview-state-test
+  (let [state (assoc (tab-state "Generator") :scale-data :committed)
+        preview (model/set-generator-preview state :edo)
+        switched (model/set-generator-preview preview :custom-ratios)]
+    (is (false? (model/generator-preview? state)))
+    (is (true? (model/generator-preview? preview)))
+    (is (= :committed (:scale-data preview)))
+    (is (true? (get-in preview [:edo :preview?])))
+    (is (false? (get-in switched [:edo :preview?])))
+    (is (true? (get-in switched [:custom-ratios :preview?])))
+    (is (false? (model/generator-preview?
+                 (model/clear-generator-preview-flags switched))))))
+
+(deftest generator-application-test
+  (let [old-generator (model/normalize-scale-data (scale-data [1 1.25 1.5]))
+        old-selected (:scale-data
+                      (transform/select-degrees old-generator [0 1 2]))
+        step {:id 1
+              :type :select-degrees
+              :result {:type :select-degrees
+                       :degree-indices [0 1 2]
+                       :scale-data old-selected}}
+        state (-> (tab-state "Generator")
+                  (assoc :generator-scale-data old-generator
+                         :scale-data old-selected
+                         :steps [step]
+                         :selected {:type :old :summary "old"})
+                  (assoc-in [:edo :preview?] true))
+        new-generator (model/normalize-scale-data
+                       (scale-data [1 1.125 1.25]))
+        new-selected (:scale-data
+                      (transform/select-degrees new-generator [0 1 2]))
+        selected {:type :custom-ratios :summary "new"}]
+
+    (testing "a same-size generator recomputes the step chain"
+      (let [result (model/generator-application
+                    state new-generator selected)
+            next-state (:next-state result)]
+        (is (false? (:clear-steps? result)))
+        (is (true? (:sync-runtime? result)))
+        (is (= selected (:selected next-state)))
+        (is (= :custom-ratios (:generator-type next-state)))
+        (is (false? (get-in next-state [:edo :preview?])))
+        (is (= new-generator (:generator-scale-data next-state)))
+        (is (= new-selected (:runtime-scale-data result)))
+        (is (= new-selected (:scale-data next-state)))
+        (is (= new-selected
+               (get-in next-state [:steps 0 :result :scale-data])))))
+
+    (testing "an unchanged generator leaves steps and scale data alone"
+      (let [result (model/generator-application
+                    state old-generator selected)
+            next-state (:next-state result)]
+        (is (false? (:clear-steps? result)))
+        (is (false? (:sync-runtime? result)))
+        (is (nil? (:runtime-scale-data result)))
+        (is (= (:steps state) (:steps next-state)))
+        (is (= (:scale-data state) (:scale-data next-state)))))
+
+    (testing "a size-changing generator clears the chain and asks for confirmation"
+      (let [bigger-generator (model/normalize-scale-data
+                              (scale-data [1 1.125 1.25 1.5]))
+            result (model/generator-application
+                    state bigger-generator selected)
+            next-state (:next-state result)]
+        (is (true? (:clear-steps? result)))
+        (is (true? (:sync-runtime? result)))
+        (is (= [] (:steps next-state)))
+        (is (= :generator (:open-item next-state)))
+        (is (= bigger-generator (:scale-data next-state)))
+        (is (= bigger-generator (:runtime-scale-data result)))))
+
+    (testing "a generator with no steps syncs the new scale directly"
+      (let [state (assoc state
+                         :steps []
+                         :scale-data nil)
+            result (model/generator-application
+                    state new-generator selected)]
+        (is (false? (:clear-steps? result)))
+        (is (true? (:sync-runtime? result)))
+        (is (= new-generator (:scale-data (:next-state result))))
+        (is (= new-generator (:runtime-scale-data result)))))))
+
+(deftest library-entry-test
+  (let [a {:name "A" :value 1}
+        b {:name "B" :value 2}]
+    (is (= a (model/entry-by-name [a b] "A")))
+    (is (nil? (model/entry-by-name [a b] "a")))
+    (is (= [a b {:name "C" :value 3}]
+           (model/upsert-entry [a b] {:name "C" :value 3})))
+    (is (= [a {:name "B" :value 3}]
+           (model/upsert-entry [a b] {:name "B" :value 3})))
+    (is (= [a] (model/remove-entry [a b] "B")))
+    (is (= [a b] (model/remove-entry [a b] "C")))))
