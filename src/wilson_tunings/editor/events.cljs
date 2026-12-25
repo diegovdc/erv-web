@@ -1,7 +1,9 @@
 (ns wilson-tunings.editor.events
   (:require
+   [clojure.string :as str]
    [re-frame.core :as rf]
-   [wilson-tunings.editor.model :as model]))
+   [wilson-tunings.editor.model :as model]
+   [wilson-tunings.editor.session :as session]))
 
 (rf/reg-event-db
  :editor/open-share-dialog
@@ -205,3 +207,130 @@
                   (:name entry))]
      {:db (assoc-in db [:editor :resources :session-library] entries)
       :fx [[:editor/persist-session-library entries]]})))
+
+(defn- current-session
+  [db]
+  (or (get-in db [:editor :session])
+      model/initial-session-state))
+
+(rf/reg-event-fx
+ :editor/switch-tab
+ (fn [{:keys [db]} [_ index current-doc]]
+   (let [result (model/switch-tab (current-session db)
+                                  current-doc
+                                  index)]
+     (if result
+       {:db (assoc-in db [:editor :session] (:session result))
+        :fx [[:editor/set-active-document (:current result)]
+             [:editor/sync-runtime (:current result)]]}
+       {:db db}))))
+
+(rf/reg-event-fx
+ :editor/add-tab
+ (fn [{:keys [db]} [_ current-doc]]
+   (let [result (model/add-tab (current-session db) current-doc)]
+     {:db (assoc-in db [:editor :session] (:session result))
+      :fx [[:editor/set-active-document (:current result)]
+           [:editor/sync-runtime (:current result)]]})))
+
+(rf/reg-event-fx
+ :editor/delete-tab
+ (fn [{:keys [db]} _]
+   (if-let [result (model/delete-current-tab (current-session db))]
+     {:db (assoc-in db [:editor :session] (:session result))
+      :fx [[:editor/set-active-document (:current result)]
+           [:editor/sync-runtime (:current result)]]}
+     {:db db})))
+
+(rf/reg-event-fx
+ :editor/load-scale-state
+ (fn [{:keys [db]} [_ state current-doc]]
+   (let [{:keys [session current]}
+         (model/load-scale-state (current-session db)
+                                 current-doc
+                                 state)]
+     {:db (assoc-in db [:editor :session] session)
+      :fx [[:editor/set-active-document current]
+           [:editor/sync-runtime current]]})))
+
+(rf/reg-event-fx
+ :editor/load-session-data
+ (fn [{:keys [db]} [_ session-data]]
+   (let [{:keys [session current]}
+         (model/load-session-data (current-session db) session-data)]
+     {:db (assoc-in db [:editor :session] session)
+      :fx [[:editor/set-active-document current]
+           [:editor/sync-runtime current]]})))
+
+(rf/reg-event-fx
+ :editor/replace-with-shared-tab
+ (fn [{:keys [db]} [_ state]]
+   (let [state* (model/snapshot-tab-state state)
+         session* (assoc (current-session db)
+                         :tabs [state*]
+                         :active-tab 0
+                         :session-name ""
+                         :session-description "")]
+     {:db (assoc-in db [:editor :session] session*)
+      :fx [[:editor/set-active-document state*]
+           [:editor/sync-runtime state*]]})))
+
+(rf/reg-event-fx
+ :editor/save-scale-entry
+ (fn [{:keys [db]} [_ name description current-doc]]
+   (let [{:keys [state session library]}
+         (model/save-scale-entry
+          current-doc
+          (current-session db)
+          (get-in db [:editor :resources :scale-library] [])
+          name
+          description)]
+     {:db (-> db
+              (assoc-in [:editor :session] session)
+              (assoc-in [:editor :resources :scale-library] library))
+      :fx [[:editor/set-active-document state]
+           [:editor/persist-scale-library library]]})))
+
+(rf/reg-event-fx
+ :editor/save-session-entry
+ (fn [{:keys [db]} [_ name description current-doc]]
+   (let [{:keys [session library]}
+         (model/save-session-entry
+          current-doc
+          (current-session db)
+          (get-in db [:editor :resources :session-library] [])
+          name
+          description)]
+     {:db (-> db
+              (assoc-in [:editor :session] session)
+              (assoc-in [:editor :resources :session-library] library))
+      :fx [[:editor/persist-session-library library]]})))
+
+(rf/reg-event-fx
+ :editor/load-shared-link
+ (fn [{:keys [db]} _]
+   (let [session (current-session db)]
+     (if (:initialized? session)
+       {:db db}
+       {:db (assoc-in db [:editor :session :initialized?] true)
+        :fx [[:editor/fetch-shared-link]]}))))
+
+(rf/reg-event-fx
+ :editor/shared-link-loaded
+ (fn [{:keys [db]} [_ kind payload name]]
+   (let [data (when (string? payload)
+                (session/decode-data payload))]
+     (if (map? data)
+       (case kind
+         "scale"
+         {:fx [[:dispatch
+                [:editor/replace-with-shared-tab
+                 (if (str/blank? (:name data))
+                   (assoc data :name (or name ""))
+                   data)]]]}
+
+         "session"
+         {:fx [[:dispatch [:editor/load-session-data data]]]}
+
+         {:db db})
+       {:db db}))))

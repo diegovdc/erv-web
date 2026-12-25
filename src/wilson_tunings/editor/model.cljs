@@ -77,6 +77,13 @@
    :steps []
    :next-step-id 1})
 
+(def initial-session-state
+  {:tabs [initial-tab-state]
+   :active-tab 0
+   :session-name ""
+   :session-description ""
+   :initialized? false})
+
 (defn normalize-tab-state
   [state]
   (let [state (if (map? state) state {})]

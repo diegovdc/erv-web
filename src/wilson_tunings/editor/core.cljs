@@ -31,12 +31,10 @@
 
 (defonce editor-state (r/atom model/initial-tab-state))
 
-(defonce tab-session
-  (r/atom {:tabs [model/initial-tab-state]
-           :active-tab 0
-           :session-name ""
-           :session-description ""
-           :initialized? false}))
+(rf/reg-fx
+ :editor/set-active-document
+ (fn [state]
+   (reset! editor-state state)))
 
 (def ^:private add-step-options
   [{:type :mos
@@ -85,62 +83,31 @@
 
 (defn- switch-tab!
   [index]
-  (when-let [{:keys [session current]}
-             (model/switch-tab @tab-session @editor-state index)]
-    (reset! tab-session session)
-    (reset! editor-state current)
-    (sync-scale-to-runtime!)))
+  (rf/dispatch [:editor/switch-tab index @editor-state]))
 
 (defn- add-tab!
   []
-  (let [{:keys [session current]}
-        (model/add-tab @tab-session @editor-state)]
-    (reset! tab-session session)
-    (reset! editor-state current)
-    (sync-scale-to-runtime!)))
+  (rf/dispatch [:editor/add-tab @editor-state]))
 
 (defn- delete-current-tab!
   []
-  (when-let [{:keys [session current]}
-             (model/delete-current-tab @tab-session)]
-    (reset! tab-session session)
-    (reset! editor-state current)
-    (sync-scale-to-runtime!)))
+  (rf/dispatch [:editor/delete-tab]))
 
 (defn- load-scale-state!
   [state]
-  (let [{:keys [session current]}
-        (model/load-scale-state @tab-session @editor-state state)]
-    (reset! tab-session session)
-    (reset! editor-state current)
-    (sync-scale-to-runtime!)))
+  (rf/dispatch [:editor/load-scale-state state @editor-state]))
 
 (defn- load-session-data!
   [session-data]
-  (let [{:keys [session current]}
-        (model/load-session-data @tab-session session-data)]
-    (reset! tab-session session)
-    (reset! editor-state current)
-    (sync-scale-to-runtime!)))
+  (rf/dispatch [:editor/load-session-data session-data]))
 
 (defn- save-scale-entry!
-  [name description library]
-  (let [{:keys [state session library entry]}
-        (model/save-scale-entry @editor-state @tab-session
-                                library name description)]
-    (reset! editor-state state)
-    (reset! tab-session session)
-    (rf/dispatch [:editor/replace-scale-library library])
-    entry))
+  [name description]
+  (rf/dispatch [:editor/save-scale-entry name description @editor-state]))
 
 (defn- save-session-entry!
-  [name description library]
-  (let [{:keys [session library session-data]}
-        (model/save-session-entry @editor-state @tab-session
-                                  library name description)]
-    (reset! tab-session session)
-    (rf/dispatch [:editor/replace-session-library library])
-    session-data))
+  [name description]
+  (rf/dispatch [:editor/save-session-entry name description @editor-state]))
 
 (defn- delete-scale-entry!
   [entry]
@@ -176,8 +143,8 @@
          (.toString params))))
 
 (defn- generate-share-link!
-  [kind]
-  (let [share-title (model/share-name @editor-state @tab-session kind)]
+  [kind session]
+  (let [share-title (model/share-name @editor-state session kind)]
     (if (str/blank? share-title)
       (rf/dispatch
        [:editor/share-request-failed
@@ -191,7 +158,7 @@
                               (model/snapshot-tab-state @editor-state))
                       :session (session/encode-data
                                 (model/current-session-data
-                                 @tab-session @editor-state)))
+                                 session @editor-state)))
             token (str (random-uuid))]
         (rf/dispatch [:editor/share-request-started kind token])
         (-> (js/fetch "/api/share"
@@ -225,52 +192,6 @@
                        [:editor/share-request-failed
                         kind token
                         "Could not generate a share link."]))))))))
-
-(defn- replace-with-shared-tab!
-  [state]
-  (let [state* (model/snapshot-tab-state state)]
-    (swap! tab-session assoc
-           :tabs [state*]
-           :active-tab 0
-           :session-name ""
-           :session-description "")
-    (reset! editor-state state*)
-    (sync-scale-to-runtime!)))
-
-(defn- load-shared-link!
-  []
-  (when-not (:initialized? @tab-session)
-    (swap! tab-session assoc :initialized? true)
-    (let [params (js/URLSearchParams. (.-search js/location))
-          shortcode (.get params "shortcode")
-          name-param (.get params "name")]
-      (when (seq shortcode)
-        (let [api-params (js/URLSearchParams.)]
-          (.append api-params "shortcode" shortcode)
-          (-> (js/fetch (str "/api/share?" (.toString api-params)))
-              (.then (fn [response]
-                       (if (.-ok response)
-                         (.json response)
-                         (throw (js/Error. "Share link could not be loaded.")))))
-              (.then (fn [body]
-                       (let [kind (aget body "kind")
-                             payload (aget body "payload")
-                             data (when (string? payload)
-                                    (session/decode-data payload))
-                             data-name (or (aget body "name")
-                                           name-param
-                                           "")]
-                         (when (map? data)
-                           (case kind
-                             "scale" (replace-with-shared-tab!
-                                      (if (str/blank? (:name data))
-                                        (assoc data :name (or data-name ""))
-                                        data))
-                             "session" (load-session-data! data)
-                             nil)))))
-              (.catch (fn [error]
-                        (js/console.error
-                         "Could not load share link" error)))))))))
 
 (defn- stop-generator-preview!
   []
@@ -2433,16 +2354,15 @@
 
       :else
       (do
-        (save-scale-entry! name (or description "") library)
+        (save-scale-entry! name (or description ""))
         (rf/dispatch [:editor/close-scale-save-dialog])))))
 
 (defn- open-session-save-dialog!
-  []
-  (let [{:keys [session-name session-description]} @tab-session]
-    (rf/dispatch
-     [:editor/open-session-save-dialog
-      (or session-name "")
-      (or session-description "")])))
+  [session]
+  (rf/dispatch
+   [:editor/open-session-save-dialog
+    (or (:session-name session) "")
+    (or (:session-description session) "")]))
 
 (defn- submit-session-save-dialog!
   [dialog library]
@@ -2458,7 +2378,7 @@
 
       :else
       (do
-        (save-session-entry! name (or description "") library)
+        (save-session-entry! name (or description ""))
         (rf/dispatch [:editor/close-session-save-dialog])))))
 
 (defn- copy-text!
@@ -2471,7 +2391,8 @@
 
 (defn- session-header
   []
-  (let [{:keys [tabs active-tab]} @tab-session
+  (let [session @(rf/subscribe [:editor/session])
+        {:keys [tabs active-tab]} session
         tabs (vec (or tabs []))
         name (or (:name @editor-state) "")
         tab-count (count tabs)]
@@ -2557,7 +2478,7 @@
                 :on-click (fn [_] (rf/dispatch [:editor/open-scale-explorer]))}
        "Scale library"]
       [:button {:type "button"
-                :on-click (fn [_] (open-session-save-dialog!))}
+                :on-click (fn [_] (open-session-save-dialog! session))}
        "Save session"]
       [:button {:type "button"
                 :on-click (fn [_] (rf/dispatch [:editor/open-session-library]))}
@@ -2921,12 +2842,13 @@
 (defn- share-link-block
   [kind title button-label copy-label link-label]
   (let [{:keys [loading? url error]}
-        (get @(rf/subscribe [:editor/share-requests]) kind)]
+        (get @(rf/subscribe [:editor/share-requests]) kind)
+        session @(rf/subscribe [:editor/session])]
     [:div {:style {:margin-top 16}}
      [:h3 {:style {:margin "0 0 6px"}} title]
      [:button {:type "button"
                :disabled (boolean loading?)
-               :on-click (fn [_] (generate-share-link! kind))}
+               :on-click (fn [_] (generate-share-link! kind session))}
       button-label]
      (when loading?
        [:p {:style {:color "#666"}} "Generating link..."])
@@ -3081,7 +3003,7 @@
    {:component-did-mount
     (fn []
       (rf/dispatch [:editor/load-libraries])
-      (load-shared-link!)
+      (rf/dispatch [:editor/load-shared-link])
       (sync-scale-to-runtime!))
     :component-did-update
     (fn [_ _ _ _]
