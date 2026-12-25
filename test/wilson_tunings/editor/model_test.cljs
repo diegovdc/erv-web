@@ -308,3 +308,53 @@
            (model/upsert-entry [a b] {:name "B" :value 3})))
     (is (= [a] (model/remove-entry [a b] "B")))
     (is (= [a b] (model/remove-entry [a b] "C")))))
+
+(deftest save-scale-entry-test
+  (let [one (tab-state "one")
+        two (tab-state "two")
+        current-session (session [one two] 0)
+        current (assoc one :name "draft")
+        library [{:name "Other" :value 1}
+                 {:name "Saved" :description "old" :state {}}]
+        result (model/save-scale-entry
+                current current-session library "Saved" "Description")
+        saved-state (:state result)
+        saved-tab (get-in result [:session :tabs 0])]
+    (is (= "Saved" (:name saved-state)))
+    (is (= "Description" (:description saved-state)))
+    (is (= "Saved" (get-in result [:entry :name])))
+    (is (= "Description" (get-in result [:entry :description])))
+    (is (= (model/snapshot-tab-state saved-state)
+           (get-in result [:entry :state])))
+    (is (= 2 (count (:library result))))
+    (is (= "Other" (get-in result [:library 0 :name])))
+    (is (= "Saved" (get-in result [:library 1 :name])))
+    (is (= (model/snapshot-tab-state saved-state) saved-tab))
+    (is (= two (get-in result [:session :tabs 1])))))
+
+(deftest save-session-entry-test
+  (let [one (tab-state "one")
+        two (tab-state "two")
+        current-session (session [one two] 1)
+        current (assoc two :name "two edited")
+        expected-session-data (-> (model/current-session-data
+                                   current-session current)
+                                  (assoc :name "Saved session"
+                                         :description "Session description"))
+        library [{:name "Other" :value 1}
+                 {:name "Saved session" :tabs []}]
+        result (model/save-session-entry
+                current current-session library
+                "Saved session" "Session description")]
+    (is (= expected-session-data (:session-data result)))
+    (is (= "two edited"
+           (get-in result [:session-data :tabs 1 :name])))
+    (is (= 2 (count (:library result))))
+    (is (= "Other" (get-in result [:library 0 :name])))
+    (is (= expected-session-data (get-in result [:library 1])))
+    (is (= "Saved session"
+           (get-in result [:session :session-name])))
+    (is (= "Session description"
+           (get-in result [:session :session-description])))
+    (is (= #{:name :description :tabs :active-tab}
+           (set (keys (:session-data result)))))))

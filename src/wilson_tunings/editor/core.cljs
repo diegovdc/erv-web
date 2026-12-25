@@ -170,39 +170,23 @@
 
 (defn- save-scale-entry!
   [name description]
-  (let [state (assoc @editor-state
-                     :name name
-                     :description description)
-        entry {:name name
-               :description description
-               :state (model/snapshot-tab-state state)}
-        entries (model/upsert-entry @scale-library entry)]
-    (reset! scale-library entries)
-    (write-stored-library! scale-library-storage-key entries)
+  (let [{:keys [state session library entry]}
+        (model/save-scale-entry @editor-state @tab-session
+                                @scale-library name description)]
+    (reset! scale-library library)
+    (write-stored-library! scale-library-storage-key library)
     (reset! editor-state state)
-    (swap! tab-session
-           (fn [session*]
-             (let [active (:active-tab session*)
-                   tabs (vec (:tabs session*))]
-               (if (and (integer? active)
-                        (<= 0 active)
-                        (< active (count tabs)))
-                 (assoc-in session* [:tabs active]
-                           (model/snapshot-tab-state state))
-                 session*))))
+    (reset! tab-session session)
     entry))
 
 (defn- save-session-entry!
   [name description]
-  (let [session-data (-> (model/current-session-data @tab-session @editor-state)
-                         (assoc :name name
-                                :description description))
-        entries (model/upsert-entry @session-library session-data)]
-    (reset! session-library entries)
-    (write-stored-library! session-library-storage-key entries)
-    (swap! tab-session assoc
-           :session-name name
-           :session-description description)
+  (let [{:keys [session library session-data]}
+        (model/save-session-entry @editor-state @tab-session
+                                  @session-library name description)]
+    (reset! session-library library)
+    (write-stored-library! session-library-storage-key library)
+    (reset! tab-session session)
     session-data))
 
 (defn- delete-scale-entry!

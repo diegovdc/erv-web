@@ -245,6 +245,41 @@
   [entries name]
   (filterv #(not= name (:name %)) entries))
 
+(defn save-scale-entry
+  [state session library name description]
+  (let [state* (assoc state
+                      :name name
+                      :description description)
+        entry {:name name
+               :description description
+               :state (snapshot-tab-state state*)}
+        entries (upsert-entry library entry)
+        active (:active-tab session)
+        tabs (vec (:tabs session))
+        session* (if (and (integer? active)
+                          (<= 0 active)
+                          (< active (count tabs)))
+                   (assoc-in session [:tabs active]
+                             (snapshot-tab-state state*))
+                   session)]
+    {:state state*
+     :session session*
+     :library entries
+     :entry entry}))
+
+(defn save-session-entry
+  [state session library name description]
+  (let [session-data (-> (current-session-data session state)
+                         (assoc :name name
+                                :description description))
+        entries (upsert-entry library session-data)
+        session* (assoc session
+                        :session-name name
+                        :session-description description)]
+    {:session session*
+     :library entries
+     :session-data session-data}))
+
 (defn step-type
   [step]
   (or (:type step) :mos))
