@@ -1,0 +1,250 @@
+(ns wilson-tunings.editor.views.layout
+  (:require
+   [wilson-tunings.editor.actions
+    :refer
+    [add-tab! close-meru-favorites! close-scale-archive! delete-current-tab! open-export-modal!
+     open-generator-picker! open-scale-save-dialog! open-session-save-dialog! switch-tab!
+     toggle-custom-edge! use-meru-ring! use-scale-archive-scale!]]
+   [wilson-tunings.editor.views.generator
+    :refer
+    [generator-block generator-modal scale-ratios-panel]]
+   [wilson-tunings.editor.views.steps
+    :refer
+    [add-step-button add-step-modal transformation-step]]
+   [wilson-tunings.editor.views.export
+    :refer
+    [export-modal]]
+   [wilson-tunings.editor.views.library
+    :refer
+    [scale-library-modal scale-save-modal session-library-modal session-save-modal]]
+   [wilson-tunings.editor.views.share
+    :refer
+    [share-modal]]
+   [clojure.string :as str]
+   [re-frame.core :as rf]
+   [wilson-tunings.editor.model :as model]
+   [wilson-tunings.editor.visualizer-panel :as visualizer-panel]
+   [wilson-tunings.meru-picker :as meru-picker]
+   [wilson-tunings.player :as player]
+   [wilson-tunings.scale-archive :as scale-archive]
+   [wilson-tunings.editor.subs]))
+
+(def ^:private editor-state (rf/subscribe [:editor/document]))
+
+(defn stairs-icon
+  []
+  [:svg {:viewBox "0 0 24 24"
+         :width 24
+         :height 24
+         :aria-hidden "true"}
+   [:path {:d "M15,5V9H11V13H7V17H3V20H10V16H14V12H18V8H22V5H15Z"
+           :fill "currentColor"}]])
+
+
+(defn stairs-button
+  []
+  [:button {:type "button"
+            :aria-label "Show or hide scale ratios"
+            :title "Show/hide scale ratios"
+            :on-click (fn [_]
+                        (rf/dispatch [:editor/toggle-scale-panel]))
+            :style {:padding 4
+                    :border "none"
+                    :background "none"
+                    :cursor "pointer"
+                    :color "#111"}}
+   [stairs-icon]])
+
+
+(defn session-header
+  []
+  (let [session @(rf/subscribe [:editor/session])
+        tabs (vec (or @(rf/subscribe [:editor/tabs]) []))
+        active-tab-id @(rf/subscribe [:editor/active-tab-id])
+        name (or (:name @editor-state) "")
+        tab-count (count tabs)]
+    [:div {:style {:display "flex"
+                   :gap 12
+                   :flex-wrap "wrap"
+                   :align-items "flex-end"
+                   :margin-bottom 8}}
+     [:div {:style {:display "flex"
+                    :gap 4
+                    :flex-wrap "wrap"
+                    :align-items "center"
+                    :flex "0 0 auto"}}
+      [:div {:role "tablist"
+             :aria-label "Scale tabs"
+             :data-testid "scale-tabs"
+             :style {:display "flex"
+                     :gap 4
+                     :flex-wrap "wrap"}}
+       (for [[index tab] (map-indexed vector tabs)]
+         (let [active? (= (:id tab) active-tab-id)]
+           ^{:key (:id tab)}
+           [:button {:type "button"
+                     :role "tab"
+                     :title (str "Switch to tab " (inc index))
+                     :aria-selected active?
+                     :on-click (fn [_] (switch-tab! (:id tab)))
+                     :style {:min-width 28
+                             :padding "4px 8px"
+                             :border "1px solid #999"
+                             :background (if active? "#333" "#fff")
+                             :color (if active? "#fff" "#333")
+                             :cursor "pointer"}}
+            (str (inc index))]))]
+      [:button {:type "button"
+                :title "Add tab"
+                :on-click (fn [_] (add-tab!))
+                :style {:padding "4px 8px"
+                        :cursor "pointer"}}
+       "+"]
+      [:button {:type "button"
+                :disabled (<= tab-count 1)
+                :on-click (fn [_] (delete-current-tab!))
+                :style {:padding "4px 8px"
+                        :cursor (if (<= tab-count 1) "default" "pointer")
+                        :opacity (if (<= tab-count 1) 0.5 1)}}
+       "Delete tab"]]
+     [:div {:style {:display "flex"
+                    :gap 4
+                    :align-items "flex-end"
+                    :flex "1 1 260px"}}
+      [:label {:style {:flex "1"
+                       :min-width 0
+                       :display "flex"
+                       :flex-direction "column"
+                       :gap 2}}
+       [:span {:style {:font-size 12}} "Scale name"]
+       [:input {:type "text"
+                 :value name
+                 :data-testid "scale-name"
+                 :on-change (fn [event]
+                             (rf/dispatch
+                              [:editor/set-name
+                               (.. event -target -value)]))
+                :style {:width "100%"
+                        :box-sizing "border-box"
+                        :padding "4px 6px"}}]]
+      [:button {:type "button"
+                :disabled (str/blank? name)
+                :title (if (str/blank? name)
+                         "Enter a scale name first"
+                         "Save this scale to the library")
+                :on-click (fn [_] (open-scale-save-dialog!))
+                :style {:padding "4px 6px"
+                        :cursor (if (str/blank? name) "default" "pointer")
+                        :opacity (if (str/blank? name) 0.5 1)}}
+       "Save to library"]]
+     [:div {:style {:display "flex"
+                    :gap 4
+                    :flex-wrap "wrap"
+                    :align-items "center"
+                    :flex "0 0 auto"}}
+      [:button {:type "button"
+                :on-click (fn [_] (rf/dispatch [:editor/open-scale-explorer]))}
+       "Scale library"]
+      [:button {:type "button"
+                :on-click (fn [_] (open-session-save-dialog! session))}
+       "Save session"]
+      [:button {:type "button"
+                :on-click (fn [_] (rf/dispatch [:editor/open-session-library]))}
+       "Session library"]
+      [:button {:type "button"
+                :on-click (fn [_] (rf/dispatch [:editor/open-share-dialog]))}
+       "Share"]]]))
+
+
+(defn editor-layout
+  []
+  (let [state @editor-state
+        tab-ui @(rf/subscribe [:editor/active-ui])
+        steps (:steps state)]
+    [:div
+     [:div {:style {:padding "16px 80px 0 16px"
+                    :box-sizing "border-box"}}
+      [session-header]]
+     [:div {:style {:display "flex"
+                    :gap 16
+                    :align-items "flex-start"
+                    :padding "8px 16px 16px"
+                    :min-height "100vh"
+                    :box-sizing "border-box"}}
+      [visualizer-panel/visualizer-panel
+       {:scale-data (:scale-data state)
+        :selected-visualizer (:visualizer state)
+        :coords-mode (:lattice/coords-mode state)
+        :custom-edges (:lattice/custom-edges state)
+        :hide-virtual-node-labels?
+        (:lattice/hide-virtual-node-labels? state)
+        :source-tuning? (:visualizer/source-tuning? state)
+        :on-visualizer-change (fn [visualizer]
+                                (rf/dispatch
+                                 [:editor/set-visualizer visualizer]))
+        :on-coords-mode-change (fn [mode]
+                                 (rf/dispatch
+                                  [:editor/set-coords-mode mode]))
+        :on-source-tuning-change (fn [enabled?]
+                                   (rf/dispatch
+                                    [:editor/set-source-tuning enabled?]))
+        :on-hide-virtual-node-labels-change
+        (fn [hidden?]
+          (rf/dispatch
+           [:editor/set-hide-virtual-node-labels hidden?]))
+        :on-toggle-custom-edge toggle-custom-edge!
+        :on-open-generator open-generator-picker!}]
+      (when (:scale-panel-open? tab-ui)
+        [scale-ratios-panel])
+      [:div {:style {:width 280
+                     :flex-shrink 0
+                     :min-height 600
+                     :display "flex"
+                     :flex-direction "column"}}
+       [generator-block]
+       [:div
+        (for [[index step] (map-indexed vector steps)]
+          ^{:key (:id step)}
+          [transformation-step step
+           (model/step-input-scale state index)
+           (= (:id step) (:open-item tab-ui))])]
+       [add-step-button]
+       [:button {:type "button"
+                 :disabled (not (seq (:scale (:scale-data state))))
+                 :on-click (fn [_] (open-export-modal!))
+                 :style {:width "100%"
+                         :margin-top 8
+                         :padding "6px 8px"
+                         :border "1px solid #999"
+                         :background "#fff"
+                         :cursor (if (seq (:scale (:scale-data state)))
+                                   "pointer"
+                                   "default")
+                         :opacity (if (seq (:scale (:scale-data state)))
+                                    1
+                                    0.5)
+                         :text-align "left"}}
+        "Export scale"]
+       [:div {:style {:margin-top "auto"
+                      :align-self "flex-end"
+                      :padding-top 16}}
+        [stairs-button]]]]
+     [generator-modal]
+     [add-step-modal]
+     [export-modal]
+     [scale-save-modal]
+     [scale-library-modal]
+     [session-save-modal]
+     [session-library-modal]
+     [share-modal]
+    (when (:meru-favorites-open? tab-ui)
+       [meru-picker/picker
+        {:on-close close-meru-favorites!
+         :on-choose use-meru-ring!
+         :on-test-note player/play-test-note!}])
+    (when (:scale-archive-open? tab-ui)
+      [scale-archive/picker
+       {:on-close close-scale-archive!
+        :on-choose use-scale-archive-scale!
+        :on-test-note player/play-test-note!}])]))
+
