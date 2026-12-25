@@ -140,8 +140,9 @@ The =erv= library is almost complete in features for this task.
 *** Tech debt of current project
 There's quite a bit of debt in this project.
 
-- [ ] Ideally all of the non-performance critical stuff [[#performance-critical-features]] should be structured using =re-frame=. This will simplify architecture and allow for unit testing.
+- [ ] Ideally all of the non-performance critical stuff [[#performance-critical-features]] should be structured using =re-frame=. This will simplify architecture and allow for more unit testing.
   Currently there's a lot of state that is not centralized in re-frame's atom.
+  The goal here is to convert side-effectful functions into pure functions, so that they can be tested much more easily and that code becomes more readable and predictable.
   Question:
   - [ ] Will relying on re-frame have performance implications for the critical stuff?
 - [ ] Updating dependencies (including reagent and re-frame).
