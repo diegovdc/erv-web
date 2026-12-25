@@ -127,8 +127,9 @@ build, use `npm run test:e2e:run`.
   Normalize scale can target a listed degree or a custom ratio/cents interval.
 - The Scale library modal is a Scale explorer with size, name/description, and
   rational filters plus pagination for saved scales.
-- The scale ratios panel shows exact ratios with their cents values; intervals
-  without an exact ratio are displayed as cents only.
+- The scale ratios panel shows ratio values with their cents values: exact
+  ratios use ratio strings, native ratios use decimal strings, and cents-only
+  intervals show cents alone.
 - The visualizer selector includes a Pitch wheel + lattice mode. The pitch
   wheel is a compact inset in the top-left of the lattice view.
 - The Intervalic table visualizer shows each scale mode as a row and each
@@ -193,9 +194,12 @@ keyboard-friendly `quick-select` component in
 `:on-right` callbacks.
 
 Integer and ratio tokens in the scale files are parsed through
-`erv.utils.exact/parse-ratio`, so rational scales remain exact instead of
-becoming JavaScript floats. Additional archive databases can be added to
-`archive-databases` in `src/wilson_tunings/scale_archive.cljs`.
+`erv.utils.exact/parse-ratio`, so rational scales remain exact when their
+period is exact. When a scale's period is native (non-exact), the reader
+normalizes its note ratios to native values as well, preventing mixed
+exact/native arithmetic. Ratio values remain visible in the interface.
+Additional archive databases can be added to `archive-databases` in
+`src/wilson_tunings/scale_archive.cljs`.
 
 ### License
 

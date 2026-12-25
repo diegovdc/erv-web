@@ -256,7 +256,7 @@ test('Normalize scale uses a selected note', async ({ page }) => {
   await page.getByRole('button', { name: 'Transform', exact: true }).click();
   await expect(page.getByTestId('scale-ratios-entry')).toHaveCount(12);
   await expect(page.getByTestId('scale-ratios-entry').first())
-    .toHaveText('0: 0.00c');
+    .toHaveText('0: 1.000000 · 0.00c');
 });
 
 test('Normalize scale accepts a custom cents value', async ({ page }) => {
@@ -269,7 +269,7 @@ test('Normalize scale accepts a custom cents value', async ({ page }) => {
   await page.getByRole('button', { name: 'Transform', exact: true }).click();
   await expect(page.getByTestId('scale-ratios-entry')).toHaveCount(12);
   await expect(page.getByTestId('scale-ratios-entry').first())
-    .toHaveText('0: 0.00c');
+    .toHaveText('0: 1.000000 · 0.00c');
   await expect(page.getByText('Normalize to custom 700c', { exact: true }).first())
     .toBeVisible();
 });
@@ -572,7 +572,7 @@ test('Marwa workflow applies a generator-sequence permutation', async ({ page })
   );
 });
 
-test('Scale ratios show exact ratio strings with cents and cents-only intervals', async ({ page }) => {
+test('Scale ratios show exact and native ratio strings with cents', async ({ page }) => {
   await useCustomRatios(page, {
     ratios: '1, 3/2, 5/4',
     period: '2',
@@ -585,7 +585,7 @@ test('Scale ratios show exact ratio strings with cents and cents-only intervals'
 
   await useEdo(page, { divisions: 12, period: 1200 });
   await expect(page.getByTestId('scale-ratios-entry').first())
-    .toHaveText('0: 0.00c');
+    .toHaveText('0: 1.000000 · 0.00c');
 });
 
 test('Invert scale reflects intervals within the period', async ({ page }) => {

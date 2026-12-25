@@ -19,6 +19,20 @@
     (is (= 1.0714285714285714
            (:bounded-ratio (nth scale 2))))))
 
+(deftest parse-scale-data-normalizes-ratios-with-native-periods-test
+  (let [scale (archive/parse-scale-data
+               (str "({:bounded-ratio 1, :bounding-period 2.25}"
+                    " {:bounded-ratio 15/14, :bounding-period 2.25}"
+                    " {:bounded-ratio 9/8, :bounding-period 2.25})"))]
+    (is (= 3 (count scale)))
+    (is (every? (fn [note]
+                  (not (exact/exact? (:bounded-ratio note))))
+                scale))
+    (is (= [1 1.0714285714285714 1.125]
+           (mapv :bounded-ratio scale)))
+    (is (= [2.25 2.25 2.25]
+           (mapv :bounding-period scale)))))
+
 (def sample-entries
   [{:filename "alpha.scl"
     :description "Alpha just scale"

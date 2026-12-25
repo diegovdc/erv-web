@@ -1209,8 +1209,8 @@
   [index note]
   (let [ratio (:bounded-ratio note)
         cents (note-cents note)
-        ratio-text (when (exact/exact? ratio)
-                     (exact/exact->string ratio))
+        ratio-text (when (some? ratio)
+                     (ratio-display ratio))
         cents-text (when (some? cents)
                      (str (.toFixed cents 2) "c"))
         degree (or (:edo/degree note)

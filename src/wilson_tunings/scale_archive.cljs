@@ -125,11 +125,28 @@
        item))
    value))
 
+(defn- normalize-native-period-ratios
+  [scale]
+  (if (some (fn [note]
+              (let [period (:bounding-period note)]
+                (and (some? period)
+                     (not (exact/exact? period)))))
+            scale)
+    (mapv (fn [note]
+            (-> note
+                (update :bounded-ratio exact/->native)
+                (update :bounding-period exact/->native)))
+          scale)
+    scale))
+
 (defn parse-scale-data
-  "Parse an archive .scl.edn file, keeping integer and ratio intervals exact."
+  "Parse an archive .scl.edn file. Exact intervals stay exact when the period is
+  exact; a native period normalizes note ratios to native values."
   [text]
-  (let [parsed (-> text quote-exact-numbers edn/read-string)]
-    (mapv identity (restore-exact-values parsed))))
+  (let [parsed (-> text quote-exact-numbers edn/read-string)
+        scale (normalize-native-period-ratios
+               (restore-exact-values parsed))]
+    (mapv identity scale)))
 
 (defn archive-scale-data
   [entry scale]

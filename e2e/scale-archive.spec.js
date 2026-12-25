@@ -107,3 +107,25 @@ test('Scale Archive mini browser commits keyboard selections and rotations', asy
     { exact: true },
   )).toBeVisible();
 });
+
+test('Scale Archive loads native-period non-rational scales and keeps ratios visible', async ({
+  page,
+}) => {
+  await page.locator('#editor-generator-type').selectOption('scale-archive');
+
+  const mini = page.getByTestId('scale-archive-mini');
+  await mini.getByLabel('Size', { exact: true }).fill('22');
+  await mini.getByRole('combobox', { name: 'Rational?' })
+    .selectOption({ label: 'Non-rational' });
+  await mini.getByTestId('scale-archive-mini-select')
+    .selectOption('carlos_beta.scl');
+
+  await expect(page.getByText(
+    'Scale Archive carlos_beta.scl · 22 notes',
+    { exact: true },
+  )).toBeVisible();
+  await expect(page.getByTestId('scale-ratios-entry')).toHaveCount(22);
+  await expect(page.getByTestId('scale-ratios-entry').first())
+    .toHaveText('0: 1.000000 · 0.00c');
+  await expect(page.locator('#editor-pitch-wheel canvas')).toBeVisible();
+});
