@@ -356,3 +356,34 @@
       (is (seq (:patterns step)))
       (is (nil? (:pattern-index step)))
       (is (nil? (:error step))))))
+
+(deftest generator-generation-test
+  (testing "default generator inputs produce valid scale data"
+    (doseq [[label outcome]
+            [["custom ratios" (model/generate-custom-ratios
+                               model/initial-tab-state)]
+             ["tritriadic" (model/generate-tritriadic
+                            model/initial-tab-state)]
+             ["cross-set" (model/generate-cross-set
+                           model/initial-tab-state)]
+             ["diamond" (model/generate-diamond
+                         model/initial-tab-state)]
+             ["cps" (model/generate-cps model/initial-tab-state)]]]
+      (is (nil? (:error outcome)) label)
+      (is (some? (:result outcome)) label)))
+  (testing "EDO and ratio MOS expose their result shapes"
+    (let [edo-result (model/generate-edo model/initial-tab-state)
+          mos-result (model/generate-ratio-mos model/initial-tab-state)]
+      (is (nil? (:error edo-result)))
+      (is (= 12 (count (:scale (:result edo-result)))))
+      (is (nil? (:error mos-result)))
+      (is (seq (:results mos-result)))
+      (is (= 0 (:selected-index mos-result)))))
+  (testing "invalid inputs return validation errors"
+    (let [{:keys [result error]}
+          (model/generate-edo
+           (assoc-in model/initial-tab-state
+                     [:edo :divisions]
+                     "1"))]
+      (is (nil? result))
+      (is (string? error)))))

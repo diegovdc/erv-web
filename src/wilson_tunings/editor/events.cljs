@@ -195,26 +195,79 @@
    {:db (ui/set-generator-preview db generator-key)
     :fx [[:editor/set-runtime-scale scale-data]]}))
 
-(rf/reg-event-db
- :editor/set-generator-result
- (fn [db [_ generator-key result error]]
-   (let [document (current-document db)]
-     (-> (tabs/put-document db
-                            (-> document
-                                (assoc-in [generator-key :result] result)
-                                (assoc-in [generator-key :error] error)))
-         ui/clear-generator-preview))))
+(defn- preview-active?
+  [db]
+  (some? (:generator-preview (ui/active-ui db))))
 
-(rf/reg-event-db
- :editor/set-ratio-mos-results
- (fn [db [_ results selected-index error]]
-   (let [document (current-document db)]
-     (-> (tabs/put-document db
-                            (-> document
-                                (assoc-in [:ratio-mos :results] results)
-                                (assoc-in [:ratio-mos :selected-index] selected-index)
-                                (assoc-in [:ratio-mos :error] error)))
-         ui/clear-generator-preview))))
+(defn- generator-result-event
+  [db generator-key outcome]
+  (let [db* (-> db
+                (tabs/assoc-document-in [generator-key :result]
+                                        (:result outcome))
+                (tabs/assoc-document-in [generator-key :error]
+                                        (:error outcome))
+                ui/clear-generator-preview)]
+    {:db db*
+     :fx (if (preview-active? db)
+           [[:editor/sync-runtime (current-document db*)]]
+           [])}))
+
+(rf/reg-event-fx
+ :editor/generate-edo
+ (fn [{:keys [db]} _]
+   (generator-result-event db :edo
+                           (model/generate-edo (current-document db)))))
+
+(rf/reg-event-fx
+ :editor/generate-ratio-mos
+ (fn [{:keys [db]} _]
+   (let [{:keys [results selected-index error]}
+         (model/generate-ratio-mos (current-document db))
+         db* (-> db
+                 (tabs/assoc-document-in [:ratio-mos :results] results)
+                 (tabs/assoc-document-in [:ratio-mos :selected-index]
+                                         selected-index)
+                 (tabs/assoc-document-in [:ratio-mos :error] error)
+                 ui/clear-generator-preview)]
+     {:db db*
+      :fx (if (preview-active? db)
+            [[:editor/sync-runtime (current-document db*)]]
+            [])})))
+
+(rf/reg-event-fx
+ :editor/generate-custom-ratios
+ (fn [{:keys [db]} _]
+   (generator-result-event
+    db :custom-ratios
+    (model/generate-custom-ratios (current-document db)))))
+
+(rf/reg-event-fx
+ :editor/generate-tritriadic
+ (fn [{:keys [db]} _]
+   (generator-result-event
+    db :tritriadic
+    (model/generate-tritriadic (current-document db)))))
+
+(rf/reg-event-fx
+ :editor/generate-cross-set
+ (fn [{:keys [db]} _]
+   (generator-result-event
+    db :cross-set
+    (model/generate-cross-set (current-document db)))))
+
+(rf/reg-event-fx
+ :editor/generate-diamond
+ (fn [{:keys [db]} _]
+   (generator-result-event
+    db :diamond
+    (model/generate-diamond (current-document db)))))
+
+(rf/reg-event-fx
+ :editor/generate-cps
+ (fn [{:keys [db]} _]
+   (generator-result-event
+    db :cps
+    (model/generate-cps (current-document db)))))
 
 (rf/reg-event-db
  :editor/set-edo-divisions

@@ -1,22 +1,16 @@
 (ns wilson-tunings.editor.core
   (:require
    [clojure.string :as str]
-   [erv.edo.core :as edo]
-   [erv.mos.core :as mos]
    [erv.utils.conversions :as conv]
-   [erv.utils.exact :as exact]
-   [erv.utils.ratios :as ratios]
    [erv.utils.scale :as scale-utils]
    [re-frame.core :as rf]
    [reagent.core :as r]
-   [wilson-tunings.cps-inputs :as cps-inputs]
    [wilson-tunings.editor.export :as export]
    [wilson-tunings.editor.generators :as generators]
    [wilson-tunings.editor.model :as model]
    [wilson-tunings.editor.subs]
    [wilson-tunings.editor.transform :as transform]
    [wilson-tunings.editor.visualizer-panel :as visualizer-panel]
-   [wilson-tunings.intervals :as intervals]
    [wilson-tunings.meru-catalog.core :as meru]
    [wilson-tunings.meru-picker :as meru-picker]
    [wilson-tunings.modal :as modal]
@@ -60,12 +54,6 @@
     :invert-scale "Invert scale"
     :normalize-scale "Normalize scale"
     "Transformation"))
-
-(defn- ratio->number
-  [ratio]
-  (if (exact/exact? ratio)
-    (exact/->native ratio)
-    ratio))
 
 (defn- switch-tab!
   [id]
@@ -164,39 +152,6 @@
     :scale-archive (open-scale-archive!)
     (open-generator!)))
 
-(defn- parse-whole-number
-  [value]
-  (let [text (str/trim (str value))]
-    (when (re-matches #"\d+" text)
-      (js/parseInt text 10))))
-
-(defn- positive-rational-greater-than-one?
-  [ratio]
-  (and ratio
-       (> (ratio->number ratio) 1)))
-
-(defn- generate-edo!
-  []
-  (let [{:keys [divisions period]} (:edo @editor-state)
-        divisions* (parse-whole-number divisions)
-        period-cents (intervals/parse-cents period)]
-    (stop-generator-preview!)
-    (if (and divisions* (>= divisions* 2)
-             period-cents (> period-cents 0))
-      (let [result (model/normalize-scale-data
-                    (-> (edo/from-pattern (repeat divisions* 1)
-                                          (conv/cents->ratio period-cents))
-                        (assoc-in [:meta :edo/period-cents] period-cents)))]
-        (rf/dispatch [:editor/set-generator-result :edo result nil])
-        result)
-      (do
-        (rf/dispatch
-         [:editor/set-generator-result
-          :edo
-          nil
-          "Enter a whole number of divisions, 2 or greater, and a period in cents greater than 0."])
-        nil))))
-
 (defn- set-edo-divisions!
   [value]
   (stop-generator-preview!)
@@ -207,44 +162,6 @@
   (stop-generator-preview!)
   (rf/dispatch [:editor/set-edo-period value]))
 
-(defn- generate-ratio-mos!
-  []
-  (let [{:keys [generator period]} (:ratio-mos @editor-state)
-        generator* (intervals/parse-ratio generator)
-        period* (intervals/parse-ratio period)]
-    (stop-generator-preview!)
-    (if (and (positive-rational-greater-than-one? generator*)
-             (positive-rational-greater-than-one? period*))
-      (try
-        (let [results (vec (mos/gen->scale-data-vec generator* period*))]
-          (if (seq results)
-            (do
-              (rf/dispatch
-               [:editor/set-ratio-mos-results results 0 nil])
-              results)
-            (do
-              (rf/dispatch
-               [:editor/set-ratio-mos-results
-                []
-                nil
-                "No ratio MOS scales found for those inputs."])
-              nil)))
-        (catch :default error
-          (rf/dispatch
-           [:editor/set-ratio-mos-results
-            []
-            nil
-            (str "Could not generate ratio MOS scales: "
-                 (or (.-message error) error))])
-          nil))
-      (do
-        (rf/dispatch
-         [:editor/set-ratio-mos-results
-          []
-          nil
-          "Enter a generator ratio greater than 1 and a period greater than 1."])
-        nil))))
-
 (defn- set-ratio-mos-input!
   [key value]
   (stop-generator-preview!)
@@ -254,11 +171,6 @@
   [index]
   (stop-generator-preview!)
   (rf/dispatch [:editor/set-ratio-mos-selection index]))
-
-(defn- set-generator-result!
-  [generator-key result error]
-  (rf/dispatch
-   [:editor/set-generator-result generator-key result error]))
 
 (defn- set-extra-generator-input!
   [generator-key field value]
@@ -280,151 +192,6 @@
   [index]
   (stop-generator-preview!)
   (rf/dispatch [:editor/remove-cross-set index]))
-
-(defn- generate-custom-ratios!
-  []
-  (let [{:keys [ratios period]} (:custom-ratios @editor-state)
-        ratios* (intervals/parse-positive-ratio-list ratios)
-        period* (intervals/parse-ratio period)]
-    (stop-generator-preview!)
-    (cond
-      (nil? ratios*)
-      (do
-        (set-generator-result!
-         :custom-ratios nil
-         "Enter one or more positive ratios, separated by commas or spaces.")
-        nil)
-
-      (not (positive-rational-greater-than-one? period*))
-      (do
-        (set-generator-result! :custom-ratios nil "Enter a period greater than 1.")
-        nil)
-
-      :else
-      (try
-        (let [scale (vec (ratios/ratios->scale period* ratios*))
-              result {:meta {:scale :ratios
-                             :period period*
-                             :size (count scale)
-                             :ratios ratios*}
-                      :scale scale}]
-          (set-generator-result! :custom-ratios result nil)
-          result)
-        (catch :default error
-          (set-generator-result!
-           :custom-ratios nil
-           (str "Could not generate custom ratios: "
-                (or (.-message error) error)))
-          nil)))))
-
-(defn- generate-tritriadic!
-  []
-  (let [{:keys [triad-ratios period]} (:tritriadic @editor-state)
-        triad* (intervals/parse-positive-ratio-list triad-ratios)
-        period* (intervals/parse-ratio period)]
-    (stop-generator-preview!)
-    (cond
-      (nil? triad*)
-      (do
-        (set-generator-result!
-         :tritriadic nil
-         "Enter three positive triad ratios, separated by commas or spaces.")
-        nil)
-
-      (not= 3 (count triad*))
-      (do
-        (set-generator-result!
-         :tritriadic nil "Enter exactly three triad ratios.")
-        nil)
-
-      (not (positive-rational-greater-than-one? period*))
-      (do
-        (set-generator-result! :tritriadic nil "Enter a period greater than 1.")
-        nil)
-
-      :else
-      (try
-        (let [raw (scale-utils/tritriadic period* triad*)
-              scale (vec (:scale raw))
-              result (-> raw
-                         (assoc :scale scale)
-                         (update :meta assoc
-                                 :period period*
-                                 :size (count scale)))]
-          (set-generator-result! :tritriadic result nil)
-          result)
-        (catch :default error
-          (set-generator-result!
-           :tritriadic nil
-           (str "Could not generate a tritriadic scale: "
-                (or (.-message error) error)))
-          nil)))))
-
-(defn- generate-cross-set!
-  []
-  (let [{:keys [sets period]} (:cross-set @editor-state)
-        parsed-sets (mapv intervals/parse-positive-ratio-list sets)
-        period* (intervals/parse-ratio period)]
-    (stop-generator-preview!)
-    (cond
-      (or (empty? parsed-sets) (some nil? parsed-sets))
-      (do
-        (set-generator-result!
-         :cross-set nil
-         "Enter one or more positive ratios for each ratio set.")
-        nil)
-
-      (not (positive-rational-greater-than-one? period*))
-      (do
-        (set-generator-result! :cross-set nil "Enter a period greater than 1.")
-        nil)
-
-      :else
-      (try
-        (let [raw (apply scale-utils/cross-set period* parsed-sets)
-              scale (vec (:scale raw))
-              result (assoc raw :scale scale)]
-          (set-generator-result! :cross-set result nil)
-          result)
-        (catch :default error
-          (set-generator-result!
-           :cross-set nil
-           (str "Could not generate a cross-set scale: "
-                (or (.-message error) error)))
-          nil)))))
-
-(defn- generate-diamond!
-  []
-  (let [{:keys [factors period]} (:diamond @editor-state)
-        factors* (intervals/parse-positive-ratio-list factors)
-        period* (intervals/parse-ratio period)]
-    (stop-generator-preview!)
-    (cond
-      (nil? factors*)
-      (do
-        (set-generator-result!
-         :diamond nil
-         "Enter one or more positive factors, separated by commas or spaces.")
-        nil)
-
-      (not (positive-rational-greater-than-one? period*))
-      (do
-        (set-generator-result! :diamond nil "Enter a period greater than 1.")
-        nil)
-
-      :else
-      (try
-        (let [raw (scale-utils/diamond period* factors*)
-              scale (vec (:scale raw))
-              result (assoc raw :scale scale)]
-          (set-generator-result! :diamond result nil)
-          result)
-        (catch :default error
-          (set-generator-result!
-           :diamond nil
-           (str "Could not generate a diamond scale: "
-                (or (.-message error) error)))
-          nil)))))
 
 (defn- toggle-open-item!
   [item]
@@ -808,22 +575,6 @@
 (defn- commit-scale-archive-scale!
   [scale-data]
   (apply-scale-archive-scale! scale-data))
-
-(defn- generate-cps!
-  []
-  (let [{:keys [factors set-size period]} (:cps @editor-state)]
-    (stop-generator-preview!)
-    (if (cps-inputs/valid-inputs? set-size factors period)
-      (let [result (cps-inputs/generate set-size factors period)]
-        (rf/dispatch [:editor/set-generator-result :cps result nil])
-        result)
-      (do
-        (rf/dispatch
-         [:editor/set-generator-result
-          :cps
-          nil
-          "Enter factors, a positive set size, and a period greater than 1."])
-        nil))))
 
 (defn- set-cps-input!
   [key value]
@@ -1490,7 +1241,7 @@
            {:state (generator-state state tab-ui :edo)
             :on-divisions-change set-edo-divisions!
             :on-period-change set-edo-period!
-            :on-generate generate-edo!
+            :on-generate (fn [] (rf/dispatch [:editor/generate-edo]))
             :on-preview (fn [scale-data] (preview-scale! :edo scale-data))
             :on-test-note player/play-test-note!
             :on-use use-edo-scale!}]
@@ -1503,7 +1254,8 @@
             :on-period-change (fn [value]
                                 (set-ratio-mos-input! :period value))
             :on-selection-change set-ratio-mos-selection!
-            :on-generate generate-ratio-mos!
+            :on-generate (fn []
+                           (rf/dispatch [:editor/generate-ratio-mos]))
             :on-preview (fn [scale-data]
                           (preview-scale! :ratio-mos scale-data))
             :on-test-note player/play-test-note!
@@ -1515,7 +1267,7 @@
             :on-factors-change (fn [value] (set-cps-input! :factors value))
             :on-set-size-change (fn [value] (set-cps-input! :set-size value))
             :on-period-change (fn [value] (set-cps-input! :period value))
-            :on-generate generate-cps!
+            :on-generate (fn [] (rf/dispatch [:editor/generate-cps]))
             :on-preview (fn [scale-data] (preview-scale! :cps scale-data))
             :on-test-note player/play-test-note!
             :on-use use-cps-scale!}]
@@ -1529,7 +1281,8 @@
             :on-period-change (fn [value]
                                 (set-extra-generator-input!
                                  :custom-ratios :period value))
-            :on-generate generate-custom-ratios!
+            :on-generate (fn []
+                           (rf/dispatch [:editor/generate-custom-ratios]))
             :on-preview (fn [scale-data]
                           (preview-scale! :custom-ratios scale-data))
             :on-test-note player/play-test-note!
@@ -1544,7 +1297,8 @@
             :on-period-change (fn [value]
                                 (set-extra-generator-input!
                                  :tritriadic :period value))
-            :on-generate generate-tritriadic!
+            :on-generate (fn []
+                           (rf/dispatch [:editor/generate-tritriadic]))
             :on-preview (fn [scale-data]
                           (preview-scale! :tritriadic scale-data))
             :on-test-note player/play-test-note!
@@ -1559,7 +1313,8 @@
             :on-set-ratio-change set-cross-set-ratio!
             :on-add-set add-cross-set!
             :on-remove-set remove-cross-set!
-            :on-generate generate-cross-set!
+            :on-generate (fn []
+                           (rf/dispatch [:editor/generate-cross-set]))
             :on-preview (fn [scale-data]
                           (preview-scale! :cross-set scale-data))
             :on-test-note player/play-test-note!
@@ -1574,7 +1329,8 @@
             :on-period-change (fn [value]
                                 (set-extra-generator-input!
                                  :diamond :period value))
-            :on-generate generate-diamond!
+            :on-generate (fn []
+                           (rf/dispatch [:editor/generate-diamond]))
             :on-preview (fn [scale-data]
                           (preview-scale! :diamond scale-data))
             :on-test-note player/play-test-note!
@@ -1685,7 +1441,7 @@
 
 (defn- parse-kbm-export-options
   [export-data scale-data]
-  (let [middle-note (parse-whole-number (:kbm-middle-note export-data))
+  (let [middle-note (model/parse-whole-number (:kbm-middle-note export-data))
         frequency (parse-positive-number (:kbm-frequency export-data))
         degrees (model/parse-degree-list (:kbm-degrees export-data))
         supertuning-size (count (transform/supertuning-notes scale-data))]

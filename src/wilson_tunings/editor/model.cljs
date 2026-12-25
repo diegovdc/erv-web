@@ -5,7 +5,13 @@
   side effects. The editor core applies these transitions and performs effects."
   (:require
    [clojure.string :as str]
+   [erv.edo.core :as edo]
    [erv.mos.core :as mos]
+   [erv.utils.conversions :as conv]
+   [erv.utils.exact :as exact]
+   [erv.utils.ratios :as ratios]
+   [erv.utils.scale :as scale-utils]
+   [wilson-tunings.cps-inputs :as cps-inputs]
    [wilson-tunings.editor.transform :as transform]
    [wilson-tunings.intervals :as intervals]
    [wilson-tunings.marwa :as marwa]
@@ -114,6 +120,180 @@
       (assoc-in [:meta :supertuning] (vec (:scale scale-data)))
       (nil? (get-in scale-data [:meta :supertuning/added-ratios]))
       (assoc-in [:meta :supertuning/added-ratios] []))))
+
+(defn- ratio->number
+  [ratio]
+  (if (exact/exact? ratio)
+    (exact/->native ratio)
+    ratio))
+
+(defn parse-whole-number
+  [value]
+  (let [text (str/trim (str value))]
+    (when (re-matches #"\d+" text)
+      (js/parseInt text 10))))
+
+(defn- positive-rational-greater-than-one?
+  [ratio]
+  (and ratio
+       (> (ratio->number ratio) 1)))
+
+(defn generate-edo
+  [state]
+  (let [{:keys [divisions period]} (:edo state)
+        divisions* (parse-whole-number divisions)
+        period-cents (intervals/parse-cents period)]
+    (if (and divisions*
+             (>= divisions* 2)
+             period-cents
+             (> period-cents 0))
+      {:result (normalize-scale-data
+                (-> (edo/from-pattern (repeat divisions* 1)
+                                      (conv/cents->ratio period-cents))
+                    (assoc-in [:meta :edo/period-cents] period-cents)))
+       :error nil}
+      {:result nil
+       :error "Enter a whole number of divisions, 2 or greater, and a period in cents greater than 0."})))
+
+(defn generate-ratio-mos
+  [state]
+  (let [{:keys [generator period]} (:ratio-mos state)
+        generator* (intervals/parse-ratio generator)
+        period* (intervals/parse-ratio period)]
+    (if (and (positive-rational-greater-than-one? generator*)
+             (positive-rational-greater-than-one? period*))
+      (try
+        (let [results (vec (mos/gen->scale-data-vec generator* period*))]
+          (if (seq results)
+            {:results results
+             :selected-index 0
+             :error nil}
+            {:results []
+             :selected-index nil
+             :error "No ratio MOS scales found for those inputs."}))
+        (catch :default error
+          {:results []
+           :selected-index nil
+           :error (str "Could not generate ratio MOS scales: "
+                       (or (.-message error) error))}))
+      {:results []
+       :selected-index nil
+       :error "Enter a generator ratio greater than 1 and a period greater than 1."})))
+
+(defn generate-custom-ratios
+  [state]
+  (let [{:keys [ratios period]} (:custom-ratios state)
+        ratios* (intervals/parse-positive-ratio-list ratios)
+        period* (intervals/parse-ratio period)]
+    (cond
+      (nil? ratios*)
+      {:result nil
+       :error "Enter one or more positive ratios, separated by commas or spaces."}
+
+      (not (positive-rational-greater-than-one? period*))
+      {:result nil :error "Enter a period greater than 1."}
+
+      :else
+      (try
+        (let [scale (vec (ratios/ratios->scale period* ratios*))]
+          {:result {:meta {:scale :ratios
+                           :period period*
+                           :size (count scale)
+                           :ratios ratios*}
+                    :scale scale}
+           :error nil})
+        (catch :default error
+          {:result nil
+           :error (str "Could not generate custom ratios: "
+                       (or (.-message error) error))})))))
+
+(defn generate-tritriadic
+  [state]
+  (let [{:keys [triad-ratios period]} (:tritriadic state)
+        triad* (intervals/parse-positive-ratio-list triad-ratios)
+        period* (intervals/parse-ratio period)]
+    (cond
+      (nil? triad*)
+      {:result nil
+       :error "Enter three positive triad ratios, separated by commas or spaces."}
+
+      (not= 3 (count triad*))
+      {:result nil :error "Enter exactly three triad ratios."}
+
+      (not (positive-rational-greater-than-one? period*))
+      {:result nil :error "Enter a period greater than 1."}
+
+      :else
+      (try
+        (let [raw (scale-utils/tritriadic period* triad*)
+              scale (vec (:scale raw))
+              result (-> raw
+                         (assoc :scale scale)
+                         (update :meta assoc
+                                 :period period*
+                                 :size (count scale)))]
+          {:result result :error nil})
+        (catch :default error
+          {:result nil
+           :error (str "Could not generate a tritriadic scale: "
+                       (or (.-message error) error))})))))
+
+(defn generate-cross-set
+  [state]
+  (let [{:keys [sets period]} (:cross-set state)
+        parsed-sets (mapv intervals/parse-positive-ratio-list sets)
+        period* (intervals/parse-ratio period)]
+    (cond
+      (or (empty? parsed-sets) (some nil? parsed-sets))
+      {:result nil
+       :error "Enter one or more positive ratios for each ratio set."}
+
+      (not (positive-rational-greater-than-one? period*))
+      {:result nil :error "Enter a period greater than 1."}
+
+      :else
+      (try
+        (let [raw (apply scale-utils/cross-set period* parsed-sets)
+              scale (vec (:scale raw))
+              result (assoc raw :scale scale)]
+          {:result result :error nil})
+        (catch :default error
+          {:result nil
+           :error (str "Could not generate a cross-set scale: "
+                       (or (.-message error) error))})))))
+
+(defn generate-diamond
+  [state]
+  (let [{:keys [factors period]} (:diamond state)
+        factors* (intervals/parse-positive-ratio-list factors)
+        period* (intervals/parse-ratio period)]
+    (cond
+      (nil? factors*)
+      {:result nil
+       :error "Enter one or more positive factors, separated by commas or spaces."}
+
+      (not (positive-rational-greater-than-one? period*))
+      {:result nil :error "Enter a period greater than 1."}
+
+      :else
+      (try
+        (let [raw (scale-utils/diamond period* factors*)
+              scale (vec (:scale raw))
+              result (assoc raw :scale scale)]
+          {:result result :error nil})
+        (catch :default error
+          {:result nil
+           :error (str "Could not generate a diamond scale: "
+                       (or (.-message error) error))})))))
+
+(defn generate-cps
+  [state]
+  (let [{:keys [factors set-size period]} (:cps state)]
+    (if (cps-inputs/valid-inputs? set-size factors period)
+      {:result (cps-inputs/generate set-size factors period)
+       :error nil}
+      {:result nil
+       :error "Enter factors, a positive set size, and a period greater than 1."})))
 
 (defn entry-by-name
   [entries name]
