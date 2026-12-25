@@ -480,31 +480,58 @@
                              :error nil)
                       model/refresh-marwa-permutations)))))))
 
-(rf/reg-event-db
- :editor/set-step-error
- (fn [db [_ id error]]
-   (let [document (current-document db)]
-     (tabs/put-document db
+(rf/reg-event-fx
+ :editor/apply-step
+ (fn [{:keys [db]} [_ id confirmed?]]
+   (let [document (current-document db)
+         plan (model/apply-step-plan document id confirmed?)]
+     (cond
+       (:error plan)
+       {:db (if (:step-exists? plan)
+              (tabs/put-document
+               db
                (model/update-step-by-id
                 document
                 id
                 (fn [step]
-                  (assoc step :error error)))))))
+                  (assoc step :error (:error plan)))))
+              db)}
+
+       (:needs-confirm? plan)
+       {:fx [[:editor/confirm
+              {:message (:message plan)
+               :on-confirm [:editor/apply-step id true]}]]}
+
+       :else
+       {:db (tabs/put-document db (:next-state plan))
+        :fx (if (:sync-runtime? plan)
+              [[:editor/sync-runtime (:next-state plan)]]
+              [])}))))
 
 (rf/reg-event-fx
- :editor/set-step-chain
- (fn [{:keys [db]} [_ steps scale-data open-item sync-runtime?]]
-   (let [document (-> (current-document db)
-                      (assoc :steps steps
-                             :scale-data scale-data))
-         db (tabs/put-document db document)
-         db (if (some? open-item)
-              (ui/assoc-active-ui-in db [:open-item] open-item)
-              db)]
-     {:db db
-      :fx (if sync-runtime?
-            [[:editor/set-runtime-scale scale-data]]
-            [])})))
+ :editor/remove-step
+ (fn [{:keys [db]} [_ id confirmed?]]
+   (let [document (current-document db)
+         open-item (:open-item (ui/active-ui db))
+         plan (model/remove-step-plan document id open-item confirmed?)]
+     (cond
+       (nil? plan)
+       {:db db}
+
+       (:needs-confirm? plan)
+       {:fx [[:editor/confirm
+              {:message (:message plan)
+               :on-confirm [:editor/remove-step id true]}]]}
+
+       :else
+       (let [db* (-> db
+                     (tabs/put-document (:next-state plan))
+                     (ui/assoc-active-ui-in [:open-item]
+                                            (:open-item plan)))]
+         {:db db*
+          :fx (if (:sync-runtime? plan)
+                [[:editor/set-runtime-scale (:runtime-scale-data plan)]]
+                [])})))))
 
 (rf/reg-event-db
  :editor/open-share-dialog

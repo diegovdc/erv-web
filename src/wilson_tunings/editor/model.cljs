@@ -843,6 +843,105 @@
                   steps))
       fallback))
 
+(defn apply-step-plan
+  ([state id]
+   (apply-step-plan state id false))
+  ([state id confirmed?]
+   (let [steps (:steps state)
+         index (step-index steps id)
+         step (when (some? index) (nth steps index))
+         input-scale-data (when (some? index) (step-input-scale state index))
+         transformed (when (and step
+                                input-scale-data
+                                (seq (:scale input-scale-data)))
+                       (try
+                         (step-transform step input-scale-data)
+                         (catch :default error
+                           {:error (str "Transformation failed: "
+                                        (or (.-message error) error))})))
+         error (cond
+                 (nil? step) "Transformation step not found."
+                 (nil? input-scale-data) "The previous step has no scale."
+                 (not (seq (:scale input-scale-data))) "The previous step has no notes."
+                 (:error transformed) (:error transformed)
+                 (nil? (:result transformed)) "Transformation failed."
+                 :else nil)]
+     (if error
+       {:error error
+        :step-exists? (some? step)}
+       (let [result (:result transformed)
+             result-scale-data (:scale-data result)
+             old-count (some-> (get-in step [:result :scale-data]) :scale count)
+             new-count (count (:scale result-scale-data))
+             size-changed? (not= old-count new-count)
+             downstream (subvec steps (inc index))
+             message (when (and (seq downstream) size-changed?)
+                       (str "Applying this step changes the scale size and will remove "
+                            (count downstream)
+                            " downstream transformation step"
+                            (when (not= 1 (count downstream)) "s")
+                            ". Continue?"))]
+         (if (and message (not confirmed?))
+           {:needs-confirm? true
+            :message message}
+           (let [result-step (assoc step :result result :error nil)
+                 base-steps (conj (subvec steps 0 index) result-step)
+                 recomputed (when (and (seq downstream)
+                                       (not size-changed?))
+                              (recompute-applied-chain
+                               downstream
+                               result-scale-data))
+                 new-steps (if (and (seq downstream)
+                                    (not size-changed?))
+                             (into base-steps (:steps recomputed))
+                             base-steps)
+                 new-scale (if (and (seq downstream)
+                                    (not size-changed?))
+                             (:scale-data recomputed)
+                             result-scale-data)]
+             {:needs-confirm? false
+              :next-state (assoc state
+                                 :steps new-steps
+                                 :scale-data new-scale)
+              :sync-runtime? true
+              :runtime-scale-data new-scale})))))))
+
+(defn remove-step-plan
+  ([state id open-item]
+   (remove-step-plan state id open-item false))
+  ([state id open-item confirmed?]
+   (let [steps (:steps state)
+         index (step-index steps id)]
+     (when (some? index)
+       (let [downstream-count (- (count steps) (inc index))
+             message (when (pos? downstream-count)
+                       (str "Removing this transformation will also remove "
+                            downstream-count
+                            " downstream transformation step"
+                            (when (not= 1 downstream-count) "s")
+                            ". Continue?"))]
+         (if (and message (not confirmed?))
+           {:needs-confirm? true
+            :message message}
+           (let [remaining (subvec steps 0 index)
+                 removed-ids (into #{id}
+                                   (map :id (subvec steps (inc index))))
+                 scale-data (chain-current-scale-data
+                             remaining
+                             (:generator-scale-data state))
+                 new-open-item (if (contains? removed-ids open-item)
+                                 (if (seq remaining)
+                                   (:id (peek remaining))
+                                   :generator)
+                                 open-item)]
+             {:needs-confirm? false
+              :next-state (assoc state
+                                 :steps remaining
+                                 :scale-data scale-data)
+              :open-item new-open-item
+              :sync-runtime? (boolean (seq (:scale scale-data)))
+              :runtime-scale-data scale-data})))))))
+
 (defn generator-application
   [state scale-data selected]
   (let [scale-data (normalize-scale-data scale-data)

@@ -387,3 +387,59 @@
                      "1"))]
       (is (nil? result))
       (is (string? error)))))
+
+(deftest apply-step-plan-test
+  (let [input (scale-data [1 1.25 1.5])
+        add-step (assoc (model/new-step :add-notes 1)
+                        :notes "1.75")
+        invert-step (model/new-step :invert-scale 2)
+        state (assoc model/initial-tab-state
+                     :generator-scale-data input
+                     :scale-data input
+                     :steps [add-step invert-step])
+        pending (model/apply-step-plan state 1)]
+    (testing "a size-changing step with downstream steps requires confirmation"
+      (is (true? (:needs-confirm? pending)))
+      (is (string? (:message pending))))
+    (testing "confirming applies the step and removes downstream steps"
+      (let [confirmed (model/apply-step-plan state 1 true)
+            next-state (:next-state confirmed)
+            result-step (first (:steps next-state))]
+        (is (false? (:needs-confirm? confirmed)))
+        (is (= 1 (count (:steps next-state))))
+        (is (= :add-notes (:type result-step)))
+        (is (= (:scale-data next-state)
+               (get-in result-step [:result :scale-data])))
+        (is (true? (:sync-runtime? confirmed)))))
+    (testing "the final step applies without confirmation"
+      (let [plan (model/apply-step-plan (assoc state :steps [add-step]) 1)]
+        (is (false? (:needs-confirm? plan)))
+        (is (= 4 (count (:scale (:scale-data (:next-state plan))))))))
+    (testing "missing steps report an error"
+      (let [plan (model/apply-step-plan state 99)]
+        (is (= "Transformation step not found." (:error plan)))
+        (is (false? (:step-exists? plan)))))))
+
+(deftest remove-step-plan-test
+  (let [input (scale-data [1 1.25 1.5])
+        state (assoc model/initial-tab-state
+                     :generator-scale-data input
+                     :scale-data input
+                     :steps [(model/new-step :add-notes 1)
+                             (model/new-step :invert-scale 2)])]
+    (testing "removing a step with downstream steps requires confirmation"
+      (let [plan (model/remove-step-plan state 1 1)]
+        (is (true? (:needs-confirm? plan)))
+        (let [confirmed (model/remove-step-plan state 1 1 true)]
+          (is (false? (:needs-confirm? confirmed)))
+          (is (= [] (:steps (:next-state confirmed))))
+          (is (= :generator (:open-item confirmed)))
+          (is (= input (:scale-data (:next-state confirmed))))
+          (is (true? (:sync-runtime? confirmed))))))
+    (testing "the final step removes without confirmation"
+      (let [plan (model/remove-step-plan state 2 2)]
+        (is (false? (:needs-confirm? plan)))
+        (is (= [1] (mapv :id (:steps (:next-state plan)))))
+        (is (= 1 (:open-item plan)))))
+    (testing "missing steps return nil"
+      (is (nil? (model/remove-step-plan state 99 1))))))

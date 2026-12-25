@@ -586,104 +586,6 @@
   (stop-generator-preview!)
   (rf/dispatch [:editor/close-generator-modal]))
 
-(defn- apply-step!
-  [id]
-  (let [state @editor-state
-        steps (:steps state)
-        index (model/step-index steps id)
-        step (when (some? index) (nth steps index))
-        input-scale-data (when (some? index) (model/step-input-scale state index))
-        transformed (when (and step
-                               input-scale-data
-                               (seq (:scale input-scale-data)))
-                      (try
-                        (model/step-transform step input-scale-data)
-                        (catch :default e
-                          {:error (str "Transformation failed: "
-                                       (or (.-message e) e))})))
-        error (cond
-                (nil? step) "Transformation step not found."
-                (nil? input-scale-data) "The previous step has no scale."
-                (not (seq (:scale input-scale-data))) "The previous step has no notes."
-                (:error transformed) (:error transformed)
-                (nil? (:result transformed)) "Transformation failed."
-                :else nil)]
-    (if error
-      (when step
-        (rf/dispatch [:editor/set-step-error id error]))
-      (let [result (:result transformed)
-              result-scale-data (:scale-data result)
-              old-count (some-> (get-in step [:result :scale-data]) :scale count)
-              new-count (count (:scale result-scale-data))
-              size-changed? (not= old-count new-count)
-              downstream (subvec steps (inc index))
-              proceed? (or (empty? downstream)
-                           (not size-changed?)
-                           (js/confirm
-                            (str "Applying this step changes the scale size and will remove "
-                                 (count downstream)
-                                 " downstream transformation step"
-                                 (when (not= 1 (count downstream)) "s")
-                                 ". Continue?")))]
-          (when proceed?
-            (let [result-step (assoc step
-                                     :result result
-                                     :error nil)
-                  base-steps (conj (subvec steps 0 index) result-step)
-                  recomputed (when (and (seq downstream)
-                                        (not size-changed?))
-                               (model/recompute-applied-chain
-                                downstream
-                                result-scale-data))
-                  new-steps (if (and (seq downstream)
-                                     (not size-changed?))
-                              (into base-steps (:steps recomputed))
-                              base-steps)
-                  new-scale (if (and (seq downstream)
-                                     (not size-changed?))
-                              (:scale-data recomputed)
-                              result-scale-data)]
-              (rf/dispatch
-               [:editor/set-step-chain
-                new-steps
-                new-scale
-                nil
-                true])))))))
-
-(defn- remove-step!
-  [id]
-  (let [state @editor-state
-        tab-ui @(rf/subscribe [:editor/active-ui])
-        steps (:steps state)
-        index (model/step-index steps id)]
-    (when (some? index)
-      (let [downstream-count (- (count steps) (inc index))
-            proceed? (or (zero? downstream-count)
-                         (js/confirm
-                          (str "Removing this transformation will also remove "
-                               downstream-count
-                               " downstream transformation step"
-                               (when (not= 1 downstream-count) "s")
-                               ". Continue?")))]
-        (when proceed?
-          (let [remaining (subvec steps 0 index)
-                removed-ids (into #{id}
-                                  (map :id (subvec steps (inc index))))
-                scale-data (model/chain-current-scale-data
-                            remaining
-                            (:generator-scale-data state))
-                open-item (if (contains? removed-ids (:open-item tab-ui))
-                            (if (seq remaining)
-                              (:id (peek remaining))
-                              :generator)
-                            (:open-item tab-ui))]
-            (rf/dispatch
-             [:editor/set-step-chain
-              remaining
-              scale-data
-              open-item
-              (boolean (seq (:scale scale-data)))])))))))
-
 (defn- scale-ratios-panel
   []
   (let [scale-data (:scale-data @editor-state)]
@@ -1135,7 +1037,7 @@
          (step-header-summary step input-scale)]]
        [:span (if open? "▾" "▸")]]
       [:button {:type "button"
-                :on-click (fn [_] (remove-step! id))
+                :on-click (fn [_] (rf/dispatch [:editor/remove-step id]))
                 :title "Remove this transformation"
                 :style {:flex-shrink 0
                         :padding "2px 6px"
@@ -1154,7 +1056,7 @@
          [:span "Transformation type"]
          [:strong (transform-type-label (model/step-type step))]
          [:button {:type "button"
-                   :on-click (fn [_] (apply-step! id))}
+                   :on-click (fn [_] (rf/dispatch [:editor/apply-step id]))}
           "Transform"]]
         (step-controls step input-scale)
         [:div {:style {:margin-top 8

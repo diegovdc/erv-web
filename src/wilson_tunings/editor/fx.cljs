@@ -110,6 +110,15 @@
        (js/setTimeout (fn [] (js/URL.revokeObjectURL url)) 100)))))
 
 (rf/reg-fx
+ :editor/confirm
+ (fn [{:keys [message on-confirm on-cancel]}]
+   (if (js/confirm message)
+     (when on-confirm
+       (rf/dispatch on-confirm))
+     (when on-cancel
+       (rf/dispatch on-cancel)))))
+
+(rf/reg-fx
  :editor/fetch-share
  (fn [{:keys [kind token title payload]}]
    (-> (js/fetch "/api/share"
