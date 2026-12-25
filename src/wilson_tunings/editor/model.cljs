@@ -12,7 +12,7 @@
    [wilson-tunings.mos-inputs :as mos-inputs]
    [wilson-tunings.utils :refer [format]]))
 
-(def generator-preview-keys
+(def generator-state-keys
   [:cps :edo :ratio-mos :custom-ratios :tritriadic :cross-set :diamond])
 
 (def initial-tab-ui
@@ -23,6 +23,7 @@
    :add-step-modal-open? false
    :export-modal-open? false
    :export nil
+   :generator-preview nil
    :scale-panel-open? true})
 
 (def ui-tab-keys
@@ -31,6 +32,15 @@
 (defn- strip-ui-keys
   [state]
   (apply dissoc state ui-tab-keys))
+
+(defn- strip-legacy-preview-flags
+  [state]
+  (reduce (fn [state* generator-key]
+            (if (map? (get state* generator-key))
+              (update state* generator-key dissoc :preview?)
+              state*))
+          state
+          generator-state-keys))
 
 (def initial-tab-state
   {:name ""
@@ -44,42 +54,35 @@
    :edo {:divisions "12"
          :period "1200"
          :result nil
-         :error nil
-         :preview? false}
+         :error nil}
    :ratio-mos {:generator "3/2"
                :period "2"
                :results []
                :selected-index nil
-               :error nil
-               :preview? false}
+               :error nil}
    :cps {:factors "1,3,5,7"
          :set-size "2"
          :period 2
          :result nil
-         :error nil
-         :preview? false}
+         :error nil}
    :custom-ratios {:ratios "1, 3, 5/4"
                    :period "2"
                    :result nil
-                   :error nil
-                   :preview? false}
+                   :error nil}
    :tritriadic {:triad-ratios "1, 7/6, 3/2"
                 :period "2"
                 :result nil
-                :error nil
-                :preview? false}
+                :error nil}
    :cross-set {:sets ["1, 3, 9"
                       "1, 5, 25"
                       "1, 7, 49"]
                :period "2"
                :result nil
-               :error nil
-               :preview? false}
+               :error nil}
    :diamond {:factors "1, 3, 5, 7, 9"
              :period "2"
              :result nil
-             :error nil
-             :preview? false}
+             :error nil}
    :selected nil
    :generator-scale-data nil
    :scale-data nil
@@ -89,39 +92,17 @@
 (defn normalize-tab-state
   [state]
   (let [state (if (map? state) state {})]
-    (strip-ui-keys
-     (merge initial-tab-state
-            state
-            {:name (or (:name state) "")
-             :description (or (:description state) "")}))))
+    (strip-legacy-preview-flags
+     (strip-ui-keys
+      (merge initial-tab-state
+             state
+             {:name (or (:name state) "")
+              :description (or (:description state) "")})))))
 
 (defn snapshot-tab-state
   [state]
-  (reduce
-   (fn [state* generator-key]
-     (assoc-in state* [generator-key :preview?] false))
-   (-> (normalize-tab-state state)
-       (dissoc :id))
-   generator-preview-keys))
-
-(defn clear-generator-preview-flags
-  [state*]
-  (reduce (fn [state** key]
-            (assoc-in state** [key :preview?] false))
-          state*
-          generator-preview-keys))
-
-(defn generator-preview?
-  [state]
-  (boolean (some (fn [key]
-                   (get-in state [key :preview?]))
-                 generator-preview-keys)))
-
-(defn set-generator-preview
-  [state generator-key]
-  (assoc-in (clear-generator-preview-flags state)
-            [generator-key :preview?]
-            true))
+  (-> (normalize-tab-state state)
+      (dissoc :id)))
 
 (defn normalize-scale-data
   [scale-data]
@@ -705,8 +686,7 @@
         next-state (cond-> (-> state
                                (assoc :selected selected
                                       :generator-scale-data scale-data
-                                      :generator-type (:type selected))
-                               clear-generator-preview-flags)
+                                      :generator-type (:type selected)))
                      (or (empty? steps) clear-steps?)
                      (assoc :scale-data scale-data)
                      clear-steps?

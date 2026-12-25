@@ -33,7 +33,7 @@
       (is (= :pitch-wheel (:visualizer normalized)))
       (is (false? (:visualizer/source-tuning? normalized)))))
 
-  (testing "snapshots clear preview state and strip transient UI state"
+  (testing "snapshots strip transient UI and legacy preview state"
     (let [state (assoc (tab-state "Snapshot")
                        :generator-modal-open? true
                        :open-item 2
@@ -47,8 +47,8 @@
       (is (not (contains? snapshot :generator-modal-open?)))
       (is (not (contains? snapshot :open-item)))
       (is (not (contains? snapshot :export)))
-      (is (false? (get-in snapshot [:edo :preview?])))
-      (is (false? (get-in snapshot [:custom-ratios :preview?])))
+      (is (not (contains? (:edo snapshot) :preview?)))
+      (is (not (contains? (:custom-ratios snapshot) :preview?)))
       (is (= "12" (get-in snapshot [:edo :divisions])))
       (is (= [{:id 1}] (:steps snapshot))))))
 
@@ -111,19 +111,6 @@
                          (bounded-ratios (:scale-data result))
                          (bounded-ratios normalized))))))))
 
-(deftest generator-preview-state-test
-  (let [state (assoc (tab-state "Generator") :scale-data :committed)
-        preview (model/set-generator-preview state :edo)
-        switched (model/set-generator-preview preview :custom-ratios)]
-    (is (false? (model/generator-preview? state)))
-    (is (true? (model/generator-preview? preview)))
-    (is (= :committed (:scale-data preview)))
-    (is (true? (get-in preview [:edo :preview?])))
-    (is (false? (get-in switched [:edo :preview?])))
-    (is (true? (get-in switched [:custom-ratios :preview?])))
-    (is (false? (model/generator-preview?
-                 (model/clear-generator-preview-flags switched))))))
-
 (deftest generator-application-test
   (let [old-generator (model/normalize-scale-data (scale-data [1 1.25 1.5]))
         old-selected (:scale-data
@@ -137,8 +124,7 @@
                   (assoc :generator-scale-data old-generator
                          :scale-data old-selected
                          :steps [step]
-                         :selected {:type :old :summary "old"})
-                  (assoc-in [:edo :preview?] true))
+                         :selected {:type :old :summary "old"}))
         new-generator (model/normalize-scale-data
                        (scale-data [1 1.125 1.25]))
         new-selected (:scale-data
@@ -153,7 +139,7 @@
         (is (true? (:sync-runtime? result)))
         (is (= selected (:selected next-state)))
         (is (= :custom-ratios (:generator-type next-state)))
-        (is (false? (get-in next-state [:edo :preview?])))
+        (is (not (contains? (:edo next-state) :preview?)))
         (is (= new-generator (:generator-scale-data next-state)))
         (is (= new-selected (:runtime-scale-data result)))
         (is (= new-selected (:scale-data next-state)))

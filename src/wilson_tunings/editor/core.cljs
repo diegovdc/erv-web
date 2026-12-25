@@ -1466,6 +1466,11 @@
                     :color "#111"}}
    [stairs-icon]])
 
+(defn- generator-state
+  [state tab-ui generator-key]
+  (assoc (get state generator-key)
+         :preview? (= generator-key (:generator-preview tab-ui))))
+
 (defn- generator-modal
   []
   (let [state @editor-state
@@ -1482,7 +1487,7 @@
         (case generator-type
           :edo
           [generators/edo-generator-content
-           {:state (:edo state)
+           {:state (generator-state state tab-ui :edo)
             :on-divisions-change set-edo-divisions!
             :on-period-change set-edo-period!
             :on-generate generate-edo!
@@ -1492,7 +1497,7 @@
 
           :ratio-mos
           [generators/ratio-mos-generator-content
-           {:state (:ratio-mos state)
+           {:state (generator-state state tab-ui :ratio-mos)
             :on-generator-change (fn [value]
                                    (set-ratio-mos-input! :generator value))
             :on-period-change (fn [value]
@@ -1506,7 +1511,7 @@
 
           :cps
           [generators/cps-generator-content
-           {:state (:cps state)
+           {:state (generator-state state tab-ui :cps)
             :on-factors-change (fn [value] (set-cps-input! :factors value))
             :on-set-size-change (fn [value] (set-cps-input! :set-size value))
             :on-period-change (fn [value] (set-cps-input! :period value))
@@ -1517,7 +1522,7 @@
 
           :custom-ratios
           [generators/custom-ratios-generator-content
-           {:state (:custom-ratios state)
+           {:state (generator-state state tab-ui :custom-ratios)
             :on-ratios-change (fn [value]
                                 (set-extra-generator-input!
                                  :custom-ratios :ratios value))
@@ -1532,7 +1537,7 @@
 
           :tritriadic
           [generators/tritriadic-generator-content
-           {:state (:tritriadic state)
+           {:state (generator-state state tab-ui :tritriadic)
             :on-triad-ratios-change (fn [value]
                                       (set-extra-generator-input!
                                        :tritriadic :triad-ratios value))
@@ -1547,7 +1552,7 @@
 
           :cross-set
           [generators/cross-set-generator-content
-           {:state (:cross-set state)
+           {:state (generator-state state tab-ui :cross-set)
             :on-period-change (fn [value]
                                 (set-extra-generator-input!
                                  :cross-set :period value))
@@ -1562,7 +1567,7 @@
 
           :diamond
           [generators/diamond-generator-content
-           {:state (:diamond state)
+           {:state (generator-state state tab-ui :diamond)
             :on-factors-change (fn [value]
                                  (set-extra-generator-input!
                                   :diamond :factors value))

@@ -15,7 +15,8 @@
     (testing "missing tab UI falls back to defaults"
       (is (= :generator (:open-item (ui/active-ui db))))
       (is (true? (:scale-panel-open? (ui/active-ui db))))
-      (is (false? (:generator-modal-open? (ui/active-ui db)))))
+      (is (false? (:generator-modal-open? (ui/active-ui db))))
+      (is (nil? (:generator-preview (ui/active-ui db)))))
 
     (testing "updates only the active tab UI"
       (let [db* (-> db
@@ -35,6 +36,18 @@
         (let [db** (ui/remove-tab-ui db* 2)]
           (is (nil? (get-in db** [:editor :ui :tabs 2])))
           (is (= :generator (:open-item (ui/active-ui db**)))))))
+
+    (testing "generator preview state is per tab and clearable"
+      (let [db* (ui/set-generator-preview db :edo)
+            db** (-> db*
+                     (ui/set-tab-ui 2 {:generator-preview :cps})
+                     (assoc-in [:editor :active-tab-id] 2))
+            db*** (ui/clear-generator-preview-for db** 2)]
+        (is (= :edo (:generator-preview (ui/active-ui db*))))
+        (is (= :cps (:generator-preview (ui/active-ui db**))))
+        (is (nil? (:generator-preview (ui/active-ui db***))))
+        (is (= :edo (:generator-preview
+                     (ui/active-ui (assoc-in db*** [:editor :active-tab-id] 1)))))))
 
     (testing "new sessions start with default UI per tab"
       (is (= {1 ui/initial-tab-ui

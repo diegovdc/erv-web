@@ -178,126 +178,123 @@
         :scale-archive-open? false
         :add-step-modal-open? false
         :export-modal-open? false)
-       (tabs/update-document model/clear-generator-preview-flags))))
+       ui/clear-generator-preview)))
 
 (rf/reg-event-fx
  :editor/stop-generator-preview
  (fn [{:keys [db]} _]
-   (let [document (current-document db)]
-     (if (model/generator-preview? document)
-       (let [document* (model/clear-generator-preview-flags document)]
-         {:db (tabs/put-document db document*)
-          :fx [[:editor/sync-runtime document*]]})
+   (let [tab-ui (ui/active-ui db)]
+     (if (:generator-preview tab-ui)
+       {:db (ui/clear-generator-preview db)
+        :fx [[:editor/sync-runtime (current-document db)]]}
        {:db db}))))
 
 (rf/reg-event-fx
  :editor/preview-scale
  (fn [{:keys [db]} [_ generator-key scale-data]]
-   (let [document (model/set-generator-preview
-                   (current-document db)
-                   generator-key)]
-     {:db (tabs/put-document db document)
-      :fx [[:editor/set-runtime-scale scale-data]]})))
+   {:db (ui/set-generator-preview db generator-key)
+    :fx [[:editor/set-runtime-scale scale-data]]}))
 
 (rf/reg-event-db
  :editor/set-generator-result
  (fn [db [_ generator-key result error]]
    (let [document (current-document db)]
-     (tabs/put-document db
-               (-> document
-                   (assoc-in [generator-key :result] result)
-                   (assoc-in [generator-key :error] error)
-                   (assoc-in [generator-key :preview?] false))))))
+     (-> (tabs/put-document db
+                            (-> document
+                                (assoc-in [generator-key :result] result)
+                                (assoc-in [generator-key :error] error)))
+         ui/clear-generator-preview))))
 
 (rf/reg-event-db
  :editor/set-ratio-mos-results
  (fn [db [_ results selected-index error]]
    (let [document (current-document db)]
-     (tabs/put-document db
-               (-> document
-                   (assoc-in [:ratio-mos :results] results)
-                   (assoc-in [:ratio-mos :selected-index] selected-index)
-                   (assoc-in [:ratio-mos :error] error)
-                   (assoc-in [:ratio-mos :preview?] false))))))
+     (-> (tabs/put-document db
+                            (-> document
+                                (assoc-in [:ratio-mos :results] results)
+                                (assoc-in [:ratio-mos :selected-index] selected-index)
+                                (assoc-in [:ratio-mos :error] error)))
+         ui/clear-generator-preview))))
 
 (rf/reg-event-db
  :editor/set-edo-divisions
  (fn [db [_ value]]
    (let [document (current-document db)]
-     (tabs/put-document db
-               (-> document
-                   (assoc-in [:edo :divisions] value)
-                   (assoc-in [:edo :result] nil)
-                   (assoc-in [:edo :error] nil)
-                   (assoc-in [:edo :preview?] false))))))
+     (-> (tabs/put-document db
+                            (-> document
+                                (assoc-in [:edo :divisions] value)
+                                (assoc-in [:edo :result] nil)
+                                (assoc-in [:edo :error] nil)))
+         ui/clear-generator-preview))))
 
 (rf/reg-event-db
  :editor/set-edo-period
  (fn [db [_ value]]
    (let [document (current-document db)]
-     (tabs/put-document db
-               (-> document
-                   (assoc-in [:edo :period] value)
-                   (assoc-in [:edo :result] nil)
-                   (assoc-in [:edo :error] nil)
-                   (assoc-in [:edo :preview?] false))))))
+     (-> (tabs/put-document db
+                            (-> document
+                                (assoc-in [:edo :period] value)
+                                (assoc-in [:edo :result] nil)
+                                (assoc-in [:edo :error] nil)))
+         ui/clear-generator-preview))))
 
 (rf/reg-event-db
  :editor/set-ratio-mos-input
  (fn [db [_ key value]]
    (let [document (current-document db)]
-     (tabs/put-document db
-               (-> document
-                   (assoc-in [:ratio-mos key] value)
-                   (assoc-in [:ratio-mos :results] [])
-                   (assoc-in [:ratio-mos :selected-index] nil)
-                   (assoc-in [:ratio-mos :error] nil)
-                   (assoc-in [:ratio-mos :preview?] false))))))
+     (-> (tabs/put-document db
+                            (-> document
+                                (assoc-in [:ratio-mos key] value)
+                                (assoc-in [:ratio-mos :results] [])
+                                (assoc-in [:ratio-mos :selected-index] nil)
+                                (assoc-in [:ratio-mos :error] nil)))
+         ui/clear-generator-preview))))
 
 (rf/reg-event-db
  :editor/set-ratio-mos-selection
  (fn [db [_ index]]
    (let [document (current-document db)]
-     (tabs/put-document db
-               (-> document
-                   (assoc-in [:ratio-mos :selected-index] index)
-                   (assoc-in [:ratio-mos :error] nil)
-                   (assoc-in [:ratio-mos :preview?] false))))))
+     (-> (tabs/put-document db
+                            (-> document
+                                (assoc-in [:ratio-mos :selected-index] index)
+                                (assoc-in [:ratio-mos :error] nil)))
+         ui/clear-generator-preview))))
 
 (rf/reg-event-db
  :editor/set-extra-generator-input
  (fn [db [_ generator-key field value]]
    (let [document (current-document db)]
-     (tabs/put-document db
-               (-> document
-                   (assoc-in [generator-key field] value)
-                   (assoc-in [generator-key :result] nil)
-                   (assoc-in [generator-key :error] nil)
-                   (assoc-in [generator-key :preview?] false))))))
+     (-> (tabs/put-document db
+                            (-> document
+                                (assoc-in [generator-key field] value)
+                                (assoc-in [generator-key :result] nil)
+                                (assoc-in [generator-key :error] nil)))
+         ui/clear-generator-preview))))
 
 (rf/reg-event-db
  :editor/set-cps-input
  (fn [db [_ key value]]
    (let [document (current-document db)]
-     (tabs/put-document db
-               (-> document
-                   (assoc-in [:cps key] value)
-                   (assoc-in [:cps :result] nil)
-                   (assoc-in [:cps :error] nil)
-                   (assoc-in [:cps :preview?] false))))))
+     (-> (tabs/put-document db
+                            (-> document
+                                (assoc-in [:cps key] value)
+                                (assoc-in [:cps :result] nil)
+                                (assoc-in [:cps :error] nil)))
+         ui/clear-generator-preview))))
 
 (rf/reg-event-db
  :editor/set-cross-set-ratio
  (fn [db [_ index value]]
    (let [document (current-document db)]
-     (tabs/put-document db
-               (-> document
-                   (update-in [:cross-set :sets]
-                              (fn [sets]
-                                (assoc (vec sets) index value)))
-                   (assoc-in [:cross-set :result] nil)
-                   (assoc-in [:cross-set :error] nil)
-                   (assoc-in [:cross-set :preview?] false))))))
+     (-> (tabs/put-document
+          db
+          (-> document
+              (update-in [:cross-set :sets]
+                         (fn [sets]
+                           (assoc (vec sets) index value)))
+              (assoc-in [:cross-set :result] nil)
+              (assoc-in [:cross-set :error] nil)))
+         ui/clear-generator-preview))))
 
 (rf/reg-event-fx
  :editor/apply-generator-scale
@@ -309,7 +306,8 @@
                  assoc
                  :generator-modal-open? false
                  :meru-favorites-open? false
-                 :scale-archive-open? false))
+                 :scale-archive-open? false)
+                ui/clear-generator-preview)
          db (if clear-steps?
               (ui/assoc-active-ui-in db [:open-item] :generator)
               db)]
@@ -322,26 +320,27 @@
  :editor/add-cross-set
  (fn [db _]
    (let [document (current-document db)]
-     (tabs/put-document db
-               (-> document
-                   (update-in [:cross-set :sets] #(conj % ""))
-                   (assoc-in [:cross-set :result] nil)
-                   (assoc-in [:cross-set :error] nil)
-                   (assoc-in [:cross-set :preview?] false))))))
+     (-> (tabs/put-document db
+                            (-> document
+                                (update-in [:cross-set :sets] #(conj % ""))
+                                (assoc-in [:cross-set :result] nil)
+                                (assoc-in [:cross-set :error] nil)))
+         ui/clear-generator-preview))))
 
 (rf/reg-event-db
  :editor/remove-cross-set
  (fn [db [_ index]]
    (let [document (current-document db)]
-     (tabs/put-document db
-               (-> document
-                   (update-in [:cross-set :sets]
-                              (fn [sets]
-                                (vec (concat (take index sets)
-                                             (drop (inc index) sets)))))
-                   (assoc-in [:cross-set :result] nil)
-                   (assoc-in [:cross-set :error] nil)
-                   (assoc-in [:cross-set :preview?] false))))))
+     (-> (tabs/put-document
+          db
+          (-> document
+              (update-in [:cross-set :sets]
+                         (fn [sets]
+                           (vec (concat (take index sets)
+                                        (drop (inc index) sets)))))
+              (assoc-in [:cross-set :result] nil)
+              (assoc-in [:cross-set :error] nil)))
+         ui/clear-generator-preview))))
 
 (rf/reg-event-db
  :editor/set-step-fields
@@ -665,23 +664,28 @@
 (rf/reg-event-fx
  :editor/switch-tab
  (fn [{:keys [db]} [_ id]]
-   (let [result (tabs/switch-tab (current-tabs db)
+   (let [current-id (current-active-tab-id db)
+         result (tabs/switch-tab (current-tabs db)
                                  (current-active-tab-id db)
                                  id)]
      (if result
        {:db (-> db
-                (assoc-in [:editor :active-tab-id] (:active-tab-id result)))
+                (assoc-in [:editor :active-tab-id] (:active-tab-id result))
+                (ui/clear-generator-preview-for current-id)
+                (ui/clear-generator-preview-for (:active-tab-id result)))
         :fx [[:editor/sync-runtime (:document result)]]}
        {:db db}))))
 
 (rf/reg-event-fx
  :editor/add-tab
  (fn [{:keys [db]} _]
-   (let [result (tabs/add-tab (current-tabs db))]
+   (let [current-id (current-active-tab-id db)
+         result (tabs/add-tab (current-tabs db))]
      {:db (-> db
               (assoc-in [:editor :tabs] (:tabs result))
               (assoc-in [:editor :active-tab-id] (:active-tab-id result))
-              (ui/set-tab-ui (:active-tab-id result) ui/initial-tab-ui))
+              (ui/set-tab-ui (:active-tab-id result) ui/initial-tab-ui)
+              (ui/clear-generator-preview-for current-id))
       :fx [[:editor/sync-runtime (:document result)]]})))
 
 (rf/reg-event-fx
@@ -692,7 +696,8 @@
      {:db (-> db
               (assoc-in [:editor :tabs] (:tabs result))
               (assoc-in [:editor :active-tab-id] (:active-tab-id result))
-              (ui/remove-tab-ui (current-active-tab-id db)))
+              (ui/remove-tab-ui (current-active-tab-id db))
+              (ui/clear-generator-preview-for (:active-tab-id result)))
       :fx [[:editor/sync-runtime (:document result)]]}
      {:db db})))
 
@@ -703,7 +708,8 @@
                                           (current-active-tab-id db)
                                           state)]
      {:db (-> db
-              (assoc-in [:editor :tabs] (:tabs result)))
+              (assoc-in [:editor :tabs] (:tabs result))
+              ui/clear-generator-preview)
       :fx [[:editor/sync-runtime (:document result)]]}
      {:db db})))
 

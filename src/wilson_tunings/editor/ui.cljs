@@ -62,3 +62,17 @@
     (assoc-in db
               [:editor :ui :tabs tab-id]
               (apply update-in tab-ui path f args))))
+
+(defn set-generator-preview
+  [db generator-key]
+  (assoc-active-ui-in db [:generator-preview] generator-key))
+
+(defn clear-generator-preview
+  [db]
+  (set-generator-preview db nil))
+
+(defn clear-generator-preview-for
+  [db tab-id]
+  (if (contains? (get-in db [:editor :ui :tabs]) tab-id)
+    (assoc-in db [:editor :ui :tabs tab-id :generator-preview] nil)
+    db))
