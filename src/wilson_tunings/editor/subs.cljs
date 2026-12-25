@@ -1,7 +1,7 @@
 (ns wilson-tunings.editor.subs
   (:require
    [re-frame.core :as rf]
-   [wilson-tunings.editor.model :as model]))
+   [wilson-tunings.editor.tabs :as tabs]))
 
 (rf/reg-sub
  :editor/share-dialog-open?
@@ -63,10 +63,22 @@
  :editor/session
  (fn [db _]
    (or (get-in db [:editor :session])
-       model/initial-session-state)))
+       tabs/initial-session)))
+
+(rf/reg-sub
+ :editor/tabs
+ (fn [db _]
+   (or (get-in db [:editor :tabs])
+       tabs/initial-tabs)))
+
+(rf/reg-sub
+ :editor/active-tab-id
+ (fn [db _]
+   (or (get-in db [:editor :active-tab-id])
+       tabs/initial-active-tab-id)))
 
 (rf/reg-sub
  :editor/document
  (fn [db _]
-   (or (get-in db [:editor :document])
-       model/initial-tab-state)))
+   (tabs/active-tab (get-in db [:editor :tabs])
+                    (get-in db [:editor :active-tab-id]))))

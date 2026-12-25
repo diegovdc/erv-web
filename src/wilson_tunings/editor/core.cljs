@@ -68,12 +68,12 @@
     ratio))
 
 (defn- switch-tab!
-  [index]
-  (rf/dispatch [:editor/switch-tab index @editor-state]))
+  [id]
+  (rf/dispatch [:editor/switch-tab id]))
 
 (defn- add-tab!
   []
-  (rf/dispatch [:editor/add-tab @editor-state]))
+  (rf/dispatch [:editor/add-tab]))
 
 (defn- delete-current-tab!
   []
@@ -81,7 +81,7 @@
 
 (defn- load-scale-state!
   [state]
-  (rf/dispatch [:editor/load-scale-state state @editor-state]))
+  (rf/dispatch [:editor/load-scale-state state]))
 
 (defn- load-session-data!
   [session-data]
@@ -89,11 +89,11 @@
 
 (defn- save-scale-entry!
   [name description]
-  (rf/dispatch [:editor/save-scale-entry name description @editor-state]))
+  (rf/dispatch [:editor/save-scale-entry name description]))
 
 (defn- save-session-entry!
   [name description]
-  (rf/dispatch [:editor/save-session-entry name description @editor-state]))
+  (rf/dispatch [:editor/save-session-entry name description]))
 
 (defn- delete-scale-entry!
   [entry]
@@ -1957,8 +1957,8 @@
 (defn- session-header
   []
   (let [session @(rf/subscribe [:editor/session])
-        {:keys [tabs active-tab]} session
-        tabs (vec (or tabs []))
+        tabs (vec (or @(rf/subscribe [:editor/tabs]) []))
+        active-tab-id @(rf/subscribe [:editor/active-tab-id])
         name (or (:name @editor-state) "")
         tab-count (count tabs)]
     [:div {:style {:display "flex"
@@ -1977,14 +1977,14 @@
              :style {:display "flex"
                      :gap 4
                      :flex-wrap "wrap"}}
-       (for [index (range tab-count)]
-         (let [active? (= index active-tab)]
-           ^{:key index}
+       (for [[index tab] (map-indexed vector tabs)]
+         (let [active? (= (:id tab) active-tab-id)]
+           ^{:key (:id tab)}
            [:button {:type "button"
                      :role "tab"
                      :title (str "Switch to tab " (inc index))
                      :aria-selected active?
-                     :on-click (fn [_] (switch-tab! index))
+                     :on-click (fn [_] (switch-tab! (:id tab)))
                      :style {:min-width 28
                              :padding "4px 8px"
                              :border "1px solid #999"

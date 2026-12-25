@@ -1,28 +1,29 @@
 (ns wilson-tunings.editor.events
   (:require
    [clojure.string :as str]
-   [re-frame.core :as rf]
+   [wilson-tunings.editor.event-registration :as event-registration]
    [wilson-tunings.editor.model :as model]
-   [wilson-tunings.editor.session :as session]))
+   [wilson-tunings.editor.session :as session]
+   [wilson-tunings.editor.tabs :as tabs]))
 
 (defn- current-document
   [db]
   (or (get-in db [:editor :document])
       model/initial-tab-state))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/open-generator
  (fn [db _]
    (assoc-in db [:editor :document :generator-modal-open?] true)))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/open-meru-favorites
  (fn [db _]
    (-> db
        (assoc-in [:editor :document :generator-modal-open?] false)
        (assoc-in [:editor :document :meru-favorites-open?] true))))
 
-(rf/reg-event-fx
+(event-registration/reg-editor-event-fx
  :editor/close-meru-favorites
  (fn [{:keys [db]} _]
    (let [document (assoc-in (current-document db)
@@ -30,7 +31,7 @@
      {:db (assoc-in db [:editor :document] document)
       :fx [[:editor/sync-runtime document]]})))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/open-scale-archive
  (fn [db _]
    (-> db
@@ -38,7 +39,7 @@
        (assoc-in [:editor :document :meru-favorites-open?] false)
        (assoc-in [:editor :document :scale-archive-open?] true))))
 
-(rf/reg-event-fx
+(event-registration/reg-editor-event-fx
  :editor/close-scale-archive
  (fn [{:keys [db]} _]
    (let [document (assoc-in (current-document db)
@@ -46,48 +47,48 @@
      {:db (assoc-in db [:editor :document] document)
       :fx [[:editor/sync-runtime document]]})))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/toggle-open-item
  (fn [db [_ item]]
    (update-in db [:editor :document :open-item]
               (fn [current]
                 (when-not (= current item) item)))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/open-add-step-modal
  (fn [db _]
    (assoc-in db [:editor :document :add-step-modal-open?] true)))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/close-add-step-modal
  (fn [db _]
    (assoc-in db [:editor :document :add-step-modal-open?] false)))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/close-generator-modal
  (fn [db _]
    (assoc-in db [:editor :document :generator-modal-open?] false)))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/open-export-modal
  (fn [db [_ export]]
    (-> db
        (assoc-in [:editor :document :export-modal-open?] true)
        (assoc-in [:editor :document :export] export))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/close-export-modal
  (fn [db _]
    (assoc-in db [:editor :document :export-modal-open?] false)))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-export-field
  (fn [db [_ key value]]
    (-> db
        (assoc-in [:editor :document :export key] value)
        (assoc-in [:editor :document :export :error] nil))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-export-format
  (fn [db [_ format]]
    (-> db
@@ -95,7 +96,7 @@
        (assoc-in [:editor :document :export :warning] nil)
        (assoc-in [:editor :document :export :error] nil))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-export-warning
  (fn [db [_ warning]]
    (let [document (current-document db)]
@@ -104,12 +105,12 @@
                    (assoc-in [:export :warning] warning)
                    (assoc-in [:export :error] nil))))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-export-error
  (fn [db [_ error]]
    (assoc-in db [:editor :document :export :error] error)))
 
-(rf/reg-event-fx
+(event-registration/reg-editor-event-fx
  :editor/add-normalize-step
  (fn [{:keys [db]} _]
    (let [document (current-document db)]
@@ -123,43 +124,43 @@
                       [:editor :document :export :error]
                       "Apply the current transformation step before adding normalization.")}))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-name
  (fn [db [_ name]]
    (assoc-in db [:editor :document :name] name)))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-generator-type
  (fn [db [_ generator-type]]
    (assoc-in db [:editor :document :generator-type] generator-type)))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/toggle-scale-panel
  (fn [db _]
    (update-in db [:editor :document :scale-panel-open?] not)))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-visualizer
  (fn [db [_ visualizer]]
    (assoc-in db [:editor :document :visualizer] visualizer)))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-coords-mode
  (fn [db [_ mode]]
    (assoc-in db [:editor :document :lattice/coords-mode] mode)))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-source-tuning
  (fn [db [_ enabled?]]
    (assoc-in db [:editor :document :visualizer/source-tuning?] enabled?)))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-hide-virtual-node-labels
  (fn [db [_ hidden?]]
    (assoc-in db [:editor :document :lattice/hide-virtual-node-labels?]
              hidden?)))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/toggle-custom-edge
  (fn [db [_ interval checked?]]
    (update-in db [:editor :document :lattice/custom-edges]
@@ -169,7 +170,7 @@
                     (conj edges interval)
                     (disj edges interval)))))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/close-overlays
  (fn [db _]
    (update-in db [:editor :document]
@@ -182,7 +183,7 @@
                            :export-modal-open? false)
                     model/clear-generator-preview-flags)))))
 
-(rf/reg-event-fx
+(event-registration/reg-editor-event-fx
  :editor/stop-generator-preview
  (fn [{:keys [db]} _]
    (let [document (current-document db)]
@@ -192,7 +193,7 @@
           :fx [[:editor/sync-runtime document*]]})
        {:db db}))))
 
-(rf/reg-event-fx
+(event-registration/reg-editor-event-fx
  :editor/preview-scale
  (fn [{:keys [db]} [_ generator-key scale-data]]
    (let [document (model/set-generator-preview
@@ -201,7 +202,7 @@
      {:db (assoc-in db [:editor :document] document)
       :fx [[:editor/set-runtime-scale scale-data]]})))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-generator-result
  (fn [db [_ generator-key result error]]
    (let [document (current-document db)]
@@ -211,7 +212,7 @@
                    (assoc-in [generator-key :error] error)
                    (assoc-in [generator-key :preview?] false))))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-ratio-mos-results
  (fn [db [_ results selected-index error]]
    (let [document (current-document db)]
@@ -222,7 +223,7 @@
                    (assoc-in [:ratio-mos :error] error)
                    (assoc-in [:ratio-mos :preview?] false))))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-edo-divisions
  (fn [db [_ value]]
    (let [document (current-document db)]
@@ -233,7 +234,7 @@
                    (assoc-in [:edo :error] nil)
                    (assoc-in [:edo :preview?] false))))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-edo-period
  (fn [db [_ value]]
    (let [document (current-document db)]
@@ -244,7 +245,7 @@
                    (assoc-in [:edo :error] nil)
                    (assoc-in [:edo :preview?] false))))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-ratio-mos-input
  (fn [db [_ key value]]
    (let [document (current-document db)]
@@ -256,7 +257,7 @@
                    (assoc-in [:ratio-mos :error] nil)
                    (assoc-in [:ratio-mos :preview?] false))))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-ratio-mos-selection
  (fn [db [_ index]]
    (let [document (current-document db)]
@@ -266,7 +267,7 @@
                    (assoc-in [:ratio-mos :error] nil)
                    (assoc-in [:ratio-mos :preview?] false))))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-extra-generator-input
  (fn [db [_ generator-key field value]]
    (let [document (current-document db)]
@@ -277,7 +278,7 @@
                    (assoc-in [generator-key :error] nil)
                    (assoc-in [generator-key :preview?] false))))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-cps-input
  (fn [db [_ key value]]
    (let [document (current-document db)]
@@ -288,7 +289,7 @@
                    (assoc-in [:cps :error] nil)
                    (assoc-in [:cps :preview?] false))))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-cross-set-ratio
  (fn [db [_ index value]]
    (let [document (current-document db)]
@@ -301,7 +302,7 @@
                    (assoc-in [:cross-set :error] nil)
                    (assoc-in [:cross-set :preview?] false))))))
 
-(rf/reg-event-fx
+(event-registration/reg-editor-event-fx
  :editor/apply-generator-scale
  (fn [{:keys [db]} [_ document sync-runtime? runtime-scale-data]]
    {:db (assoc-in db [:editor :document] document)
@@ -309,7 +310,7 @@
           [[:editor/set-runtime-scale runtime-scale-data]]
           [])}))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/add-cross-set
  (fn [db _]
    (let [document (current-document db)]
@@ -320,7 +321,7 @@
                    (assoc-in [:cross-set :error] nil)
                    (assoc-in [:cross-set :preview?] false))))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/remove-cross-set
  (fn [db [_ index]]
    (let [document (current-document db)]
@@ -334,7 +335,7 @@
                    (assoc-in [:cross-set :error] nil)
                    (assoc-in [:cross-set :preview?] false))))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-step-fields
  (fn [db [_ id fields]]
    (let [document (current-document db)]
@@ -345,21 +346,21 @@
                 (fn [step]
                   (merge step fields {:error nil})))))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/add-step
  (fn [db [_ type]]
    (let [document (current-document db)]
      (assoc-in db [:editor :document]
                (model/add-step document type)))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-step-generator
  (fn [db [_ id generator]]
    (let [document (current-document db)]
      (assoc-in db [:editor :document]
                (model/set-step-generator document id generator)))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-step-pattern
  (fn [db [_ id pattern-index]]
    (let [document (current-document db)]
@@ -373,7 +374,7 @@
                           :pattern-index pattern-index
                           :error nil))))))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-step-workflow
  (fn [db [_ id workflow]]
    (let [document (current-document db)]
@@ -387,7 +388,7 @@
                           :workflow workflow
                           :error nil))))))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-step-marwa-sequence-index
  (fn [db [_ id sequence-index]]
    (let [document (current-document db)]
@@ -401,7 +402,7 @@
                              :error nil)
                       model/refresh-marwa-permutations)))))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-step-remove-unisons
  (fn [db [_ id remove-unisons?]]
    (let [document (current-document db)]
@@ -415,7 +416,7 @@
                              :error nil)
                       model/refresh-marwa-permutations)))))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-step-error
  (fn [db [_ id error]]
    (let [document (current-document db)]
@@ -426,7 +427,7 @@
                 (fn [step]
                   (assoc step :error error)))))))
 
-(rf/reg-event-fx
+(event-registration/reg-editor-event-fx
  :editor/set-step-chain
  (fn [{:keys [db]} [_ steps scale-data open-item sync-runtime?]]
    (let [document (-> (current-document db)
@@ -438,21 +439,21 @@
             [[:editor/set-runtime-scale scale-data]]
             [])})))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/open-share-dialog
  (fn [db _]
    (-> db
        (assoc-in [:editor :ui :share-dialog-open?] true)
        (assoc-in [:editor :ui :share-requests] {}))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/close-share-dialog
  (fn [db _]
    (-> db
        (assoc-in [:editor :ui :share-dialog-open?] false)
        (assoc-in [:editor :ui :share-requests] {}))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/share-request-started
  (fn [db [_ kind token]]
    (update-in db
@@ -461,7 +462,7 @@
               kind
               token)))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/share-request-succeeded
  (fn [db [_ kind token url]]
    (update-in db
@@ -471,7 +472,7 @@
               token
               url)))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/share-request-failed
  (fn [db [_ kind token message]]
    (update-in db
@@ -484,7 +485,7 @@
 (def default-scale-explorer-filters
   {:size "" :text "" :rational :any})
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/open-scale-explorer
  (fn [db _]
    (-> db
@@ -494,12 +495,12 @@
        (assoc-in [:editor :ui :scale-explorer-page] 0)
        (assoc-in [:editor :ui :collection-export-status] nil))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/close-scale-explorer
  (fn [db _]
    (assoc-in db [:editor :ui :scale-library-open?] false)))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-scale-explorer-filter
  (fn [db [_ key value]]
    (let [filters (or (get-in db [:editor :ui :scale-explorer-filters])
@@ -509,27 +510,27 @@
                    (assoc filters key value))
          (assoc-in [:editor :ui :scale-explorer-page] 0)))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-scale-explorer-page
  (fn [db [_ page]]
    (assoc-in db [:editor :ui :scale-explorer-page] page)))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/open-session-library
  (fn [db _]
    (assoc-in db [:editor :ui :session-library-open?] true)))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/close-session-library
  (fn [db _]
    (assoc-in db [:editor :ui :session-library-open?] false)))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-collection-export-status
  (fn [db [_ status]]
    (assoc-in db [:editor :ui :collection-export-status] status)))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/open-scale-save-dialog
  (fn [db [_ description]]
    (assoc-in db [:editor :ui :scale-save-dialog]
@@ -537,31 +538,31 @@
               :error nil
               :confirm? false})))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/close-scale-save-dialog
  (fn [db _]
    (assoc-in db [:editor :ui :scale-save-dialog] nil)))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-scale-save-description
  (fn [db [_ description]]
    (assoc-in db [:editor :ui :scale-save-dialog :description] description)))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/fail-scale-save
  (fn [db [_ message]]
    (-> db
        (assoc-in [:editor :ui :scale-save-dialog :error] message)
        (assoc-in [:editor :ui :scale-save-dialog :confirm?] false))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/confirm-scale-save
  (fn [db _]
    (-> db
        (assoc-in [:editor :ui :scale-save-dialog :confirm?] true)
        (assoc-in [:editor :ui :scale-save-dialog :error] nil))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/open-session-save-dialog
  (fn [db [_ name description]]
    (assoc-in db [:editor :ui :session-save-dialog]
@@ -570,60 +571,60 @@
               :error nil
               :confirm? false})))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/close-session-save-dialog
  (fn [db _]
    (assoc-in db [:editor :ui :session-save-dialog] nil)))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-session-save-name
  (fn [db [_ name]]
    (assoc-in db [:editor :ui :session-save-dialog :name] name)))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/set-session-save-description
  (fn [db [_ description]]
    (assoc-in db [:editor :ui :session-save-dialog :description] description)))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/fail-session-save
  (fn [db [_ message]]
    (-> db
        (assoc-in [:editor :ui :session-save-dialog :error] message)
        (assoc-in [:editor :ui :session-save-dialog :confirm?] false))))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/confirm-session-save
  (fn [db _]
    (-> db
        (assoc-in [:editor :ui :session-save-dialog :confirm?] true)
        (assoc-in [:editor :ui :session-save-dialog :error] nil))))
 
-(rf/reg-event-fx
+(event-registration/reg-editor-event-fx
  :editor/load-libraries
  (fn [_ _]
    {:fx [[:editor/read-libraries]]}))
 
-(rf/reg-event-db
+(event-registration/reg-editor-event-db
  :editor/libraries-loaded
  (fn [db [_ scale-library session-library]]
    (-> db
        (assoc-in [:editor :resources :scale-library] scale-library)
        (assoc-in [:editor :resources :session-library] session-library))))
 
-(rf/reg-event-fx
+(event-registration/reg-editor-event-fx
  :editor/replace-scale-library
  (fn [{:keys [db]} [_ entries]]
    {:db (assoc-in db [:editor :resources :scale-library] entries)
     :fx [[:editor/persist-scale-library entries]]}))
 
-(rf/reg-event-fx
+(event-registration/reg-editor-event-fx
  :editor/replace-session-library
  (fn [{:keys [db]} [_ entries]]
    {:db (assoc-in db [:editor :resources :session-library] entries)
     :fx [[:editor/persist-session-library entries]]}))
 
-(rf/reg-event-fx
+(event-registration/reg-editor-event-fx
  :editor/delete-scale-entry
  (fn [{:keys [db]} [_ entry]]
    (let [entries (model/remove-entry
@@ -632,7 +633,7 @@
      {:db (assoc-in db [:editor :resources :scale-library] entries)
       :fx [[:editor/persist-scale-library entries]]})))
 
-(rf/reg-event-fx
+(event-registration/reg-editor-event-fx
  :editor/delete-session-entry
  (fn [{:keys [db]} [_ entry]]
    (let [entries (model/remove-entry
@@ -644,108 +645,128 @@
 (defn- current-session
   [db]
   (or (get-in db [:editor :session])
-      model/initial-session-state))
+      tabs/initial-session))
 
-(rf/reg-event-fx
+(defn- current-tabs
+  [db]
+  (or (get-in db [:editor :tabs])
+      tabs/initial-tabs))
+
+(defn- current-active-tab-id
+  [db]
+  (get-in db [:editor :active-tab-id]))
+
+(event-registration/reg-editor-event-fx
  :editor/switch-tab
- (fn [{:keys [db]} [_ index current-doc]]
-   (let [result (model/switch-tab (current-session db)
-                                  current-doc
-                                  index)]
+ (fn [{:keys [db]} [_ id]]
+   (let [result (tabs/switch-tab (current-tabs db)
+                                 (current-active-tab-id db)
+                                 id)]
      (if result
        {:db (-> db
-                (assoc-in [:editor :session] (:session result))
-                (assoc-in [:editor :document] (:current result)))
-        :fx [[:editor/sync-runtime (:current result)]]}
+                (assoc-in [:editor :active-tab-id] (:active-tab-id result))
+                (assoc-in [:editor :document] (:document result)))
+        :fx [[:editor/sync-runtime (:document result)]]}
        {:db db}))))
 
-(rf/reg-event-fx
+(event-registration/reg-editor-event-fx
  :editor/add-tab
- (fn [{:keys [db]} [_ current-doc]]
-   (let [result (model/add-tab (current-session db) current-doc)]
+ (fn [{:keys [db]} _]
+   (let [result (tabs/add-tab (current-tabs db))]
      {:db (-> db
-              (assoc-in [:editor :session] (:session result))
-              (assoc-in [:editor :document] (:current result)))
-      :fx [[:editor/sync-runtime (:current result)]]})))
+              (assoc-in [:editor :tabs] (:tabs result))
+              (assoc-in [:editor :active-tab-id] (:active-tab-id result))
+              (assoc-in [:editor :document] (:document result)))
+      :fx [[:editor/sync-runtime (:document result)]]})))
 
-(rf/reg-event-fx
+(event-registration/reg-editor-event-fx
  :editor/delete-tab
  (fn [{:keys [db]} _]
-   (if-let [result (model/delete-current-tab (current-session db))]
+   (if-let [result (tabs/delete-current-tab (current-tabs db)
+                                            (current-active-tab-id db))]
      {:db (-> db
-              (assoc-in [:editor :session] (:session result))
-              (assoc-in [:editor :document] (:current result)))
-      :fx [[:editor/sync-runtime (:current result)]]}
+              (assoc-in [:editor :tabs] (:tabs result))
+              (assoc-in [:editor :active-tab-id] (:active-tab-id result))
+              (assoc-in [:editor :document] (:document result)))
+      :fx [[:editor/sync-runtime (:document result)]]}
      {:db db})))
 
-(rf/reg-event-fx
+(event-registration/reg-editor-event-fx
  :editor/load-scale-state
- (fn [{:keys [db]} [_ state current-doc]]
-   (let [{:keys [session current]}
-         (model/load-scale-state (current-session db)
-                                 current-doc
-                                 state)]
+ (fn [{:keys [db]} [_ state]]
+   (if-let [result (tabs/load-scale-state (current-tabs db)
+                                          (current-active-tab-id db)
+                                          state)]
      {:db (-> db
-              (assoc-in [:editor :session] session)
-              (assoc-in [:editor :document] current))
-      :fx [[:editor/sync-runtime current]]})))
+              (assoc-in [:editor :tabs] (:tabs result))
+              (assoc-in [:editor :document] (:document result)))
+      :fx [[:editor/sync-runtime (:document result)]]}
+     {:db db})))
 
-(rf/reg-event-fx
+(event-registration/reg-editor-event-fx
  :editor/load-session-data
  (fn [{:keys [db]} [_ session-data]]
-   (let [{:keys [session current]}
-         (model/load-session-data (current-session db) session-data)]
+   (let [loaded (tabs/load-session-data (current-session db) session-data)]
      {:db (-> db
-              (assoc-in [:editor :session] session)
-              (assoc-in [:editor :document] current))
-      :fx [[:editor/sync-runtime current]]})))
+              (assoc-in [:editor :session] (:session loaded))
+              (assoc-in [:editor :tabs] (:tabs loaded))
+              (assoc-in [:editor :active-tab-id] (:active-tab-id loaded))
+              (assoc-in [:editor :document] (:document loaded)))
+      :fx [[:editor/sync-runtime (:document loaded)]]})))
 
-(rf/reg-event-fx
+(event-registration/reg-editor-event-fx
  :editor/replace-with-shared-tab
  (fn [{:keys [db]} [_ state]]
-   (let [state* (model/snapshot-tab-state state)
-         session* (assoc (current-session db)
-                         :tabs [state*]
-                         :active-tab 0
-                         :session-name ""
-                         :session-description "")]
+   (let [loaded (tabs/load-session-data
+                 (current-session db)
+                 {:name ""
+                  :description ""
+                  :tabs [state]
+                  :active-tab 0})]
      {:db (-> db
-              (assoc-in [:editor :session] session*)
-              (assoc-in [:editor :document] state*))
-      :fx [[:editor/sync-runtime state*]]})))
+              (assoc-in [:editor :session] (:session loaded))
+              (assoc-in [:editor :tabs] (:tabs loaded))
+              (assoc-in [:editor :active-tab-id] (:active-tab-id loaded))
+              (assoc-in [:editor :document] (:document loaded)))
+      :fx [[:editor/sync-runtime (:document loaded)]]})))
 
-(rf/reg-event-fx
+(event-registration/reg-editor-event-fx
  :editor/save-scale-entry
- (fn [{:keys [db]} [_ name description current-doc]]
-   (let [{:keys [state session library]}
-         (model/save-scale-entry
-          current-doc
-          (current-session db)
-          (get-in db [:editor :resources :scale-library] [])
-          name
-          description)]
+ (fn [{:keys [db]} [_ name description]]
+   (let [active-id (current-active-tab-id db)
+         tab-list (tabs/set-active-document
+                   (current-tabs db) active-id (current-document db))
+         result (tabs/save-scale-entry
+                 tab-list
+                 active-id
+                 (get-in db [:editor :resources :scale-library] [])
+                 name
+                 description)]
      {:db (-> db
-              (assoc-in [:editor :session] session)
-              (assoc-in [:editor :document] state)
-              (assoc-in [:editor :resources :scale-library] library))
-      :fx [[:editor/persist-scale-library library]]})))
+              (assoc-in [:editor :tabs] (:tabs result))
+              (assoc-in [:editor :document] (:document result))
+              (assoc-in [:editor :resources :scale-library] (:library result)))
+      :fx [[:editor/persist-scale-library (:library result)]]})))
 
-(rf/reg-event-fx
+(event-registration/reg-editor-event-fx
  :editor/save-session-entry
- (fn [{:keys [db]} [_ name description current-doc]]
-   (let [{:keys [session library]}
-         (model/save-session-entry
-          current-doc
-          (current-session db)
-          (get-in db [:editor :resources :session-library] [])
-          name
-          description)]
+ (fn [{:keys [db]} [_ name description]]
+   (let [active-id (current-active-tab-id db)
+         tab-list (tabs/set-active-document
+                   (current-tabs db) active-id (current-document db))
+         result (tabs/save-session-entry
+                 (current-session db)
+                 tab-list
+                 active-id
+                 (get-in db [:editor :resources :session-library] [])
+                 name
+                 description)]
      {:db (-> db
-              (assoc-in [:editor :session] session)
-              (assoc-in [:editor :resources :session-library] library))
-      :fx [[:editor/persist-session-library library]]})))
+              (assoc-in [:editor :session] (:session result))
+              (assoc-in [:editor :resources :session-library] (:library result)))
+      :fx [[:editor/persist-session-library (:library result)]]})))
 
-(rf/reg-event-fx
+(event-registration/reg-editor-event-fx
  :editor/load-shared-link
  (fn [{:keys [db]} _]
    (let [session (current-session db)]
@@ -754,7 +775,7 @@
        {:db (assoc-in db [:editor :session :initialized?] true)
         :fx [[:editor/fetch-shared-link]]}))))
 
-(rf/reg-event-fx
+(event-registration/reg-editor-event-fx
  :editor/shared-link-loaded
  (fn [{:keys [db]} [_ kind payload name]]
    (let [data (when (string? payload)
@@ -774,22 +795,22 @@
          {:db db})
        {:db db}))))
 
-(rf/reg-event-fx
+(event-registration/reg-editor-event-fx
  :editor/copy-text
  (fn [_ [_ text]]
    {:fx [[:editor/copy-to-clipboard text]]}))
 
-(rf/reg-event-fx
+(event-registration/reg-editor-event-fx
  :editor/download-files
  (fn [_ [_ files]]
    {:fx [[:editor/download-file files]]}))
 
-(rf/reg-event-fx
+(event-registration/reg-editor-event-fx
  :editor/sync-current-runtime
  (fn [{:keys [db]} _]
    {:fx [[:editor/sync-runtime (current-document db)]]}))
 
-(rf/reg-event-fx
+(event-registration/reg-editor-event-fx
  :editor/generate-share-link
  (fn [{:keys [db]} [_ kind]]
    (let [document (current-document db)
@@ -808,8 +829,10 @@
                        :scale (session/encode-data
                                (model/snapshot-tab-state document))
                        :session (session/encode-data
-                                 (model/current-session-data
-                                  session document)))
+                                 (tabs/session-data
+                                  session
+                                  (current-tabs db)
+                                  (current-active-tab-id db))))
              token (str (random-uuid))]
          {:db (update-in db
                          [:editor :ui :share-requests]
