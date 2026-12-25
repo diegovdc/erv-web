@@ -127,6 +127,9 @@ build, use `npm run test:e2e:run`.
   Normalize scale can target a listed degree or a custom ratio/cents interval.
 - The Scale library modal is a Scale explorer with size, name/description, and
   rational filters plus pagination for saved scales.
+- The Scale explorer can export the saved collection as EDN or JSON, or as a
+  zip containing `.scl` and `.kbm` files. See
+  [Collection export format](#collection-export-format).
 - The scale ratios panel shows ratio values with their cents values: exact
   ratios use ratio strings, native ratios use decimal strings, and cents-only
   intervals show cents alone.
@@ -137,6 +140,33 @@ build, use `npm run test:e2e:run`.
   get a red outline. A played scale degree is highlighted once in every mode
   row, at the column where that degree lands in the mode; this updates the DOM
   directly without rerendering the editor.
+
+### Collection export format
+
+The scale explorer exports all saved scales, ignoring its current filters. The
+EDN and JSON files share this wrapper:
+
+```clojure
+{:format :erv-web/scale-collection
+ :version 1
+ :scales [...]}
+```
+
+Each scale follows the `erv.types/ScaleData` shape (`:meta` and `:scale`) and
+adds `:name`, `:description`, and `:rational?`. `:rational?` is true when every
+note's `:bounded-ratio` is an exact ratio.
+
+In EDN, exact ratios are written as EDN ratio literals, for example
+`:bounded-ratio 3/2`. Exact ratio fields also get string backup fields:
+`:erv/exact-bounded-ratio`, `:erv/exact-bounding-period`, and, when present,
+`:erv/exact-ratio`.
+
+In JSON, `:bounded-ratio` and `:bounding-period` are numbers. When the source
+value was exact, the same `:erv/exact-*` fields hold its exact string
+representation. Native ratios have no exact backup.
+
+The zip contains a `.scl` and a `.kbm` for each exportable scale. Scales
+without a `1/1` note or mapping degrees are skipped.
 
 ### Shared links and MongoDB
 

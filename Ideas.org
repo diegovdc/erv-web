@@ -110,9 +110,9 @@ Although I am still not completely clear about how this should work, the UI shou
 - [x] A user should be able to explore their collection of scales.
 - [x] A user should be able to save, load, and delete named sessions containing all open tabs.
 - [x] A user should be able to create independent editor tabs, switch between them, and delete the current tab.
-- [ ] A user should be able to export their collection of scales.
-  - [ ] edn and json formats
-  - [ ] zip with .scl and .kbm files
+- [x] A user should be able to export their collection of scales.
+  - [x] edn and json formats
+  - [x] zip with .scl and .kbm files
 - [x] A user should be able to export the current scale
   
   

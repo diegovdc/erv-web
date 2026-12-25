@@ -22,6 +22,7 @@
    [wilson-tunings.player :as player]
    [wilson-tunings.runtime :as runtime]
    [wilson-tunings.scale-archive :as scale-archive]
+   [wilson-tunings.scale-collection-export :as collection-export]
    [wilson-tunings.scale-explorer :as scale-explorer]
    [wilson-tunings.scale-preview :as scale-preview]
    [wilson-tunings.utils :refer [format]]
@@ -138,6 +139,7 @@
 
 (defonce scale-save-dialog (r/atom nil))
 (defonce scale-library-open? (r/atom false))
+(defonce collection-export-status (r/atom nil))
 (defonce scale-explorer-filters
   (r/atom {:size "" :text "" :rational :any}))
 (defonce scale-explorer-page (r/atom 0))
@@ -418,6 +420,7 @@
   []
   (reset! scale-explorer-filters {:size "" :text "" :rational :any})
   (reset! scale-explorer-page 0)
+  (reset! collection-export-status nil)
   (reset! scale-library-open? true))
 
 (defn- load-session-entry!
@@ -3156,10 +3159,9 @@
              :frequency frequency
              :degrees degrees})))
 
-(defn- download-text!
-  [filename content]
-  (let [blob (js/Blob. #js [content] #js {:type "text/plain"})
-        url (js/URL.createObjectURL blob)
+(defn- download-blob!
+  [filename blob]
+  (let [url (js/URL.createObjectURL blob)
         link (js/document.createElement "a")]
     (set! (.-href link) url)
     (set! (.-download link) filename)
@@ -3167,6 +3169,14 @@
     (.click link)
     (.removeChild js/document.body link)
     (js/setTimeout (fn [] (js/URL.revokeObjectURL url)) 100)))
+
+(defn- download-text!
+  ([filename content]
+   (download-text! filename content "text/plain"))
+  ([filename content content-type]
+   (download-blob! filename
+                   (js/Blob. #js [content]
+                             #js {:type content-type}))))
 
 (defn- export-scale!
   []
@@ -3211,6 +3221,54 @@
                      [:export :error]
                      (str "Export failed: "
                           (or (.-message error) error))))))))))
+
+(defn- scale-count-label
+  [count]
+  (str count " scale" (when (not= 1 count) "s")))
+
+(defn- export-collection-edn!
+  []
+  (let [entries @scale-library
+        data (collection-export/collection-data entries)
+        count (count (:scales data))]
+    (download-text! collection-export/collection-edn-filename
+                    (collection-export/collection-edn entries)
+                    "application/edn;charset=utf-8")
+    (reset! collection-export-status
+            (if (zero? count)
+              "No saved scales were exported."
+              (str "Exported " (scale-count-label count) " as EDN.")))))
+
+(defn- export-collection-json!
+  []
+  (let [entries @scale-library
+        data (collection-export/collection-data entries)
+        count (count (:scales data))]
+    (download-text! collection-export/collection-json-filename
+                    (collection-export/collection-json entries)
+                    "application/json;charset=utf-8")
+    (reset! collection-export-status
+            (if (zero? count)
+              "No saved scales were exported."
+              (str "Exported " (scale-count-label count) " as JSON.")))))
+
+(defn- export-collection-zip!
+  []
+  (let [{:keys [files skipped bytes]}
+        (collection-export/collection-zip @scale-library)]
+    (if (empty? files)
+      (reset! collection-export-status
+              "No saved scales could be exported as .scl + .kbm. Include a 1/1 note and mapping degrees.")
+      (do
+        (download-blob! collection-export/collection-zip-filename
+                        (js/Blob. #js [bytes]
+                                  #js {:type "application/zip"}))
+        (reset! collection-export-status
+                (str "Exported "
+                     (scale-count-label (quot (count files) 2))
+                     " as .scl + .kbm."
+                     (when (seq skipped)
+                       (str " Skipped " (scale-count-label (count skipped)) "."))))))))
 
 (defn- focus-step!
   [id]
@@ -3598,6 +3656,39 @@
           "Browse your saved scales."]
          (if (seq entries)
            [:div
+            [:div {:data-testid "scale-explorer-export"
+                   :style {:margin-bottom 12
+                           :padding-bottom 12
+                           :border-bottom "1px solid #ddd"}}
+             [:h3 {:style {:margin "0 0 4px"
+                           :font-size 14}}
+              "Export collection"]
+             [:p {:style {:margin "0 0 8px"
+                          :font-size 12
+                          :color "#666"}}
+              "Download all saved scales, regardless of the filters above."]
+             [:div {:style {:display "flex"
+                            :gap 8
+                            :flex-wrap "wrap"}}
+              [:button {:type "button"
+                        :data-testid "scale-explorer-export-edn"
+                        :on-click (fn [_] (export-collection-edn!))}
+               "Export collection as EDN"]
+              [:button {:type "button"
+                        :data-testid "scale-explorer-export-json"
+                        :on-click (fn [_] (export-collection-json!))}
+               "Export collection as JSON"]
+              [:button {:type "button"
+                        :data-testid "scale-explorer-export-zip"
+                        :on-click (fn [_] (export-collection-zip!))}
+               "Download collection as .scl + .kbm zip"]]
+             (when @collection-export-status
+               [:p {:role "status"
+                    :data-testid "scale-explorer-export-status"
+                    :style {:margin "8px 0 0"
+                            :font-size 12
+                            :color "#555"}}
+                @collection-export-status])]
             [:div {:style {:display "flex"
                            :gap 8
                            :flex-wrap "wrap"

@@ -1,4 +1,6 @@
 const crypto = require('crypto');
+const fs = require('fs');
+const { strFromU8, unzipSync } = require('fflate');
 const { test, expect } = require('./fixtures');
 const {
   openEditor,
@@ -552,4 +554,97 @@ test('Scale explorer filters saved scales by size, text, and rational status', a
     .toHaveCount(1);
   await expect(explorer.getByTestId('scale-library-entry-0'))
     .toContainText('JI Explorer');
+});
+
+test('Scale explorer exports the collection as EDN, JSON, and scl/kbm zip', async ({
+  page,
+}) => {
+  await useEdo(page, { divisions: 12, period: 1200 });
+  await page.getByLabel('Scale name').fill('EDO Collection');
+  await saveScale(page, 'Equal divisions');
+
+  await useCustomRatios(page, {
+    ratios: '1, 3/2, 5/4',
+    period: '2',
+  });
+  await page.getByLabel('Scale name').fill('JI Collection');
+  await saveScale(page, 'Just intervals');
+
+  const explorer = await openScaleLibrary(page);
+
+  const [ednDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    explorer.getByRole('button', {
+      name: 'Export collection as EDN',
+      exact: true,
+    }).click(),
+  ]);
+  expect(ednDownload.suggestedFilename()).toBe('erv-scale-collection.edn');
+  const ednText = await fs.promises.readFile(await ednDownload.path(), 'utf8');
+  expect(ednText).toContain(':format :erv-web/scale-collection');
+  expect(ednText).toContain('EDO Collection');
+  expect(ednText).toContain('JI Collection');
+  expect(ednText).toContain(':rational? false');
+  expect(ednText).toContain(':rational? true');
+  expect(ednText).toContain(':bounded-ratio 3/2');
+  expect(ednText).toContain(':erv/exact-bounded-ratio "3/2"');
+  expect(ednText).toContain(':erv/exact-ratio "3/2"');
+  await expect(explorer.getByTestId('scale-explorer-export-status'))
+    .toHaveText('Exported 2 scales as EDN.');
+
+  const [jsonDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    explorer.getByRole('button', {
+      name: 'Export collection as JSON',
+      exact: true,
+    }).click(),
+  ]);
+  expect(jsonDownload.suggestedFilename()).toBe('erv-scale-collection.json');
+  const jsonText = await fs.promises.readFile(
+    await jsonDownload.path(),
+    'utf8',
+  );
+  const collectionJson = JSON.parse(jsonText);
+  expect(collectionJson.format).toBe('erv-web/scale-collection');
+  expect(collectionJson.version).toBe(1);
+  expect(collectionJson.scales.map((scale) => scale.name))
+    .toEqual(['EDO Collection', 'JI Collection']);
+  expect(collectionJson.scales.map((scale) => scale['rational?']))
+    .toEqual([false, true]);
+  const exactNote = collectionJson.scales[1].scale.find(
+    (note) => note['erv/exact-bounded-ratio'] === '3/2',
+  );
+  expect(exactNote['bounded-ratio']).toBe(1.5);
+  expect(exactNote['bounding-period']).toBe(2);
+  expect(exactNote['erv/exact-bounding-period']).toBe('2');
+  expect(collectionJson.scales[0]['scale-data']).toBeUndefined();
+  expect(jsonText).toContain('"erv/exact-ratio": "3/2"');
+  await expect(explorer.getByTestId('scale-explorer-export-status'))
+    .toHaveText('Exported 2 scales as JSON.');
+
+  const [zipDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    explorer.getByRole('button', {
+      name: 'Download collection as .scl + .kbm zip',
+      exact: true,
+    }).click(),
+  ]);
+  expect(zipDownload.suggestedFilename())
+    .toBe('erv-scale-collection-scl-kbm.zip');
+  const zipBytes = new Uint8Array(
+    await fs.promises.readFile(await zipDownload.path()),
+  );
+  const zipped = unzipSync(zipBytes);
+  expect(Object.keys(zipped).sort()).toEqual([
+    'EDO Collection.kbm',
+    'EDO Collection.scl',
+    'JI Collection.kbm',
+    'JI Collection.scl',
+  ]);
+  expect(strFromU8(zipped['EDO Collection.scl']))
+    .toContain('! EDO Collection.scl');
+  expect(strFromU8(zipped['JI Collection.kbm']))
+    .toContain('! JI Collection.kbm');
+  await expect(explorer.getByTestId('scale-explorer-export-status'))
+    .toHaveText('Exported 2 scales as .scl + .kbm.');
 });

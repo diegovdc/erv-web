@@ -28,6 +28,7 @@
   "license": "MIT",
   "dependencies": {
     "color-blend": "^3.0.1",
+    "fflate": "^0.8.4",
     "lz-string": "^1.5.0",
     "mongodb": "^6.22.0",
     "p5": "^1.6.0",
