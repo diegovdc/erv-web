@@ -582,14 +582,6 @@
             (when (= id (:id step)) index))
           steps)))
 
-(defn- update-step!
-  [id f]
-  (document/update! update :steps
-         (fn [steps]
-           (mapv (fn [step]
-                   (if (= id (:id step)) (f step) step))
-                 steps))))
-
 (defn- note-cents
   [note]
   (or (:cents note)
@@ -803,39 +795,31 @@
 
 (defn- set-step-notes!
   [id notes]
-  (update-step! id
-                (fn [step]
-                  (assoc step :notes notes :error nil))))
+  (rf/dispatch [:editor/set-step-fields id {:notes notes}]))
 
 (defn- set-step-degrees!
   [id degrees]
-  (update-step! id
-                (fn [step]
-                  (assoc step :degrees degrees :error nil))))
+  (rf/dispatch [:editor/set-step-fields id {:degrees degrees}]))
 
 (defn- set-step-normalize-mode!
   [id mode]
-  (update-step! id
-                (fn [step]
-                  (assoc step :normalize-mode mode :error nil))))
+  (rf/dispatch [:editor/set-step-fields id {:normalize-mode mode}]))
 
 (defn- set-step-normalize-degree!
   [id index]
-  (update-step! id
-                (fn [step]
-                  (assoc step
-                         :normalize-mode :degree
-                         :normalize-degree index
-                         :error nil))))
+  (rf/dispatch
+   [:editor/set-step-fields
+    id
+    {:normalize-mode :degree
+     :normalize-degree index}]))
 
 (defn- set-step-normalize-custom!
   [id value]
-  (update-step! id
-                (fn [step]
-                  (assoc step
-                         :normalize-mode :custom
-                         :normalize-custom value
-                         :error nil))))
+  (rf/dispatch
+   [:editor/set-step-fields
+    id
+    {:normalize-mode :custom
+     :normalize-custom value}]))
 
 (defn- set-step-generator!
   [id generator]
@@ -862,83 +846,50 @@
 
 (defn- set-step-pattern!
   [id pattern-index]
-  (update-step! id
-                (fn [step]
-                  (model/compute-workflow-data
-                   (assoc step :pattern-index pattern-index :error nil)))))
+  (rf/dispatch [:editor/set-step-pattern id pattern-index]))
 
 (defn- set-step-workflow!
   [id workflow]
-  (update-step! id
-                (fn [step]
-                  (model/compute-workflow-data
-                   (assoc step :workflow workflow :error nil)))))
+  (rf/dispatch [:editor/set-step-workflow id workflow]))
 
 (defn- set-step-submos-type!
   [id submos-type]
-  (update-step! id
-                (fn [step]
-                  (assoc step
-                         :submos-type submos-type
-                         :submos-index nil
-                         :error nil))))
+  (rf/dispatch
+   [:editor/set-step-fields
+    id
+    {:submos-type submos-type
+     :submos-index nil}]))
 
 (defn- set-step-submos-index!
   [id submos-index]
-  (update-step! id
-                (fn [step]
-                  (assoc step :submos-index submos-index :error nil))))
-
-(defn- refresh-marwa-permutations
-  [step]
-  (let [sequence-data (model/selected-marwa-sequence step)
-        parent-pattern (model/step-parent-pattern step)
-        permutations (or (model/marwa-permutation-options
-                          parent-pattern
-                          sequence-data
-                          (:remove-unisons? step))
-                         [])]
-    (assoc step
-           :marwa-permutations permutations
-           :marwa-permutation-index nil)))
+  (rf/dispatch
+   [:editor/set-step-fields id {:submos-index submos-index}]))
 
 (defn- set-step-marwa-sequence-index!
   [id sequence-index]
-  (update-step! id
-                (fn [step]
-                  (-> step
-                      (assoc :marwa-sequence-index sequence-index
-                             :error nil)
-                      refresh-marwa-permutations))))
+  (rf/dispatch
+   [:editor/set-step-marwa-sequence-index id sequence-index]))
 
 (defn- set-step-marwa-permutation-index!
   [id permutation-index]
-  (update-step! id
-                (fn [step]
-                  (assoc step
-                         :marwa-permutation-index permutation-index
-                         :error nil))))
+  (rf/dispatch
+   [:editor/set-step-fields
+    id
+    {:marwa-permutation-index permutation-index}]))
 
 (defn- set-step-remove-unisons!
   [id remove-unisons?]
-  (update-step! id
-                (fn [step]
-                  (-> (assoc step
-                             :remove-unisons? remove-unisons?
-                             :error nil)
-                      refresh-marwa-permutations))))
+  (rf/dispatch
+   [:editor/set-step-remove-unisons id remove-unisons?]))
 
 (defn- set-step-rotation!
   [id rotation]
-  (update-step! id
-                (fn [step]
-                  (assoc step :rotation rotation :error nil))))
+  (rf/dispatch [:editor/set-step-fields id {:rotation rotation}]))
 
 (defn- set-step-degrees-rotation!
   [id rotation]
-  (update-step! id
-                (fn [step]
-                  (assoc step :degrees-rotation rotation :error nil))))
+  (rf/dispatch
+   [:editor/set-step-fields id {:degrees-rotation rotation}]))
 
 (defn- apply-generator-scale!
   [scale-data selected]
@@ -1219,9 +1170,7 @@
                 :else nil)]
     (if error
       (when step
-        (update-step! id
-                      (fn [step*]
-                        (assoc step* :error error))))
+        (rf/dispatch [:editor/set-step-error id error]))
       (let [result (:result transformed)
               result-scale-data (:scale-data result)
               old-count (some-> (get-in step [:result :scale-data]) :scale count)

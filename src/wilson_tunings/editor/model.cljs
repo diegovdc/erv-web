@@ -447,6 +447,27 @@
     (when (< index (count (:marwa-sequences step)))
       (nth (:marwa-sequences step) index))))
 
+(defn refresh-marwa-permutations
+  [step]
+  (let [sequence-data (selected-marwa-sequence step)
+        parent-pattern (step-parent-pattern step)
+        permutations (or (marwa-permutation-options
+                          parent-pattern
+                          sequence-data
+                          (:remove-unisons? step))
+                         [])]
+    (assoc step
+           :marwa-permutations permutations
+           :marwa-permutation-index nil)))
+
+(defn update-step-by-id
+  [state id f]
+  (update state :steps
+          (fn [steps]
+            (mapv (fn [step]
+                    (if (= id (:id step)) (f step) step))
+                  steps))))
+
 (defn step-selected-marwa-permutation
   [step]
   (when-let [index (:marwa-permutation-index step)]

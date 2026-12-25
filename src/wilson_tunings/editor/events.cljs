@@ -160,6 +160,84 @@
                     model/clear-generator-preview-flags)))))
 
 (rf/reg-event-db
+ :editor/set-step-fields
+ (fn [db [_ id fields]]
+   (let [document (current-document db)]
+     (assoc-in db [:editor :document]
+               (model/update-step-by-id
+                document
+                id
+                (fn [step]
+                  (merge step fields {:error nil})))))))
+
+(rf/reg-event-db
+ :editor/set-step-pattern
+ (fn [db [_ id pattern-index]]
+   (let [document (current-document db)]
+     (assoc-in db [:editor :document]
+               (model/update-step-by-id
+                document
+                id
+                (fn [step]
+                  (model/compute-workflow-data
+                   (assoc step
+                          :pattern-index pattern-index
+                          :error nil))))))))
+
+(rf/reg-event-db
+ :editor/set-step-workflow
+ (fn [db [_ id workflow]]
+   (let [document (current-document db)]
+     (assoc-in db [:editor :document]
+               (model/update-step-by-id
+                document
+                id
+                (fn [step]
+                  (model/compute-workflow-data
+                   (assoc step
+                          :workflow workflow
+                          :error nil))))))))
+
+(rf/reg-event-db
+ :editor/set-step-marwa-sequence-index
+ (fn [db [_ id sequence-index]]
+   (let [document (current-document db)]
+     (assoc-in db [:editor :document]
+               (model/update-step-by-id
+                document
+                id
+                (fn [step]
+                  (-> step
+                      (assoc :marwa-sequence-index sequence-index
+                             :error nil)
+                      model/refresh-marwa-permutations)))))))
+
+(rf/reg-event-db
+ :editor/set-step-remove-unisons
+ (fn [db [_ id remove-unisons?]]
+   (let [document (current-document db)]
+     (assoc-in db [:editor :document]
+               (model/update-step-by-id
+                document
+                id
+                (fn [step]
+                  (-> (assoc step
+                             :remove-unisons? remove-unisons?
+                             :error nil)
+                      model/refresh-marwa-permutations)))))))
+
+(rf/reg-event-db
+ :editor/set-step-error
+ (fn [db [_ id error]]
+   (let [document (current-document db)]
+     (assoc-in db [:editor :document]
+               (model/update-step-by-id
+                document
+                id
+                (fn [step]
+                  (assoc step :error error)))))))
+
+(rf/reg-event-db
  :editor/open-share-dialog
  (fn [db _]
    (-> db

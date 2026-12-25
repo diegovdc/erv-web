@@ -480,3 +480,14 @@
              (:error (model/step-transform
                       {:type :unknown}
                       input)))))))
+
+(deftest update-step-by-id-test
+  (testing "updates only the matching step"
+    (let [state {:steps [{:id 1 :notes "a"}
+                         {:id 2 :notes "b"}]}]
+      (is (= [{:id 1 :notes "x"}
+              {:id 2 :notes "b"}]
+             (:steps (model/update-step-by-id
+                      state 1 #(assoc % :notes "x")))))
+      (is (= state
+             (model/update-step-by-id state 99 identity))))))
