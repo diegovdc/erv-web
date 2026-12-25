@@ -131,6 +131,11 @@ build, use `npm run test:e2e:run`.
   without an exact ratio are displayed as cents only.
 - The visualizer selector includes a Pitch wheel + lattice mode. The pitch
   wheel is a compact inset in the top-left of the lattice view.
+- The Intervalic table visualizer shows each scale mode as a row and each
+  interval (in cents) as a cell. Intervals that appear in more than one column
+  get a red outline. A played scale degree is highlighted once in every mode
+  row, at the column where that degree lands in the mode; this updates the DOM
+  directly without rerendering the editor.
 
 ### Shared links and MongoDB
 

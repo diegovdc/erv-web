@@ -283,6 +283,7 @@ test('Lattice is disabled for non-ratio scales and enabled for ratio scales', as
   await expect(visualizer).toHaveValue('pitch-wheel');
   await expect(visualizer.locator('option[value="lattice"]')).toBeDisabled();
   await expect(visualizer.locator('option[value="both"]')).toBeDisabled();
+  await expect(visualizer.locator('option[value="intervalic-table"]')).toBeEnabled();
 
   await useCustomRatios(page);
   await expect(visualizer.locator('option[value="lattice"]')).toBeEnabled();
@@ -661,4 +662,56 @@ test('Pitch wheel and lattice can be viewed together', async ({ page }) => {
   await visualizer.selectOption('pitch-wheel');
   await expect(page.locator('#editor-lattice canvas')).toHaveCount(0);
   await expect(page.locator('#editor-pitch-wheel canvas')).toBeVisible();
+});
+
+test('Intervalic table marks repeated intervals and highlights played notes', async ({
+  page,
+}) => {
+  await useCustomRatios(page, {
+    ratios: '1, 9/8, 5/4, 11/8, 3/2, 5/3',
+    period: '2',
+  });
+  const visualizer = page.getByRole('combobox', {
+    name: 'Visualizer',
+    exact: true,
+  });
+  await visualizer.selectOption('intervalic-table');
+  const table = page.getByTestId('intervalic-table');
+  await expect(table).toBeVisible();
+  await expect(table.locator('.wt-intervalic-table tbody tr')).toHaveCount(6);
+  const repeated = table.locator('.wt-intervalic-cell.is-repeated');
+  await expect(repeated).toHaveCount(10);
+  const outline = await repeated.first().evaluate((cell) => {
+    const style = window.getComputedStyle(cell);
+    return {
+      style: style.outlineStyle,
+      width: style.outlineWidth,
+    };
+  });
+  expect(outline.style).toBe('solid');
+  expect(outline.width).not.toBe('0px');
+
+  await page.getByRole('button', { name: 'MIDI settings' }).click();
+  await page.locator('[data-wilson-modal]')
+    .getByRole('button', { name: 'Test note', exact: true })
+    .click();
+  const activeCells = await table.evaluate(async (root) => {
+    const deadline = performance.now() + 5000;
+    while (performance.now() < deadline) {
+      const cells = [...root.querySelectorAll('.wt-intervalic-cell.is-active')];
+      if (cells.length === 6) {
+        return cells.map((cell) => ({
+          mode: Number(cell.dataset.mode),
+          column: Number(cell.dataset.column),
+        }));
+      }
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    return [];
+  });
+  expect(activeCells
+    .sort((a, b) => a.mode - b.mode)
+    .map((cell) => cell.column)).toEqual([0, 5, 4, 3, 2, 1]);
+  await expect(table.locator('.wt-intervalic-cell.is-active'))
+    .toHaveCount(0, { timeout: 5000 });
 });

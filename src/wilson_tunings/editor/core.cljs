@@ -26,6 +26,7 @@
    [wilson-tunings.scale-preview :as scale-preview]
    [wilson-tunings.utils :refer [format]]
    [wilson-tunings.visualizers.lattice :as lattice-view]
+   [wilson-tunings.visualizers.intervalic-table :as intervalic-table]
    [wilson-tunings.visualizers.pitch-wheel :as pitch-wheel]))
 
 (def ^:private initial-editor-state
@@ -3901,9 +3902,9 @@
         ratio-based? (lattice-config/ratio-based-scale? scale-data)
         selected-visualizer (or (:visualizer state) :pitch-wheel)
         visualizer (if (and (lattice-visualizer? selected-visualizer)
-                            ratio-based?)
-                     selected-visualizer
-                     :pitch-wheel)
+                            (not ratio-based?))
+                     :pitch-wheel
+                     selected-visualizer)
         lattice-visible? (lattice-visualizer? visualizer)
         coords-mode (when lattice-visible?
                       (effective-lattice-coords-mode state scale-data))
@@ -3951,7 +3952,9 @@
             "Lattice"]
            [:option {:value "both"
                      :disabled (not ratio-based?)}
-            "Pitch wheel + lattice"]]]
+            "Pitch wheel + lattice"]
+           [:option {:value "intervalic-table"}
+            "Intervalic table"]]]
          (when lattice-visible?
            [:span {:style {:font-size 12
                            :color "#555"}}
@@ -4023,7 +4026,7 @@
                        :align-items "center"
                        :justify-content "center"}}
          lattice-element
-         [:div {:data-testid "pitch-wheel-inset"
+        [:div {:data-testid "pitch-wheel-inset"
                 :style {:position "absolute"
                         :top 8
                         :left 8
@@ -4039,6 +4042,10 @@
           [pitch-wheel/pitch-wheel-view
            {:scale-data scale-data
             :compact? true}]]]
+
+        (= visualizer :intervalic-table)
+        [intervalic-table/intervalic-table-view
+         {:scale-data scale-data}]
 
         :else
         [pitch-wheel/pitch-wheel-view {:scale-data scale-data}])]]))
