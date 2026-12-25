@@ -40,6 +40,7 @@
     :export-modal-open? false
     :export nil
     :visualizer :pitch-wheel
+    :visualizer/source-tuning? false
     :lattice/coords-mode :auto
     :lattice/custom-edges #{}
     :scale-panel-open? true
@@ -3615,12 +3616,16 @@
         :selected-visualizer (:visualizer state)
         :coords-mode (:lattice/coords-mode state)
         :custom-edges (:lattice/custom-edges state)
+        :source-tuning? (:visualizer/source-tuning? state)
         :on-visualizer-change (fn [visualizer]
                                 (swap! editor-state
                                        assoc :visualizer visualizer))
         :on-coords-mode-change (fn [mode]
                                  (swap! editor-state
                                         assoc :lattice/coords-mode mode))
+        :on-source-tuning-change (fn [enabled?]
+                                   (swap! editor-state
+                                          assoc :visualizer/source-tuning? enabled?))
         :on-toggle-custom-edge toggle-custom-edge!
         :on-open-generator open-generator-picker!}]
       (when (:scale-panel-open? state)

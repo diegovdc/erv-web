@@ -18,7 +18,7 @@
       period (assoc-in [:meta :period] period))))
 
 (defn- draw!
-  [scale-data text-type]
+  [scale-data text-type virtual-lines]
   (when (seq (:scale scale-data))
     (when-let [state* @wheel-state]
       (pitch-wheel/remove-all-played-ratios state*))
@@ -27,7 +27,8 @@
              {:id pitch-wheel-id
               :host host-id
               :scale-data (normalize-scale-data scale-data)
-              :text-type text-type}))))
+              :text-type text-type
+              :virtual-lines (vec (or virtual-lines []))}))))
 
 (defn- active-scale-matches?
   []
@@ -79,16 +80,20 @@
    {:component-did-mount
     (fn [this]
       (draw! (:scale-data (r/props this))
-             (:text-type (r/props this)))
+             (:text-type (r/props this))
+             (:virtual-lines (r/props this)))
       (runtime/register-visualizer! visualizer-adapter))
     :component-did-update
     (fn [this old-argv _old-state _old-snapshot]
       (let [old-props (first old-argv)
             new-props (r/props this)]
         (when (or (not= (:scale-data old-props) (:scale-data new-props))
-                  (not= (:text-type old-props) (:text-type new-props)))
+                  (not= (:text-type old-props) (:text-type new-props))
+                  (not= (:virtual-lines old-props)
+                        (:virtual-lines new-props)))
           (draw! (:scale-data new-props)
-                 (:text-type new-props)))))
+                 (:text-type new-props)
+                 (:virtual-lines new-props)))))
     :component-will-unmount
     (fn []
       (runtime/unregister-visualizer! visualizer-id)

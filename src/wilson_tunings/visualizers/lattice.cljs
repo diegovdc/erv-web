@@ -35,8 +35,13 @@
         (and (= (exact/->native period)
                 (exact/->native (lattice-config/scale-period scale-data)))
              (lattice-config/ratio-based-scale? scale-data)
-             (= (ratio-set period (map :bounded-ratio (:scale scale-data)))
-                (ratio-set period (map :ratio (:data state)))))))))
+             (let [active-ratios
+                   (ratio-set period (map :bounded-ratio (:scale scale-data)))
+                   drawn-ratios
+                   (ratio-set period (map :ratio (:data state)))]
+               ;; A source-tuning view draws the supertuning: the active
+               ;; subscale's notes are present, with extra source notes virtual.
+               (every? drawn-ratios active-ratios)))))))
 
 (defn- rebuild-lattice-node-index!
   []

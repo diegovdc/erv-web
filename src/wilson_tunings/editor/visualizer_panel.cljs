@@ -2,6 +2,7 @@
   "Visualizer selector and canvas panel. Editor state stays in the core."
   (:require
    [erv.utils.conversions :as conv]
+   [wilson-tunings.editor.transform :as transform]
    [wilson-tunings.lattice :as lattice-config]
    [wilson-tunings.utils :refer [format ratio-display]]
    [wilson-tunings.visualizers.intervalic-table :as intervalic-table]
@@ -24,24 +25,43 @@
 
 (defn visualizer-panel
   [{:keys [scale-data selected-visualizer coords-mode custom-edges
+           source-tuning?
            on-visualizer-change on-coords-mode-change
-           on-toggle-custom-edge on-open-generator]}]
+           on-source-tuning-change on-toggle-custom-edge on-open-generator]}]
   (let [has-scale? (boolean (seq (:scale scale-data)))
         ratio-based? (lattice-config/ratio-based-scale? scale-data)
+        missing-source-notes
+        (transform/source-tuning-missing-notes scale-data)
+        source-tuning-available? (boolean (seq missing-source-notes))
         selected-visualizer (or selected-visualizer :pitch-wheel)
         visualizer (if (and (lattice-visualizer? selected-visualizer)
                             (not ratio-based?))
                      :pitch-wheel
                      selected-visualizer)
+        source-tuning-supported? (not= visualizer :intervalic-table)
+        show-source-tuning?
+        (boolean (and source-tuning?
+                      source-tuning-available?
+                      source-tuning-supported?))
+        lattice-scale-data (if show-source-tuning?
+                             (transform/source-tuning-lattice-scale-data
+                              scale-data)
+                             scale-data)
+        pitch-wheel-virtual-lines (when show-source-tuning?
+                                    missing-source-notes)
         lattice-visible? (lattice-visualizer? visualizer)
         coords-mode (when lattice-visible?
-                      (effective-lattice-coords-mode coords-mode scale-data))
+                      (effective-lattice-coords-mode
+                       coords-mode
+                       lattice-scale-data))
         coords-result (when lattice-visible?
-                        (lattice-config/coords-for-mode scale-data coords-mode))
+                        (lattice-config/coords-for-mode
+                         lattice-scale-data
+                         coords-mode))
         coords-error (:error coords-result)
         coords (:coords coords-result)
         intervals (when (and ratio-based? lattice-visible?)
-                    (lattice-config/scale-intervals scale-data))
+                    (lattice-config/scale-intervals lattice-scale-data))
         interval-set (set intervals)
         selected-edges (or custom-edges #{})
         effective-edges (into #{} (filter interval-set selected-edges))
@@ -50,7 +70,7 @@
                             [:p {:style {:color "red" :max-width 420}}
                              coords-error]
                             [lattice-view/lattice-view
-                             {:scale-data scale-data
+                             {:scale-data lattice-scale-data
                               :coords coords
                               :custom-edges effective-edges}]))]
     [:div {:style {:flex "1"
@@ -86,7 +106,21 @@
            [:span {:style {:font-size 12
                            :color "#555"}}
             (format "Prime limit: %d"
-                    (or (lattice-config/prime-limit scale-data) 0))])]
+                    (or (lattice-config/prime-limit lattice-scale-data) 0))])
+         (when (and source-tuning-available?
+                    source-tuning-supported?)
+           [:label {:style {:display "flex"
+                            :align-items "center"
+                            :gap 4
+                            :font-size 12}
+                    :title "Show the full source tuning. Notes not in the current scale are drawn as virtual guides."}
+            [:input {:type "checkbox"
+                     :data-testid "visualizer-source-tuning"
+                     :checked (boolean source-tuning?)
+                     :on-change (fn [event]
+                                  (on-source-tuning-change
+                                   (.. event -target -checked)))}]
+            "Source tuning"])]
         (when lattice-visible?
           [:div {:style {:margin-top 8}}
            [:label [:span "Lattice coordinates"]
@@ -167,6 +201,7 @@
            "Pitch wheel"]
           [pitch-wheel/pitch-wheel-view
            {:scale-data scale-data
+            :virtual-lines pitch-wheel-virtual-lines
             :compact? true}]]]
 
         (= visualizer :intervalic-table)
@@ -174,4 +209,6 @@
          {:scale-data scale-data}]
 
         :else
-        [pitch-wheel/pitch-wheel-view {:scale-data scale-data}])]]))
+        [pitch-wheel/pitch-wheel-view
+         {:scale-data scale-data
+          :virtual-lines pitch-wheel-virtual-lines}])]]))

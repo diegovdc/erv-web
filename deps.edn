@@ -16,7 +16,7 @@
         org.clojure/math.combinatorics {:mvn/version "0.1.6"}
         com.google.guava/guava {:mvn/version "32.0.0-jre"}
         org.clojars.videco/erv {:git/url "https://github.com/diegovdc/erv.git"
-                                :git/sha "56e0dc6006283e0da353ccc5dc933167085f3449"}
+                                :git/sha "151909f33dc9520a360dd17005cbb07348771579"}
         org.clojars.videco/time-time {:git/url "https://github.com/diegovdc/time-time.git"
                                       :git/sha "65115f7812605c4a655dd2961f8efe075b91dedd"}
         com.gfredericks/exact {:mvn/version "0.1.11"}}}

@@ -434,6 +434,43 @@ test('Lattice renders composite non-2 periods with generated coordinates', async
   })).toHaveValue('limitless');
 });
 
+test('Source tuning adds virtual source notes to lattice and pitch wheel', async ({
+  page,
+}) => {
+  await useCustomRatios(page, {
+    ratios: '1, 9/8, 5/4, 4/3, 3/2, 7/4',
+    period: '2',
+  });
+  await addStep(page, 'Select degrees');
+  await page.getByLabel('Degrees', { exact: true }).fill('0, 1, 2');
+  await page.getByRole('button', { name: 'Transform', exact: true }).click();
+
+  const visualizer = page.getByRole('combobox', {
+    name: 'Visualizer',
+    exact: true,
+  });
+  await visualizer.selectOption('lattice');
+  await expect(page.getByText('Prime limit: 5', { exact: true })).toBeVisible();
+
+  const sourceTuning = page.getByTestId('visualizer-source-tuning');
+  await expect(sourceTuning).toBeVisible();
+  await expect(sourceTuning).not.toBeChecked();
+
+  await sourceTuning.click();
+  await expect(sourceTuning).toBeChecked();
+  await expect(page.getByText('Prime limit: 7', { exact: true })).toBeVisible();
+  await expect(page.locator('#editor-lattice canvas')).toBeVisible();
+  await expect(page.getByTestId('lattice-error')).toHaveCount(0);
+
+  await visualizer.selectOption('pitch-wheel');
+  await expect(sourceTuning).toBeChecked();
+  await expect(page.locator('#editor-pitch-wheel canvas')).toBeVisible();
+  await expect(page.getByTestId('lattice-error')).toHaveCount(0);
+
+  await visualizer.selectOption('intervalic-table');
+  await expect(sourceTuning).toHaveCount(0);
+});
+
 test('Meru favorites can select a ring by clicking the horogram', async ({ page }) => {
   await page.evaluate(() => {
     localStorage.setItem(

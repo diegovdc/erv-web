@@ -74,6 +74,24 @@
   (or (not-empty (get-in scale-data [:meta :supertuning]))
       (vec (:scale scale-data))))
 
+(defn source-tuning-missing-notes
+  [scale-data]
+  (let [current-ratios (set (map note-ratio-value (:scale scale-data)))]
+    (->> (supertuning-notes scale-data)
+         (remove (fn [note]
+                   (contains? current-ratios (note-ratio-value note))))
+         vec)))
+
+(defn source-tuning-lattice-scale-data
+  [scale-data]
+  (let [current-ratios (set (map note-ratio-value (:scale scale-data)))]
+    (assoc scale-data
+           :scale (mapv (fn [note]
+                          (if (contains? current-ratios (note-ratio-value note))
+                            note
+                            (assoc note :lattice/config :virtual)))
+                        (supertuning-notes scale-data)))))
+
 (defn added-note-ratios
   [scale-data]
   (vec (get-in scale-data [:meta :supertuning/added-ratios])))

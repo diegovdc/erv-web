@@ -138,6 +138,10 @@ build, use `npm run test:e2e:run`.
   intervals show cents alone.
 - The visualizer selector includes a Pitch wheel + lattice mode. The pitch
   wheel is a compact inset in the top-left of the lattice view.
+- When the current scale is a subset of its source tuning, the pitch wheel and
+  lattice expose a Source tuning option. Missing source notes are drawn as
+  virtual pitch-wheel lines or as virtual lattice nodes; highlighting still
+  applies to notes from the current subscale.
 - The Intervalic table visualizer shows each scale mode as a row and each
   interval (in cents) as a cell. Intervals that appear in more than one column
   get a red outline. A played scale degree is highlighted once in every mode

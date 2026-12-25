@@ -170,6 +170,25 @@
       (is (every? true?
                   (map approx= (added-ratios normalized) [1.4]))))))
 
+(deftest source-tuning-display-test
+  (let [parent (scale-data (mapv exact/parse-ratio ["1" "5/4" "3/2" "7/4"]))
+        selected (transform/select-degrees parent [0 2])
+        selected-scale-data (:scale-data selected)
+        lattice-data
+        (transform/source-tuning-lattice-scale-data selected-scale-data)
+        lattice-notes (:scale lattice-data)]
+    (is (empty? (transform/source-tuning-missing-notes parent)))
+    (is (= [1.25 1.75]
+           (mapv (comp exact/->native :bounded-ratio)
+                 (transform/source-tuning-missing-notes
+                  selected-scale-data))))
+    (is (= [1 1.25 1.5 1.75]
+           (mapv (comp exact/->native :bounded-ratio) lattice-notes)))
+    (is (nil? (:lattice/config (first lattice-notes))))
+    (is (= :virtual (:lattice/config (nth lattice-notes 1))))
+    (is (nil? (:lattice/config (nth lattice-notes 2))))
+    (is (= :virtual (:lattice/config (nth lattice-notes 3))))))
+
 (deftest mos-rotation-updates-the-supertuning-test
   (let [parent (scale-data [1 1.25 1.5])
         result (transform/apply-mos parent {:pattern [2 3]
