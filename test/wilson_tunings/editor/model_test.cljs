@@ -413,3 +413,70 @@
                     started :scale nil "Enter a name.")]
         (is (nil? (get-in failed [:scale :token])))
         (is (= "Enter a name." (get-in failed [:scale :error])))))))
+
+(deftest parse-degree-list-test
+  (is (= [0 2 4] (model/parse-degree-list "0, 2 4")))
+  (is (= [0] (model/parse-degree-list "0 0")))
+  (is (nil? (model/parse-degree-list "0, x")))
+  (is (nil? (model/parse-degree-list "  "))))
+
+(deftest step-transform-test
+  (let [input (scale-data [1 1.25 1.5])]
+    (testing "select degrees validates and returns the selected scale"
+      (let [{:keys [result error]}
+            (model/step-transform
+             {:type :select-degrees :degrees "0, 2"}
+             input)]
+        (is (nil? error))
+        (is (= :select-degrees (:type result)))
+        (is (= [0 2] (:degree-indices result)))
+        (is (every? true?
+                    (map approx= (bounded-ratios (:scale-data result))
+                         [1 1.5]))))
+      (is (string? (:error
+                    (model/step-transform
+                     {:type :select-degrees :degrees "x"} input))))
+      (is (= "Degree numbers must be less than 3."
+             (:error (model/step-transform
+                      {:type :select-degrees :degrees "3"} input)))))
+
+    (testing "add notes parses and adds the requested ratio"
+      (let [{:keys [result error]}
+            (model/step-transform
+             {:type :add-notes :notes "7/4"}
+             input)]
+        (is (nil? error))
+        (is (= :add-notes (:type result)))
+        (is (every? true?
+                    (map approx=
+                         (bounded-ratios (:scale-data result))
+                         [1 1.25 1.5 1.75])))))
+
+    (testing "normalization resolves the selected note"
+      (let [{:keys [result error]}
+            (model/step-transform
+             {:type :normalize-scale
+              :normalize-mode :selected
+              :normalize-degree 1}
+             input)]
+        (is (nil? error))
+        (is (= :normalize-scale (:type result)))
+        (is (every? true?
+                    (map approx=
+                         (bounded-ratios (:scale-data result))
+                         [1 1.2 1.6]))))
+      (is (string? (:error
+                    (model/step-transform
+                     {:type :normalize-scale
+                      :normalize-mode :selected}
+                     input)))))
+
+    (testing "invert and unknown step types behave as before"
+      (is (= :invert-scale
+             (:type (:result (model/step-transform
+                              {:type :invert-scale}
+                              input)))))
+      (is (= "Unknown transformation type."
+             (:error (model/step-transform
+                      {:type :unknown}
+                      input)))))))

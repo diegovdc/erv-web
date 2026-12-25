@@ -5,7 +5,12 @@
   side effects. The editor core applies these transitions and performs effects."
   (:require
    [clojure.string :as str]
-   [wilson-tunings.editor.transform :as transform]))
+   [erv.mos.core :as mos]
+   [wilson-tunings.editor.transform :as transform]
+   [wilson-tunings.intervals :as intervals]
+   [wilson-tunings.marwa :as marwa]
+   [wilson-tunings.mos-inputs :as mos-inputs]
+   [wilson-tunings.utils :refer [format]]))
 
 (def generator-preview-keys
   [:cps :edo :ratio-mos :custom-ratios :tritriadic :cross-set :diamond])
@@ -312,6 +317,251 @@
 (defn step-type
   [step]
   (or (:type step) :mos))
+
+(defn parse-degree-list
+  [value]
+  (let [tokens (->> (str/split (str value) #"[,\s]+")
+                    (remove str/blank?))]
+    (when (seq tokens)
+      (let [parsed (mapv (fn [token]
+                           (when (re-matches #"\d+" token)
+                             (js/parseInt token 10)))
+                         tokens)]
+        (when (every? some? parsed)
+          (vec (distinct parsed)))))))
+
+(defn valid-generator?
+  [generator]
+  (and (number? generator)
+       (not (js/Number.isNaN generator))
+       (js/Number.isFinite generator)
+       (pos? (int generator))))
+
+(defn mos-patterns-for
+  [period generator]
+  (when (and (number? period)
+             (not (js/Number.isNaN period))
+             (pos? (int period))
+             (valid-generator? generator))
+    (mapv vec (mos-inputs/generate (int period) (int generator)))))
+
+(defn step-parent-pattern
+  [step]
+  (when-let [index (:pattern-index step)]
+    (when (< index (count (:patterns step)))
+      (nth (:patterns step) index))))
+
+(defn submos-options
+  [generator parent-pattern]
+  (when (and parent-pattern (valid-generator? generator))
+    (let [entries (mos/make-all (int generator) (vec parent-pattern))
+          options (mapcat
+                   (fn [{:keys [type pattern generator] :as entry}]
+                     (map (fn [sub]
+                            {:type type
+                             :mos (vec (:mos sub))
+                             :degree (:degree sub)
+                             :search-pattern (vec pattern)
+                             :search-generator generator})
+                          (:submos entry)))
+                   entries)]
+      (->> options
+           (reduce
+            (fn [{:keys [seen options]} option]
+              (let [key [(:type option) (:mos option)]]
+                (if (contains? seen key)
+                  {:seen seen :options options}
+                  {:seen (conj seen key)
+                   :options (conj options option)})))
+            {:seen #{} :options []})
+           :options
+           vec))))
+
+(defn marwa-sequence-options
+  [parent-pattern]
+  (when (seq parent-pattern)
+    (vec (marwa/best-generator-sequences (vec parent-pattern)))))
+
+(defn marwa-permutation-options
+  [parent-pattern sequence-data remove-unisons?]
+  (when (and parent-pattern sequence-data)
+    (vec (:options (marwa/permutation-options
+                    (vec parent-pattern)
+                    sequence-data
+                    remove-unisons?)))))
+
+(defn normalize-submos-type
+  [options selected-type]
+  (let [types (set (map :type options))]
+    (cond
+      (contains? types selected-type) selected-type
+      (contains? types :secondary) :secondary
+      (contains? types :traverse) :traverse
+      :else :secondary)))
+
+(defn compute-workflow-data
+  [step]
+  (let [workflow (:workflow step)
+        parent-pattern (step-parent-pattern step)
+        base (assoc step
+                    :submos []
+                    :submos-index nil
+                    :marwa-sequences []
+                    :marwa-sequence-index nil
+                    :marwa-permutations []
+                    :marwa-permutation-index nil)]
+    (case workflow
+      :submos
+      (let [options (or (submos-options (:generator step) parent-pattern) [])]
+        (assoc base
+               :submos options
+               :submos-type (normalize-submos-type options (:submos-type step))))
+
+      :marwa
+      (assoc base
+             :marwa-sequences (or (marwa-sequence-options parent-pattern) []))
+
+      base)))
+
+(defn step-submos-of-type
+  [step]
+  (filter #(= (:submos-type step) (:type %)) (:submos step)))
+
+(defn step-selected-submos
+  [step]
+  (when-let [index (:submos-index step)]
+    (let [options (vec (step-submos-of-type step))]
+      (when (and (<= 0 index) (< index (count options)))
+        (nth options index)))))
+
+(defn selected-marwa-sequence
+  [step]
+  (when-let [index (:marwa-sequence-index step)]
+    (when (< index (count (:marwa-sequences step)))
+      (nth (:marwa-sequences step) index))))
+
+(defn step-selected-marwa-permutation
+  [step]
+  (when-let [index (:marwa-permutation-index step)]
+    (when (< index (count (:marwa-permutations step)))
+      (nth (:marwa-permutations step) index))))
+
+(defn step-pattern
+  [step]
+  (case (:workflow step)
+    :submos
+    (some-> (step-selected-submos step) :mos vec)
+
+    :marwa
+    (some-> (step-selected-marwa-permutation step) :scale vec)
+
+    (step-parent-pattern step)))
+
+(defn step-effective-pattern
+  [step]
+  (when-let [pattern (step-pattern step)]
+    (transform/rotate-pattern pattern (:degrees-rotation step))))
+
+(defn step-degrees
+  [step]
+  (when-let [pattern (step-pattern step)]
+    (transform/mos-degrees pattern (:degrees-rotation step))))
+
+(defn normalize-reference
+  [step input-scale]
+  (case (:normalize-mode step)
+    :custom (intervals/parse-interval (:normalize-custom step))
+    (let [index (:normalize-degree step)
+          notes (:scale input-scale)]
+      (when (and (some? index)
+                 (<= 0 index)
+                 (< index (count notes)))
+        (:bounded-ratio (nth notes index))))))
+
+(defn step-transform
+  [step input-scale]
+  (case (step-type step)
+    :mos
+    (if-let [pattern (step-pattern step)]
+      (let [result (transform/apply-mos input-scale
+                                         {:pattern pattern
+                                          :rotation (:rotation step)
+                                          :degrees-rotation
+                                          (:degrees-rotation step)})]
+        {:result (assoc result
+                        :type :mos
+                        :generator (:generator step)
+                        :mos-pattern pattern
+                        :rotation (:rotation step)
+                        :degrees-rotation (:degrees-rotation step))})
+      {:error "Select a pattern for the chosen workflow."})
+
+    :add-notes
+    (if-let [notes* (intervals/parse-interval-list (:notes step))]
+      (let [result (transform/add-notes input-scale notes*)]
+        {:result {:type :add-notes
+                  :notes (:notes step)
+                  :ratios notes*
+                  :scale-data (:scale-data result)}})
+      {:error "Enter one or more positive notes as ratios/floats or cents like 700c."})
+
+    :select-degrees
+    (let [degrees* (parse-degree-list (:degrees step))
+          scale-size (count (:scale input-scale))]
+      (cond
+        (nil? degrees*)
+        {:error "Enter one or more degree numbers, separated by commas or spaces."}
+
+        (some #(>= % scale-size) degrees*)
+        {:error (format "Degree numbers must be less than %d." scale-size)}
+
+        :else
+        (let [result (transform/select-degrees input-scale degrees*)
+              scale-data (:scale-data result)]
+          (if (seq (:scale scale-data))
+            {:result {:type :select-degrees
+                      :degrees (:degrees step)
+                      :degree-indices degrees*
+                      :scale-data scale-data}}
+            {:error "The selected degrees leave no notes."}))))
+
+    :remove-degrees
+    (let [degrees* (parse-degree-list (:degrees step))
+          scale-size (count (:scale input-scale))]
+      (cond
+        (nil? degrees*)
+        {:error "Enter one or more degree numbers, separated by commas or spaces."}
+
+        (some #(>= % scale-size) degrees*)
+        {:error (format "Degree numbers must be less than %d." scale-size)}
+
+        :else
+        (let [result (transform/remove-degrees input-scale degrees*)
+              scale-data (:scale-data result)]
+          (if (seq (:scale scale-data))
+            {:result {:type :remove-degrees
+                      :degrees (:degrees step)
+                      :degree-indices degrees*
+                      :scale-data scale-data}}
+            {:error "Removing those degrees leaves no notes."}))))
+
+    :invert-scale
+    (let [result (transform/invert-scale input-scale)]
+      {:result {:type :invert-scale
+                :scale-data (:scale-data result)}})
+
+    :normalize-scale
+    (if-let [reference (normalize-reference step input-scale)]
+      (let [result (transform/normalize-scale input-scale reference)]
+        {:result {:type :normalize-scale
+                  :normalize-mode (:normalize-mode step)
+                  :normalize-degree (:normalize-degree step)
+                  :normalize-custom (:normalize-custom step)
+                  :normalize-ratio reference
+                  :scale-data (:scale-data result)}})
+      {:error "Select a note or enter a positive custom ratio or cents value."})
+
+    {:error "Unknown transformation type."}))
 
 (defn normalize-reference-from-result
   [result input-scale]
