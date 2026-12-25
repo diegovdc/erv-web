@@ -13,7 +13,6 @@
    [wilson-tunings.editor.export :as export]
    [wilson-tunings.editor.generators :as generators]
    [wilson-tunings.editor.model :as model]
-   [wilson-tunings.editor.session :as session]
    [wilson-tunings.editor.subs]
    [wilson-tunings.editor.transform :as transform]
    [wilson-tunings.editor.visualizer-panel :as visualizer-panel]
@@ -24,7 +23,6 @@
    [wilson-tunings.mos-inputs :as mos-inputs]
    [wilson-tunings.lattice :as lattice-config]
    [wilson-tunings.player :as player]
-   [wilson-tunings.runtime :as runtime]
    [wilson-tunings.scale-archive :as scale-archive]
    [wilson-tunings.scale-collection-export :as collection-export]
    [wilson-tunings.scale-explorer :as scale-explorer]
@@ -68,14 +66,6 @@
   (if (exact/exact? ratio)
     (exact/->native ratio)
     ratio))
-
-(defn- sync-scale-to-runtime!
-  []
-  (if-let [scale-data (:scale-data @editor-state)]
-    (runtime/set-scale!
-     {:context [scale-data]
-      :active-scale 0})
-    (runtime/clear-scale!)))
 
 (defn- switch-tab!
   [index]
@@ -127,67 +117,6 @@
   (rf/dispatch [:editor/close-session-library])
   (rf/dispatch [:editor/close-session-save-dialog])
   true)
-
-(defn- share-url
-  [title shortcode]
-  (let [params (js/URLSearchParams.)]
-    (.append params "name" title)
-    (.append params "shortcode" shortcode)
-    (str (.-origin js/location)
-         (.-pathname js/location)
-         "?"
-         (.toString params))))
-
-(defn- generate-share-link!
-  [kind session]
-  (let [share-title (model/share-name @editor-state session kind)]
-    (if (str/blank? share-title)
-      (rf/dispatch
-       [:editor/share-request-failed
-        kind
-        nil
-        (if (= kind :scale)
-          "Enter a scale name before sharing."
-          "Enter a session or scale name before sharing.")])
-      (let [payload (case kind
-                      :scale (session/encode-data
-                              (model/snapshot-tab-state @editor-state))
-                      :session (session/encode-data
-                                (model/current-session-data
-                                 session @editor-state)))
-            token (str (random-uuid))]
-        (rf/dispatch [:editor/share-request-started kind token])
-        (-> (js/fetch "/api/share"
-                      #js {:method "POST"
-                           :headers #js {"Content-Type" "application/json"}
-                           :body (js/JSON.stringify
-                                  (clj->js {:kind (name kind)
-                                            :name share-title
-                                            :payload payload}))})
-            (.then (fn [response]
-                     (-> (.json response)
-                         (.then (fn [body]
-                                  (if (.-ok response)
-                                    (let [shortcode (aget body "shortcode")]
-                                      (if (str/blank? (str shortcode))
-                                        (rf/dispatch
-                                         [:editor/share-request-failed
-                                          kind token
-                                          "The share service did not return a shortcode."])
-                                        (rf/dispatch
-                                         [:editor/share-request-succeeded
-                                          kind token
-                                          (share-url share-title shortcode)])))
-                                    (rf/dispatch
-                                     [:editor/share-request-failed
-                                      kind token
-                                      (or (aget body "error")
-                                          "Could not generate a share link.")])))))))
-            (.catch (fn [_]
-                      (rf/dispatch
-                       [:editor/share-request-failed
-                        kind token
-                        "Could not generate a share link."]))))))))
 
 (defn- stop-generator-preview!
   []
@@ -2035,14 +1964,6 @@
         (save-session-entry! name (or description ""))
         (rf/dispatch [:editor/close-session-save-dialog])))))
 
-(defn- copy-text!
-  [text]
-  (try
-    (when-let [clipboard (when (exists? js/navigator)
-                           (.-clipboard js/navigator))]
-      (.writeText clipboard text))
-    (catch :default _ nil)))
-
 (defn- session-header
   []
   (let [session @(rf/subscribe [:editor/session])
@@ -2497,13 +2418,14 @@
 (defn- share-link-block
   [kind title button-label copy-label link-label]
   (let [{:keys [loading? url error]}
-        (get @(rf/subscribe [:editor/share-requests]) kind)
-        session @(rf/subscribe [:editor/session])]
+        (get @(rf/subscribe [:editor/share-requests]) kind)]
     [:div {:style {:margin-top 16}}
      [:h3 {:style {:margin "0 0 6px"}} title]
      [:button {:type "button"
                :disabled (boolean loading?)
-               :on-click (fn [_] (generate-share-link! kind session))}
+               :on-click (fn [_]
+                           (rf/dispatch
+                            [:editor/generate-share-link kind]))}
       button-label]
      (when loading?
        [:p {:style {:color "#666"}} "Generating link..."])
@@ -2522,7 +2444,8 @@
                           :box-sizing "border-box"
                           :margin-top 4}}]]
         [:button {:type "button"
-                  :on-click (fn [_] (copy-text! url))}
+                  :on-click (fn [_]
+                              (rf/dispatch [:editor/copy-text url]))}
          copy-label]])]))
 
 (defn- share-modal
@@ -2654,7 +2577,7 @@
     (fn []
       (rf/dispatch [:editor/load-libraries])
       (rf/dispatch [:editor/load-shared-link])
-      (sync-scale-to-runtime!))
+      (rf/dispatch [:editor/sync-current-runtime]))
     :component-did-update
     (fn [_ _ _ _]
       (let [{:keys [scale-data visualizer]} @editor-state]
@@ -2671,7 +2594,7 @@
       (rf/dispatch [:editor/close-overlays])
       (reset! meru/selected-horogram nil)
       (swap! meru/filter-data assoc :favorites-only? false)
-      (sync-scale-to-runtime!))
+      (rf/dispatch [:editor/sync-current-runtime]))
     :reagent-render
     (fn []
       [editor-layout])}))

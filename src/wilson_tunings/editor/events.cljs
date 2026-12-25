@@ -773,3 +773,45 @@
 
          {:db db})
        {:db db}))))
+
+(rf/reg-event-fx
+ :editor/copy-text
+ (fn [_ [_ text]]
+   {:fx [[:editor/copy-to-clipboard text]]}))
+
+(rf/reg-event-fx
+ :editor/sync-current-runtime
+ (fn [{:keys [db]} _]
+   {:fx [[:editor/sync-runtime (current-document db)]]}))
+
+(rf/reg-event-fx
+ :editor/generate-share-link
+ (fn [{:keys [db]} [_ kind]]
+   (let [document (current-document db)
+         session (current-session db)
+         share-title (model/share-name document session kind)]
+     (if (str/blank? share-title)
+       {:db (update-in db
+                       [:editor :ui :share-requests]
+                       model/share-request-failed
+                       kind
+                       nil
+                       (if (= kind :scale)
+                         "Enter a scale name before sharing."
+                         "Enter a session or scale name before sharing."))}
+       (let [payload (case kind
+                       :scale (session/encode-data
+                               (model/snapshot-tab-state document))
+                       :session (session/encode-data
+                                 (model/current-session-data
+                                  session document)))
+             token (str (random-uuid))]
+         {:db (update-in db
+                         [:editor :ui :share-requests]
+                         model/share-request-started
+                         kind
+                         token)
+          :fx [[:editor/fetch-share {:kind kind
+                                     :token token
+                                     :title share-title
+                                     :payload payload}]]})))))

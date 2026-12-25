@@ -1,5 +1,6 @@
 (ns wilson-tunings.editor.fx
   (:require
+   [clojure.string :as str]
    [re-frame.core :as rf]
    [reagent.core :as r]
    [wilson-tunings.editor.storage :as storage]
@@ -73,3 +74,61 @@
              (.catch (fn [error]
                        (js/console.error
                         "Could not load share link" error)))))))))
+
+(defn- share-url
+  [title shortcode]
+  (let [params (js/URLSearchParams.)]
+    (.append params "name" title)
+    (.append params "shortcode" shortcode)
+    (str (.-origin js/location)
+         (.-pathname js/location)
+         "?"
+         (.toString params))))
+
+(rf/reg-fx
+ :editor/copy-to-clipboard
+ (fn [text]
+   (try
+     (when-let [clipboard (when (exists? js/navigator)
+                            (.-clipboard js/navigator))]
+       (.writeText clipboard text))
+     (catch :default _ nil))))
+
+(rf/reg-fx
+ :editor/fetch-share
+ (fn [{:keys [kind token title payload]}]
+   (-> (js/fetch "/api/share"
+                 #js {:method "POST"
+                      :headers #js {"Content-Type" "application/json"}
+                      :body (js/JSON.stringify
+                             (clj->js {:kind (name kind)
+                                       :name title
+                                       :payload payload}))})
+       (.then (fn [response]
+                (-> (.json response)
+                    (.then (fn [body]
+                             (if (.-ok response)
+                               (let [shortcode (aget body "shortcode")]
+                                 (if (str/blank? (str shortcode))
+                                   (rf/dispatch
+                                    [:editor/share-request-failed
+                                     kind
+                                     token
+                                     "The share service did not return a shortcode."])
+                                   (rf/dispatch
+                                    [:editor/share-request-succeeded
+                                     kind
+                                     token
+                                     (share-url title shortcode)])))
+                               (rf/dispatch
+                                [:editor/share-request-failed
+                                 kind
+                                 token
+                                 (or (aget body "error")
+                                     "Could not generate a share link.")])))))))
+       (.catch (fn [_]
+                 (rf/dispatch
+                  [:editor/share-request-failed
+                   kind
+                   token
+                   "Could not generate a share link."]))))))
