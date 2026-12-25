@@ -144,7 +144,10 @@
         (is (= new-selected (:runtime-scale-data result)))
         (is (= new-selected (:scale-data next-state)))
         (is (= new-selected
-               (get-in next-state [:steps 0 :result :scale-data])))))
+               (get-in next-state [:steps 0 :result :scale-data])))
+        (is (false? (:needs-confirm?
+                     (model/generator-application-plan
+                      state new-generator selected))))))
 
     (testing "an unchanged generator leaves steps and scale data alone"
       (let [result (model/generator-application
@@ -167,7 +170,15 @@
         (is (= [] (:steps next-state)))
         (is (not (contains? next-state :open-item)))
         (is (= bigger-generator (:scale-data next-state)))
-        (is (= bigger-generator (:runtime-scale-data result)))))
+        (is (= bigger-generator (:runtime-scale-data result)))
+        (let [pending (model/generator-application-plan
+                       state bigger-generator selected)
+              confirmed (model/generator-application-plan
+                         state bigger-generator selected true)]
+          (is (true? (:needs-confirm? pending)))
+          (is (string? (:message pending)))
+          (is (false? (:needs-confirm? confirmed)))
+          (is (= [] (:steps (:next-state confirmed)))))))
 
     (testing "a generator with no steps syncs the new scale directly"
       (let [state (assoc state

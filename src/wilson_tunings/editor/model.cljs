@@ -977,3 +977,19 @@
      :clear-steps? clear-steps?
      :sync-runtime? sync-runtime?
      :runtime-scale-data runtime-scale-data}))
+
+(defn generator-application-plan
+  ([state scale-data selected]
+   (generator-application-plan state scale-data selected false))
+  ([state scale-data selected confirmed?]
+   (let [{:keys [clear-steps?] :as application}
+         (generator-application state scale-data selected)
+         step-count (count (:steps state))]
+     (if (and clear-steps? (not confirmed?))
+       {:needs-confirm? true
+        :message (str "Changing the tuning generator to a different scale size will remove "
+                      step-count
+                      " transformation step"
+                      (when (not= 1 step-count) "s")
+                      ". Continue?")}
+       (assoc application :needs-confirm? false)))))

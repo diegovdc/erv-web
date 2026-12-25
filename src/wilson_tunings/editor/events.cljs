@@ -351,23 +351,32 @@
 
 (rf/reg-event-fx
  :editor/apply-generator-scale
- (fn [{:keys [db]} [_ document sync-runtime? runtime-scale-data
-                    clear-steps?]]
-   (let [db (-> db
-                (tabs/put-document document)
-                (ui/update-active-ui
-                 assoc
-                 :generator-modal-open? false
-                 :meru-favorites-open? false
-                 :scale-archive-open? false)
-                ui/clear-generator-preview)
-         db (if clear-steps?
-              (ui/assoc-active-ui-in db [:open-item] :generator)
-              db)]
-     {:db db
-      :fx (if sync-runtime?
-            [[:editor/set-runtime-scale runtime-scale-data]]
-            [])})))
+ (fn [{:keys [db]} [_ scale-data selected confirmed?]]
+   (let [plan (model/generator-application-plan
+               (current-document db)
+               scale-data
+               selected
+               confirmed?)]
+     (if (:needs-confirm? plan)
+       {:fx [[:editor/confirm
+              {:message (:message plan)
+               :on-confirm [:editor/apply-generator-scale
+                            scale-data selected true]}]]}
+       (let [db* (-> db
+                     (tabs/put-document (:next-state plan))
+                     (ui/update-active-ui
+                      assoc
+                      :generator-modal-open? false
+                      :meru-favorites-open? false
+                      :scale-archive-open? false)
+                     ui/clear-generator-preview)
+             db* (if (:clear-steps? plan)
+                   (ui/assoc-active-ui-in db* [:open-item] :generator)
+                   db*)]
+         {:db db*
+          :fx (if (:sync-runtime? plan)
+                [[:editor/set-runtime-scale (:runtime-scale-data plan)]]
+                [])})))))
 
 (rf/reg-event-db
  :editor/add-cross-set

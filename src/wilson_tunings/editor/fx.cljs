@@ -109,10 +109,16 @@
        (.removeChild js/document.body link)
        (js/setTimeout (fn [] (js/URL.revokeObjectURL url)) 100)))))
 
+(defn confirm!
+  "Synchronous browser confirmation seam. Prefer the :editor/confirm effect;
+  picker callbacks that must answer synchronously use this directly."
+  [message]
+  (js/confirm message))
+
 (rf/reg-fx
  :editor/confirm
  (fn [{:keys [message on-confirm on-cancel]}]
-   (if (js/confirm message)
+   (if (confirm! message)
      (when on-confirm
        (rf/dispatch on-confirm))
      (when on-cancel

@@ -6,6 +6,7 @@
    [re-frame.core :as rf]
    [reagent.core :as r]
    [wilson-tunings.editor.export :as export]
+   [wilson-tunings.editor.fx :as fx]
    [wilson-tunings.editor.generators :as generators]
    [wilson-tunings.editor.model :as model]
    [wilson-tunings.editor.subs]
@@ -363,27 +364,23 @@
    [:editor/set-step-fields id {:degrees-rotation rotation}]))
 
 (defn- apply-generator-scale!
-  [scale-data selected]
-  (let [state @editor-state
-        steps (:steps state)
-        {:keys [next-state clear-steps? sync-runtime? runtime-scale-data]}
-        (model/generator-application state scale-data selected)]
-    (if (and clear-steps?
-             (not (js/confirm
-                   (str "Changing the tuning generator to a different scale size will remove "
-                        (count steps)
-                        " transformation step"
-                        (when (not= 1 (count steps)) "s")
-                        ". Continue?"))))
-      false
-      (do
-        (rf/dispatch
-         [:editor/apply-generator-scale
-          next-state
-          sync-runtime?
-          runtime-scale-data
-          clear-steps?])
-        true))))
+  ([scale-data selected]
+   (apply-generator-scale! scale-data selected false))
+  ([scale-data selected sync-confirm?]
+   (if sync-confirm?
+     (let [plan (model/generator-application-plan
+                 @editor-state scale-data selected)]
+       (if (and (:needs-confirm? plan)
+                (not (fx/confirm! (:message plan))))
+         false
+         (do
+           (rf/dispatch
+            [:editor/apply-generator-scale
+             scale-data selected (boolean (:needs-confirm? plan))])
+           true)))
+     (do
+       (rf/dispatch [:editor/apply-generator-scale scale-data selected])
+       true))))
 
 (defn- generator-rotation
   [scale-data]
@@ -563,7 +560,8 @@
    scale-data
    {:type :scale-archive
     :filename (get-in scale-data [:meta :scale-archive/filename])
-    :summary (scale-archive-summary scale-data)}))
+    :summary (scale-archive-summary scale-data)}
+   true))
 
 (defn- use-scale-archive-scale!
   [scale-data]
