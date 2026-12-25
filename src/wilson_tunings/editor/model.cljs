@@ -4,6 +4,7 @@
   This namespace deliberately has no access to the Reagent atoms or browser
   side effects. The editor core applies these transitions and performs effects."
   (:require
+   [clojure.string :as str]
    [wilson-tunings.editor.transform :as transform]))
 
 (def generator-preview-keys
@@ -279,6 +280,34 @@
     {:session session*
      :library entries
      :session-data session-data}))
+
+(defn share-name
+  [state session kind]
+  (case kind
+    :scale (str/trim (or (:name state) ""))
+    :session (str/trim
+              (or (when-not (str/blank? (:session-name session))
+                    (:session-name session))
+                  (:name state)
+                  ""))
+    ""))
+
+(defn share-request-started
+  [requests kind token]
+  (assoc requests kind {:token token :loading? true}))
+
+(defn share-request-succeeded
+  [requests kind token url]
+  (if (= token (get-in requests [kind :token]))
+    (assoc requests kind {:token token :url url})
+    requests))
+
+(defn share-request-failed
+  [requests kind token message]
+  (if (or (nil? token)
+          (= token (get-in requests [kind :token])))
+    (assoc requests kind {:token token :error message})
+    requests))
 
 (defn step-type
   [step]

@@ -225,17 +225,6 @@
 
 (defonce share-requests (r/atom {}))
 
-(defn- share-name
-  [kind]
-  (case kind
-    :scale (str/trim (or (:name @editor-state) ""))
-    :session (str/trim
-              (or (when-not (str/blank? (:session-name @tab-session))
-                    (:session-name @tab-session))
-                  (:name @editor-state)
-                  ""))
-    ""))
-
 (defn- share-url
   [title shortcode]
   (let [params (js/URLSearchParams.)]
@@ -256,26 +245,28 @@
   (reset! share-dialog-open? false)
   (reset! share-requests {}))
 
-(defn- set-share-request!
-  [kind value]
-  (swap! share-requests assoc kind value))
-
 (defn- generate-share-link!
   [kind]
-  (let [share-title (share-name kind)]
+  (let [share-title (model/share-name @editor-state @tab-session kind)]
     (if (str/blank? share-title)
-      (set-share-request!
-       kind
-       {:error (if (= kind :scale)
-                 "Enter a scale name before sharing."
-                 "Enter a session or scale name before sharing.")})
+      (swap! share-requests
+             model/share-request-failed
+             kind
+             nil
+             (if (= kind :scale)
+               "Enter a scale name before sharing."
+               "Enter a session or scale name before sharing."))
       (let [payload (case kind
                       :scale (session/encode-data
                               (model/snapshot-tab-state @editor-state))
                       :session (session/encode-data
                                 (model/current-session-data
-                                 @tab-session @editor-state)))]
-        (set-share-request! kind {:loading? true})
+                                 @tab-session @editor-state)))
+            token (str (random-uuid))]
+        (swap! share-requests
+               model/share-request-started
+               kind
+               token)
         (-> (js/fetch "/api/share"
                       #js {:method "POST"
                            :headers #js {"Content-Type" "application/json"}
@@ -289,21 +280,28 @@
                                   (if (.-ok response)
                                     (let [shortcode (aget body "shortcode")]
                                       (if (str/blank? (str shortcode))
-                                        (set-share-request!
-                                         kind
-                                         {:error "The share service did not return a shortcode."})
-                                        (set-share-request!
-                                         kind
-                                         {:url (share-url share-title shortcode)})))
-                                    (set-share-request!
-                                     kind
-                                     {:error
-                                      (or (aget body "error")
-                                          "Could not generate a share link.")})))))))
+                                        (swap! share-requests
+                                               model/share-request-failed
+                                               kind
+                                               token
+                                               "The share service did not return a shortcode.")
+                                        (swap! share-requests
+                                               model/share-request-succeeded
+                                               kind
+                                               token
+                                               (share-url share-title shortcode))))
+                                    (swap! share-requests
+                                           model/share-request-failed
+                                           kind
+                                           token
+                                           (or (aget body "error")
+                                               "Could not generate a share link."))))))))
             (.catch (fn [_]
-                      (set-share-request!
-                       kind
-                       {:error "Could not generate a share link."}))))))))
+                      (swap! share-requests
+                             model/share-request-failed
+                             kind
+                             token
+                             "Could not generate a share link."))))))))
 
 (defn- replace-with-shared-tab!
   [state]

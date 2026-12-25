@@ -358,3 +358,58 @@
            (get-in result [:session :session-description])))
     (is (= #{:name :description :tabs :active-tab}
            (set (keys (:session-data result)))))))
+
+(deftest share-name-test
+  (is (= "Scale" (model/share-name
+                  {:name " Scale "}
+                  {:session-name "Session"}
+                  :scale)))
+  (is (= "Session" (model/share-name
+                    {:name "Scale"}
+                    {:session-name " Session "}
+                    :session)))
+  (is (= "Scale" (model/share-name
+                  {:name "Scale"}
+                  {:session-name ""}
+                  :session)))
+  (is (= "" (model/share-name
+             {:name nil}
+             {:session-name ""}
+             :session))))
+
+(deftest share-request-state-test
+  (let [started (model/share-request-started {} :scale "token-1")]
+    (is (= {:scale {:token "token-1" :loading? true}} started))
+
+    (testing "only the current request token can complete a request"
+      (let [stale (model/share-request-succeeded
+                   started :scale "token-0" "stale-url")
+            current (model/share-request-succeeded
+                     started :scale "token-1" "current-url")]
+        (is (= started stale))
+        (is (= "current-url" (get-in current [:scale :url])))
+        (is (= "token-1" (get-in current [:scale :token])))))
+
+    (testing "only the current request token can fail a request"
+      (let [stale (model/share-request-failed
+                   started :scale "token-0" "stale error")
+            current (model/share-request-failed
+                     started :scale "token-1" "request failed")]
+        (is (= started stale))
+        (is (= "request failed" (get-in current [:scale :error])))
+        (is (= "token-1" (get-in current [:scale :token])))))
+
+    (testing "a new request replaces the previous loading state"
+      (let [restarted (model/share-request-started
+                       (model/share-request-succeeded
+                        started :scale "token-1" "old-url")
+                       :scale
+                       "token-2")]
+        (is (= {:token "token-2" :loading? true}
+               (get-in restarted [:scale])))))
+
+    (testing "validation failures clear the token and show an error"
+      (let [failed (model/share-request-failed
+                    started :scale nil "Enter a name.")]
+        (is (nil? (get-in failed [:scale :token])))
+        (is (= "Enter a name." (get-in failed [:scale :error])))))))
