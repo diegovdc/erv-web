@@ -9,10 +9,11 @@
    [erv.utils.scale :as scale-utils]
    [reagent.core :as r]
    [wilson-tunings.cps-inputs :as cps-inputs]
-   [wilson-tunings.cps.common :as cps-common]
    [wilson-tunings.editor.export :as export]
+   [wilson-tunings.editor.generators :as generators]
    [wilson-tunings.editor.session :as session]
    [wilson-tunings.editor.transform :as transform]
+   [wilson-tunings.editor.visualizer-panel :as visualizer-panel]
    [wilson-tunings.intervals :as intervals]
    [wilson-tunings.marwa :as marwa]
    [wilson-tunings.meru-catalog.core :as meru]
@@ -25,11 +26,7 @@
    [wilson-tunings.scale-archive :as scale-archive]
    [wilson-tunings.scale-collection-export :as collection-export]
    [wilson-tunings.scale-explorer :as scale-explorer]
-   [wilson-tunings.scale-preview :as scale-preview]
-   [wilson-tunings.utils :refer [format]]
-   [wilson-tunings.visualizers.lattice :as lattice-view]
-   [wilson-tunings.visualizers.intervalic-table :as intervalic-table]
-   [wilson-tunings.visualizers.pitch-wheel :as pitch-wheel]))
+   [wilson-tunings.utils :refer [format ratio-display]]))
 
 (def ^:private initial-editor-state
   {:name ""
@@ -643,34 +640,6 @@
   (and ratio
        (> (ratio->number ratio) 1)))
 
-(defn- ls-pattern-text
-  [meta*]
-  (let [pattern (:mos/pattern meta*)
-        pattern-name (:mos/pattern.name meta*)]
-    (if (string? pattern)
-      (format "%dL%ds"
-              (count (filter #(= \L %) pattern))
-              (count (filter #(= \s %) pattern)))
-      (or pattern-name ""))))
-
-(defn- ratio-mos-label
-  [{:keys [meta]}]
-  (let [ratio (:mos/sL-ratio meta)]
-    (format "%s - %s - L:s %sc"
-            (:size meta)
-            (ls-pattern-text meta)
-            (if ratio
-              (.toFixed (conv/ratio->cents ratio) 1)
-              "?"))))
-
-(defn- ratio-mos-selected
-  [state]
-  (let [{:keys [results selected-index]} (:ratio-mos state)]
-    (when (and (some? selected-index)
-               (<= 0 selected-index)
-               (< selected-index (count results)))
-      (nth results selected-index))))
-
 (defn- generate-edo!
   []
   (let [{:keys [divisions period]} (:edo @editor-state)
@@ -1146,12 +1115,6 @@
   [step]
   (when-let [pattern (step-pattern step)]
     (transform/mos-degrees pattern (:degrees-rotation step))))
-
-(defn- ratio-display
-  [ratio]
-  (if (exact/exact? ratio)
-    (exact/exact->string ratio)
-    (format "%.6f" ratio)))
 
 (defn- note-cents
   [note]
@@ -1812,13 +1775,13 @@
 (defn- use-ratio-mos-scale!
   [scale-data]
   (let [{:keys [generator period]} (:ratio-mos @editor-state)]
-    (apply-generator-scale!
+     (apply-generator-scale!
      scale-data
      {:type :ratio-mos
       :summary (format "Ratio MOS %s · period %s · %s"
                        (str/trim (str generator))
                        (str/trim (str period))
-                       (ratio-mos-label scale-data))})))
+                       (generators/ratio-mos-label scale-data))})))
 
 (defn- use-custom-ratios-scale!
   [scale-data]
@@ -2592,378 +2555,6 @@
                     :color "#111"}}
    [stairs-icon]])
 
-(defn- preview-controls
-  [{:keys [generator-key scale-data preview? on-use]}]
-  [:div
-   [:div {:style {:display "flex"
-                  :gap 8
-                  :flex-wrap "wrap"
-                  :align-items "center"
-                  :margin "8px 0"}}
-    [:button {:type "button"
-              :on-click (fn [_] (preview-scale! generator-key scale-data))}
-     "Preview scale"]
-    [:button {:type "button"
-              :disabled (not preview?)
-              :on-click (fn [_] (player/play-test-note!))}
-     "Test note"]
-    [:button {:type "button"
-              :on-click (fn [_] (on-use scale-data))}
-     "Use this scale"]]
-   [:p {:style {:margin "0 0 8px"
-                :font-size 12
-                :color "#666"}}
-    (if preview?
-      "Preview loaded into MIDI. Press Test note to listen, or play your MIDI controller."
-      "To listen, press Preview scale, then Test note or play your MIDI controller.")]])
-
-(defn- edo-generator-content
-  []
-  (let [{:keys [divisions period result error preview?]} (:edo @editor-state)]
-    [:div
-     [:h2 {:style {:margin-top 0}} "EDO generator"]
-     [:div {:style {:display "flex"
-                    :gap 8
-                    :flex-wrap "wrap"
-                    :align-items "flex-end"
-                    :margin "0 0 8px"}}
-      [:label [:span "Divisions"]
-       [:input {:type "number"
-                :min 2
-                :step 1
-                :style {:display "block" :width 90}
-                :value divisions
-                :on-change (fn [event]
-                             (set-edo-divisions!
-                              (.. event -target -value)))}]]
-      [:label [:span "Period (cents)"]
-       [:input {:type "number"
-                :step "any"
-                :style {:display "block" :width 110}
-                :value period
-                :on-change (fn [event]
-                             (set-edo-period!
-                              (.. event -target -value)))}]]]
-     [:button {:type "button"
-               :on-click (fn [_] (generate-edo!))}
-      "Generate EDO"]
-     (when error
-       [:p {:style {:color "red"}} error])
-     (if result
-       [:div
-        [:h3 (format "%s-EDO · %sc preview"
-                     (get-in result [:meta :edo/divisions])
-                     (get-in result [:meta :edo/period-cents]))]
-        [:div {:style {:overflow "auto"
-                       :max-height 480}}
-         [scale-preview/scale-table result]]
-        [preview-controls
-         {:generator-key :edo
-          :scale-data result
-          :preview? preview?
-          :on-use use-edo-scale!}]]
-       [:p {:style {:color "#666"
-                    :font-size 12}}
-        "Enter the number of equal divisions and the period in cents, then press Generate EDO."])]))
-
-(defn- generated-scale-view
-  [result preview? generator-key on-use hint]
-  (if result
-    [:div
-     [:h3 "Preview"]
-     [:div {:style {:overflow "auto"
-                    :max-height 480}}
-      [scale-preview/scale-table result]]
-     [preview-controls
-      {:generator-key generator-key
-       :scale-data result
-       :preview? preview?
-       :on-use on-use}]]
-    [:p {:style {:color "#666"
-                 :font-size 12}}
-     hint]))
-
-(defn- custom-ratios-generator-content
-  []
-  (let [{:keys [ratios period result error preview?]} (:custom-ratios @editor-state)]
-    [:div
-     [:h2 {:style {:margin-top 0}} "Custom (ratios->scale) generator"]
-     [:div {:style {:display "flex"
-                    :gap 8
-                    :flex-wrap "wrap"
-                    :align-items "flex-end"
-                    :margin "0 0 8px"}}
-      [:label [:span "Ratios"]
-       [:input {:type "text"
-                :placeholder "1, 3, 5/4"
-                :style {:display "block" :width 260}
-                :value ratios
-                :on-change (fn [event]
-                             (set-extra-generator-input!
-                              :custom-ratios
-                              :ratios
-                              (.. event -target -value)))}]]
-      [:label [:span "Period"]
-       [:input {:type "text"
-                :placeholder "2"
-                :style {:display "block" :width 80}
-                :value period
-                :on-change (fn [event]
-                             (set-extra-generator-input!
-                              :custom-ratios
-                              :period
-                              (.. event -target -value)))}]]]
-     [:p {:style {:margin "0 0 8px"
-                  :font-size 12
-                  :color "#666"}}
-      "Ratios may be integers or fractions; separators can be commas or spaces."]
-     [:button {:type "button"
-               :on-click (fn [_] (generate-custom-ratios!))}
-      "Generate Custom"]
-     (when error
-       [:p {:style {:color "red"}} error])
-     [generated-scale-view
-      result preview? :custom-ratios use-custom-ratios-scale!
-      "Enter ratios and a period, then press Generate Custom."]]))
-
-(defn- tritriadic-generator-content
-  []
-  (let [{:keys [triad-ratios period result error preview?]} (:tritriadic @editor-state)]
-    [:div
-     [:h2 {:style {:margin-top 0}} "Tritriadic generator"]
-     [:div {:style {:display "flex"
-                    :gap 8
-                    :flex-wrap "wrap"
-                    :align-items "flex-end"
-                    :margin "0 0 8px"}}
-      [:label [:span "Triad ratios"]
-       [:input {:type "text"
-                :placeholder "1, 7/6, 3/2"
-                :style {:display "block" :width 260}
-                :value triad-ratios
-                :on-change (fn [event]
-                             (set-extra-generator-input!
-                              :tritriadic
-                              :triad-ratios
-                              (.. event -target -value)))}]]
-      [:label [:span "Period"]
-       [:input {:type "text"
-                :placeholder "2"
-                :style {:display "block" :width 80}
-                :value period
-                :on-change (fn [event]
-                             (set-extra-generator-input!
-                              :tritriadic
-                              :period
-                              (.. event -target -value)))}]]]
-     [:p {:style {:margin "0 0 8px"
-                  :font-size 12
-                  :color "#666"}}
-      "Enter exactly three ratios; integers and fractions are both accepted."]
-     [:button {:type "button"
-               :on-click (fn [_] (generate-tritriadic!))}
-      "Generate Tritriadic"]
-     (when error
-       [:p {:style {:color "red"}} error])
-     [generated-scale-view
-      result preview? :tritriadic use-tritriadic-scale!
-      "Enter triad ratios and a period, then press Generate Tritriadic."]]))
-
-(defn- cross-set-generator-content
-  []
-  (let [{:keys [sets period result error preview?]} (:cross-set @editor-state)]
-    [:div
-     [:h2 {:style {:margin-top 0}} "Cross-set generator"]
-     [:label [:span "Period"]
-      [:input {:type "text"
-               :placeholder "2"
-               :style {:display "block" :width 80}
-               :value period
-               :on-change (fn [event]
-                            (set-extra-generator-input!
-                             :cross-set
-                             :period
-                             (.. event -target -value)))}]]
-     [:p {:style {:margin "8px 0"
-                  :font-size 12
-                  :color "#666"}}
-      "Each set is a list of ratios; every combination multiplies one ratio from each set."]
-     [:div
-      (map-indexed
-       (fn [index ratio-set]
-         [:div {:key index
-                :style {:display "flex"
-                        :gap 8
-                        :align-items "flex-end"
-                        :margin "0 0 6px"}}
-          [:label [:span (format "Ratio set %d" (inc index))]
-           [:input {:type "text"
-                    :style {:display "block" :width 260}
-                    :value ratio-set
-                    :on-change (fn [event]
-                                 (set-cross-set-ratio!
-                                  index
-                                  (.. event -target -value)))}]]
-          [:button {:type "button"
-                    :disabled (= 1 (count sets))
-                    :on-click (fn [_] (remove-cross-set! index))}
-           "Remove"]])
-       sets)]
-     [:button {:type "button"
-               :on-click (fn [_] (add-cross-set!))}
-      "+ Add ratio set"]
-     [:div {:style {:margin-top 8}}
-      [:button {:type "button"
-                :on-click (fn [_] (generate-cross-set!))}
-       "Generate Cross-set"]]
-     (when error
-       [:p {:style {:color "red"}} error])
-     [generated-scale-view
-      result preview? :cross-set use-cross-set-scale!
-      "Enter one or more ratio sets and a period, then press Generate Cross-set."]]))
-
-(defn- diamond-generator-content
-  []
-  (let [{:keys [factors period result error preview?]} (:diamond @editor-state)]
-    [:div
-     [:h2 {:style {:margin-top 0}} "Diamond generator"]
-     [:div {:style {:display "flex"
-                    :gap 8
-                    :flex-wrap "wrap"
-                    :align-items "flex-end"
-                    :margin "0 0 8px"}}
-      [:label [:span "Factors"]
-       [:input {:type "text"
-                :placeholder "1, 3, 5, 7, 9"
-                :style {:display "block" :width 260}
-                :value factors
-                :on-change (fn [event]
-                             (set-extra-generator-input!
-                              :diamond
-                              :factors
-                              (.. event -target -value)))}]]
-      [:label [:span "Period"]
-       [:input {:type "text"
-                :placeholder "2"
-                :style {:display "block" :width 80}
-                :value period
-                :on-change (fn [event]
-                             (set-extra-generator-input!
-                              :diamond
-                              :period
-                              (.. event -target -value)))}]]]
-     [:p {:style {:margin "0 0 8px"
-                  :font-size 12
-                  :color "#666"}}
-      "Factors may be integers or fractions; separators can be commas or spaces."]
-     [:button {:type "button"
-               :on-click (fn [_] (generate-diamond!))}
-      "Generate Diamond"]
-     (when error
-       [:p {:style {:color "red"}} error])
-     [generated-scale-view
-      result preview? :diamond use-diamond-scale!
-      "Enter factors and a period, then press Generate Diamond."]]))
-
-(defn- ratio-mos-generator-content
-  []
-  (let [{:keys [generator period results selected-index error preview?]}
-        (:ratio-mos @editor-state)
-        selected (ratio-mos-selected @editor-state)]
-    [:div
-     [:h2 {:style {:margin-top 0}} "Ratio MOS generator"]
-     [:div {:style {:display "flex"
-                    :gap 8
-                    :flex-wrap "wrap"
-                    :align-items "flex-end"
-                    :margin "0 0 8px"}}
-      [:label [:span "Generator ratio"]
-       [:input {:type "text"
-                :placeholder "3/2"
-                :style {:display "block" :width 120}
-                :value generator
-                :on-change (fn [event]
-                             (set-ratio-mos-input!
-                              :generator
-                              (.. event -target -value)))}]]
-      [:label [:span "Period"]
-       [:input {:type "text"
-                :placeholder "2"
-                :style {:display "block" :width 80}
-                :value period
-                :on-change (fn [event]
-                             (set-ratio-mos-input!
-                              :period
-                              (.. event -target -value)))}]]
-      [:button {:type "button"
-                :on-click (fn [_] (generate-ratio-mos!))}
-       "Generate Ratio MOS"]]
-     (when error
-       [:p {:style {:color "red"}} error])
-     (if (seq results)
-       [:div
-        [:label [:span "Scale"]
-         [:select {:style {:display "block"
-                           :width "100%"}
-                   :value (if (some? selected-index)
-                            (str selected-index)
-                            "")
-                   :on-change (fn [event]
-                                (let [value (.. event -target -value)]
-                                  (set-ratio-mos-selection!
-                                   (when (seq value)
-                                     (js/parseInt value 10)))))}
-          (for [[index scale-data] (map-indexed vector results)]
-            ^{:key index}
-            [:option {:value (str index)}
-             (ratio-mos-label scale-data)])]]
-        (when selected
-          [:div
-           [:h3 "Preview"]
-           [:div {:style {:overflow "auto"
-                          :max-height 480}}
-            [scale-preview/scale-table selected]]
-           [preview-controls
-            {:generator-key :ratio-mos
-             :scale-data selected
-             :preview? preview?
-             :on-use use-ratio-mos-scale!}]])]
-       [:p {:style {:color "#666"
-                    :font-size 12}}
-        "Enter a generator ratio and period, then press Generate Ratio MOS."])]))
-
-(defn- cps-generator-content
-  []
-  (let [{:keys [factors set-size period result error preview?]} (:cps @editor-state)]
-    [:div
-     [:h2 {:style {:margin-top 0}} "CPS generator"]
-     [cps-inputs/inputs
-      {:factors factors
-       :set-size set-size
-       :period period
-       :on-factors-change (fn [value] (set-cps-input! :factors value))
-       :on-set-size-change (fn [value] (set-cps-input! :set-size value))
-       :on-period-change (fn [value] (set-cps-input! :period value))}]
-     [:button {:type "button"
-               :on-click (fn [_] (generate-cps!))}
-      "Generate CPS"]
-     (when error
-       [:p {:style {:color "red"}} error])
-     (if result
-       [:div
-        [:h3 "Preview"]
-        [:div {:style {:overflow "auto"
-                       :max-height 480}}
-         [cps-common/scale-table result]]
-        [preview-controls
-         {:generator-key :cps
-          :scale-data result
-          :preview? preview?
-          :on-use use-cps-scale!}]]
-       [:p {:style {:color "#666"
-                    :font-size 12}}
-        "Enter factors, a set size, and a period, then press Generate CPS."])]))
-
 (defn- generator-modal
   []
   (let [state @editor-state
@@ -2977,13 +2568,101 @@
       :children
       (when (:generator-modal-open? state)
         (case generator-type
-          :edo [edo-generator-content]
-          :ratio-mos [ratio-mos-generator-content]
-          :cps [cps-generator-content]
-          :custom-ratios [custom-ratios-generator-content]
-          :tritriadic [tritriadic-generator-content]
-          :cross-set [cross-set-generator-content]
-          :diamond [diamond-generator-content]
+          :edo
+          [generators/edo-generator-content
+           {:state (:edo state)
+            :on-divisions-change set-edo-divisions!
+            :on-period-change set-edo-period!
+            :on-generate generate-edo!
+            :on-preview (fn [scale-data] (preview-scale! :edo scale-data))
+            :on-test-note player/play-test-note!
+            :on-use use-edo-scale!}]
+
+          :ratio-mos
+          [generators/ratio-mos-generator-content
+           {:state (:ratio-mos state)
+            :on-generator-change (fn [value]
+                                   (set-ratio-mos-input! :generator value))
+            :on-period-change (fn [value]
+                                (set-ratio-mos-input! :period value))
+            :on-selection-change set-ratio-mos-selection!
+            :on-generate generate-ratio-mos!
+            :on-preview (fn [scale-data]
+                          (preview-scale! :ratio-mos scale-data))
+            :on-test-note player/play-test-note!
+            :on-use use-ratio-mos-scale!}]
+
+          :cps
+          [generators/cps-generator-content
+           {:state (:cps state)
+            :on-factors-change (fn [value] (set-cps-input! :factors value))
+            :on-set-size-change (fn [value] (set-cps-input! :set-size value))
+            :on-period-change (fn [value] (set-cps-input! :period value))
+            :on-generate generate-cps!
+            :on-preview (fn [scale-data] (preview-scale! :cps scale-data))
+            :on-test-note player/play-test-note!
+            :on-use use-cps-scale!}]
+
+          :custom-ratios
+          [generators/custom-ratios-generator-content
+           {:state (:custom-ratios state)
+            :on-ratios-change (fn [value]
+                                (set-extra-generator-input!
+                                 :custom-ratios :ratios value))
+            :on-period-change (fn [value]
+                                (set-extra-generator-input!
+                                 :custom-ratios :period value))
+            :on-generate generate-custom-ratios!
+            :on-preview (fn [scale-data]
+                          (preview-scale! :custom-ratios scale-data))
+            :on-test-note player/play-test-note!
+            :on-use use-custom-ratios-scale!}]
+
+          :tritriadic
+          [generators/tritriadic-generator-content
+           {:state (:tritriadic state)
+            :on-triad-ratios-change (fn [value]
+                                      (set-extra-generator-input!
+                                       :tritriadic :triad-ratios value))
+            :on-period-change (fn [value]
+                                (set-extra-generator-input!
+                                 :tritriadic :period value))
+            :on-generate generate-tritriadic!
+            :on-preview (fn [scale-data]
+                          (preview-scale! :tritriadic scale-data))
+            :on-test-note player/play-test-note!
+            :on-use use-tritriadic-scale!}]
+
+          :cross-set
+          [generators/cross-set-generator-content
+           {:state (:cross-set state)
+            :on-period-change (fn [value]
+                                (set-extra-generator-input!
+                                 :cross-set :period value))
+            :on-set-ratio-change set-cross-set-ratio!
+            :on-add-set add-cross-set!
+            :on-remove-set remove-cross-set!
+            :on-generate generate-cross-set!
+            :on-preview (fn [scale-data]
+                          (preview-scale! :cross-set scale-data))
+            :on-test-note player/play-test-note!
+            :on-use use-cross-set-scale!}]
+
+          :diamond
+          [generators/diamond-generator-content
+           {:state (:diamond state)
+            :on-factors-change (fn [value]
+                                 (set-extra-generator-input!
+                                  :diamond :factors value))
+            :on-period-change (fn [value]
+                                (set-extra-generator-input!
+                                 :diamond :period value))
+            :on-generate generate-diamond!
+            :on-preview (fn [scale-data]
+                          (preview-scale! :diamond scale-data))
+            :on-test-note player/play-test-note!
+            :on-use use-diamond-scale!}]
+
           [:p "Select a generator type."]))})))
 
 (defn- add-step-option-button
@@ -3911,16 +3590,6 @@
         "Copy session link"
         "Whole session link")])}))
 
-(defn- effective-lattice-coords-mode
-  [state scale-data]
-  (let [mode (:lattice/coords-mode state)
-        limit (lattice-config/prime-limit scale-data)]
-    (if (= mode :auto)
-      (if (and limit (<= limit lattice-config/base-coord-limit))
-        :default
-        :limitless)
-      mode)))
-
 (defn- toggle-custom-edge!
   [interval checked?]
   (swap! editor-state update :lattice/custom-edges
@@ -3929,167 +3598,6 @@
              (if checked?
                (conj edges interval)
                (disj edges interval))))))
-
-(defn- lattice-visualizer?
-  [visualizer]
-  (or (= visualizer :lattice)
-      (= visualizer :both)))
-
-(defn- visualizer-panel
-  []
-  (let [state @editor-state
-        scale-data (:scale-data state)
-        has-scale? (boolean (seq (:scale scale-data)))
-        ratio-based? (lattice-config/ratio-based-scale? scale-data)
-        selected-visualizer (or (:visualizer state) :pitch-wheel)
-        visualizer (if (and (lattice-visualizer? selected-visualizer)
-                            (not ratio-based?))
-                     :pitch-wheel
-                     selected-visualizer)
-        lattice-visible? (lattice-visualizer? visualizer)
-        coords-mode (when lattice-visible?
-                      (effective-lattice-coords-mode state scale-data))
-        coords-result (when lattice-visible?
-                        (lattice-config/coords-for-mode scale-data coords-mode))
-        coords-error (:error coords-result)
-        coords (:coords coords-result)
-        intervals (when (and ratio-based? lattice-visible?)
-                    (lattice-config/scale-intervals scale-data))
-        interval-set (set intervals)
-        selected-edges (or (:lattice/custom-edges state) #{})
-        effective-edges (into #{} (filter interval-set selected-edges))
-        lattice-element (when lattice-visible?
-                          (if coords-error
-                            [:p {:style {:color "red" :max-width 420}}
-                             coords-error]
-                            [lattice-view/lattice-view
-                             {:scale-data scale-data
-                              :coords coords
-                              :custom-edges effective-edges}]))]
-    [:div {:style {:flex "1"
-                   :min-width 610
-                   :min-height 600
-                   :box-sizing "border-box"
-                   :border "1px solid #999"
-                   :display "flex"
-                   :flex-direction "column"}}
-     (when has-scale?
-       [:div {:style {:padding 8
-                      :border-bottom "1px solid #ddd"}}
-        [:div {:style {:display "flex"
-                       :gap 12
-                       :align-items "flex-end"
-                       :flex-wrap "wrap"}}
-         [:label [:span "Visualizer"]
-          [:select {:style {:display "block"}
-                    :value (name visualizer)
-                    :on-change (fn [event]
-                                 (swap! editor-state assoc
-                                        :visualizer
-                                        (keyword (.. event -target -value))))}
-           [:option {:value "pitch-wheel"} "Pitch wheel"]
-           [:option {:value "lattice"
-                     :disabled (not ratio-based?)}
-            "Lattice"]
-           [:option {:value "both"
-                     :disabled (not ratio-based?)}
-            "Pitch wheel + lattice"]
-           [:option {:value "intervalic-table"}
-            "Intervalic table"]]]
-         (when lattice-visible?
-           [:span {:style {:font-size 12
-                           :color "#555"}}
-            (format "Prime limit: %d"
-                    (or (lattice-config/prime-limit scale-data) 0))])]
-        (when lattice-visible?
-          [:div {:style {:margin-top 8}}
-           [:label [:span "Lattice coordinates"]
-            [:select {:style {:display "block"}
-                      :value (name coords-mode)
-                      :on-change (fn [event]
-                                   (swap! editor-state assoc
-                                          :lattice/coords-mode
-                                          (keyword (.. event -target -value))))}
-             [:option {:value "default"} "Default"]
-             [:option {:value "limitless"} "Limitless"]]]
-           (when coords-error
-             [:p {:style {:color "red"
-                          :font-size 12}}
-              coords-error])
-           [:div {:style {:margin-top 8}}
-            [:div {:style {:font-size 12
-                           :font-weight 600
-                           :margin-bottom 4}}
-             "Custom edges"]
-            (if (seq intervals)
-              [:div {:style {:max-height 120
-                             :overflow "auto"
-                             :border "1px solid #ddd"
-                             :padding 4}}
-               (for [[index interval] (map-indexed vector intervals)]
-                 ^{:key index}
-                 [:label {:style {:display "block"
-                                  :font-size 12}}
-                  [:input {:type "checkbox"
-                           :checked (contains? selected-edges interval)
-                           :on-change (fn [event]
-                                        (toggle-custom-edge!
-                                         interval
-                                         (.. event -target -checked)))}]
-                  " "
-                  (format "%s · %sc"
-                          (ratio-display interval)
-                          (.toFixed (conv/ratio->cents interval) 1))])]
-              [:span {:style {:font-size 12 :color "#666"}}
-               "No intervals available."])]])])
-     [:div {:style {:flex "1"
-                    :display "flex"
-                    :align-items "center"
-                    :justify-content "center"
-                    :overflow "auto"}}
-      (cond
-        (not has-scale?)
-        [:div {:style {:text-align "center"
-                       :color "#666"}}
-         [:p "No scale loaded."]
-         [:button {:type "button"
-                   :on-click (fn [_] (open-generator-picker!))}
-          "Choose a tuning"]]
-
-        (= visualizer :lattice)
-        lattice-element
-
-        (= visualizer :both)
-        [:div {:style {:position "relative"
-                       :width "100%"
-                       :min-height 600
-                       :display "flex"
-                       :align-items "center"
-                       :justify-content "center"}}
-         lattice-element
-        [:div {:data-testid "pitch-wheel-inset"
-                :style {:position "absolute"
-                        :top 8
-                        :left 8
-                        :z-index 2
-                        :background "#fff"
-                        :border "1px solid #999"
-                        :padding 4
-                        :box-shadow "0 1px 4px rgba(0,0,0,0.2)"}}
-          [:div {:style {:font-size 11
-                         :font-weight 600
-                         :margin-bottom 2}}
-           "Pitch wheel"]
-          [pitch-wheel/pitch-wheel-view
-           {:scale-data scale-data
-            :compact? true}]]]
-
-        (= visualizer :intervalic-table)
-        [intervalic-table/intervalic-table-view
-         {:scale-data scale-data}]
-
-        :else
-        [pitch-wheel/pitch-wheel-view {:scale-data scale-data}])]]))
 
 (defn- editor-layout
   []
@@ -4102,7 +3610,19 @@
                     :padding "64px 16px 16px"
                     :min-height "100vh"
                     :box-sizing "border-box"}}
-      [visualizer-panel]
+      [visualizer-panel/visualizer-panel
+       {:scale-data (:scale-data state)
+        :selected-visualizer (:visualizer state)
+        :coords-mode (:lattice/coords-mode state)
+        :custom-edges (:lattice/custom-edges state)
+        :on-visualizer-change (fn [visualizer]
+                                (swap! editor-state
+                                       assoc :visualizer visualizer))
+        :on-coords-mode-change (fn [mode]
+                                 (swap! editor-state
+                                        assoc :lattice/coords-mode mode))
+        :on-toggle-custom-edge toggle-custom-edge!
+        :on-open-generator open-generator-picker!}]
       (when (:scale-panel-open? state)
         [scale-ratios-panel])
       [:div {:style {:width 280

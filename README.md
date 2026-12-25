@@ -144,6 +144,15 @@ build, use `npm run test:e2e:run`.
   row, at the column where that degree lands in the mode; this updates the DOM
   directly without rerendering the editor.
 
+### Editor architecture
+
+Editor state and mutation handlers live in `src/wilson_tunings/editor/core.cljs`.
+Generator views live in `editor/generators.cljs` and receive their state slice
+plus event callbacks; the visualizer selector/panel lives in
+`editor/visualizer_panel.cljs`. MIDI input is isolated in `midi.cljs`, the
+player bridges notes to the synth and runtime, and visualizers consume active
+note payloads through `runtime.cljs`.
+
 ### Collection export format
 
 The scale explorer exports all saved scales, ignoring its current filters. The

@@ -1,6 +1,7 @@
 (ns wilson-tunings.utils
   (:require [goog.string :as gstr]
             [goog.string.format]
+            [erv.utils.exact :as exact]
             [reitit.frontend.easy :as rfe]))
 
 (defn format
@@ -10,6 +11,12 @@
   specifiers used by `clojure.core/format` in this app."
   [fmt & args]
   (apply gstr/format fmt args))
+
+(defn ratio-display
+  [ratio]
+  (if (exact/exact? ratio)
+    (exact/exact->string ratio)
+    (format "%.6f" ratio)))
 
 (defn href
   "Return relative url for given route. Url can be used in HTML links."

@@ -1,0 +1,177 @@
+(ns wilson-tunings.editor.visualizer-panel
+  "Visualizer selector and canvas panel. Editor state stays in the core."
+  (:require
+   [erv.utils.conversions :as conv]
+   [wilson-tunings.lattice :as lattice-config]
+   [wilson-tunings.utils :refer [format ratio-display]]
+   [wilson-tunings.visualizers.intervalic-table :as intervalic-table]
+   [wilson-tunings.visualizers.lattice :as lattice-view]
+   [wilson-tunings.visualizers.pitch-wheel :as pitch-wheel]))
+
+(defn- effective-lattice-coords-mode
+  [coords-mode scale-data]
+  (let [limit (lattice-config/prime-limit scale-data)]
+    (if (= coords-mode :auto)
+      (if (and limit (<= limit lattice-config/base-coord-limit))
+        :default
+        :limitless)
+      coords-mode)))
+
+(defn- lattice-visualizer?
+  [visualizer]
+  (or (= visualizer :lattice)
+      (= visualizer :both)))
+
+(defn visualizer-panel
+  [{:keys [scale-data selected-visualizer coords-mode custom-edges
+           on-visualizer-change on-coords-mode-change
+           on-toggle-custom-edge on-open-generator]}]
+  (let [has-scale? (boolean (seq (:scale scale-data)))
+        ratio-based? (lattice-config/ratio-based-scale? scale-data)
+        selected-visualizer (or selected-visualizer :pitch-wheel)
+        visualizer (if (and (lattice-visualizer? selected-visualizer)
+                            (not ratio-based?))
+                     :pitch-wheel
+                     selected-visualizer)
+        lattice-visible? (lattice-visualizer? visualizer)
+        coords-mode (when lattice-visible?
+                      (effective-lattice-coords-mode coords-mode scale-data))
+        coords-result (when lattice-visible?
+                        (lattice-config/coords-for-mode scale-data coords-mode))
+        coords-error (:error coords-result)
+        coords (:coords coords-result)
+        intervals (when (and ratio-based? lattice-visible?)
+                    (lattice-config/scale-intervals scale-data))
+        interval-set (set intervals)
+        selected-edges (or custom-edges #{})
+        effective-edges (into #{} (filter interval-set selected-edges))
+        lattice-element (when lattice-visible?
+                          (if coords-error
+                            [:p {:style {:color "red" :max-width 420}}
+                             coords-error]
+                            [lattice-view/lattice-view
+                             {:scale-data scale-data
+                              :coords coords
+                              :custom-edges effective-edges}]))]
+    [:div {:style {:flex "1"
+                   :min-width 610
+                   :min-height 600
+                   :box-sizing "border-box"
+                   :border "1px solid #999"
+                   :display "flex"
+                   :flex-direction "column"}}
+     (when has-scale?
+       [:div {:style {:padding 8
+                      :border-bottom "1px solid #ddd"}}
+        [:div {:style {:display "flex"
+                       :gap 12
+                       :align-items "flex-end"
+                       :flex-wrap "wrap"}}
+         [:label [:span "Visualizer"]
+          [:select {:style {:display "block"}
+                    :value (name visualizer)
+                    :on-change (fn [event]
+                                 (on-visualizer-change
+                                  (keyword (.. event -target -value))))}
+           [:option {:value "pitch-wheel"} "Pitch wheel"]
+           [:option {:value "lattice"
+                     :disabled (not ratio-based?)}
+            "Lattice"]
+           [:option {:value "both"
+                     :disabled (not ratio-based?)}
+            "Pitch wheel + lattice"]
+           [:option {:value "intervalic-table"}
+            "Intervalic table"]]]
+         (when lattice-visible?
+           [:span {:style {:font-size 12
+                           :color "#555"}}
+            (format "Prime limit: %d"
+                    (or (lattice-config/prime-limit scale-data) 0))])]
+        (when lattice-visible?
+          [:div {:style {:margin-top 8}}
+           [:label [:span "Lattice coordinates"]
+            [:select {:style {:display "block"}
+                      :value (name coords-mode)
+                      :on-change (fn [event]
+                                   (on-coords-mode-change
+                                    (keyword (.. event -target -value))))}
+             [:option {:value "default"} "Default"]
+             [:option {:value "limitless"} "Limitless"]]]
+           (when coords-error
+             [:p {:style {:color "red"
+                          :font-size 12}}
+              coords-error])
+           [:div {:style {:margin-top 8}}
+            [:div {:style {:font-size 12
+                           :font-weight 600
+                           :margin-bottom 4}}
+             "Custom edges"]
+            (if (seq intervals)
+              [:div {:style {:max-height 120
+                             :overflow "auto"
+                             :border "1px solid #ddd"
+                             :padding 4}}
+               (for [[index interval] (map-indexed vector intervals)]
+                 ^{:key index}
+                 [:label {:style {:display "block"
+                                  :font-size 12}}
+                  [:input {:type "checkbox"
+                           :checked (contains? selected-edges interval)
+                           :on-change (fn [event]
+                                        (on-toggle-custom-edge
+                                         interval
+                                         (.. event -target -checked)))}]
+                  " "
+                  (format "%s · %sc"
+                          (ratio-display interval)
+                          (.toFixed (conv/ratio->cents interval) 1))])]
+              [:span {:style {:font-size 12 :color "#666"}}
+               "No intervals available."])]])])
+     [:div {:style {:flex "1"
+                    :display "flex"
+                    :align-items "center"
+                    :justify-content "center"
+                    :overflow "auto"}}
+      (cond
+        (not has-scale?)
+        [:div {:style {:text-align "center"
+                       :color "#666"}}
+         [:p "No scale loaded."]
+         [:button {:type "button"
+                   :on-click (fn [_] (on-open-generator))}
+          "Choose a tuning"]]
+
+        (= visualizer :lattice)
+        lattice-element
+
+        (= visualizer :both)
+        [:div {:style {:position "relative"
+                       :width "100%"
+                       :min-height 600
+                       :display "flex"
+                       :align-items "center"
+                       :justify-content "center"}}
+         lattice-element
+         [:div {:data-testid "pitch-wheel-inset"
+                :style {:position "absolute"
+                        :top 8
+                        :left 8
+                        :z-index 2
+                        :background "#fff"
+                        :border "1px solid #999"
+                        :padding 4
+                        :box-shadow "0 1px 4px rgba(0,0,0,0.2)"}}
+          [:div {:style {:font-size 11
+                         :font-weight 600
+                         :margin-bottom 2}}
+           "Pitch wheel"]
+          [pitch-wheel/pitch-wheel-view
+           {:scale-data scale-data
+            :compact? true}]]]
+
+        (= visualizer :intervalic-table)
+        [intervalic-table/intervalic-table-view
+         {:scale-data scale-data}]
+
+        :else
+        [pitch-wheel/pitch-wheel-view {:scale-data scale-data}])]]))
