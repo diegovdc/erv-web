@@ -10,4 +10,5 @@
    (when-not (:initialized? db)
      {:db (-> (merge {:initialized? true}
                      ba/default-state)
-              (assoc-in [:editor :session] model/initial-session-state))})))
+              (assoc-in [:editor :session] model/initial-session-state)
+              (assoc-in [:editor :document] model/initial-tab-state))})))

@@ -64,3 +64,9 @@
  (fn [db _]
    (or (get-in db [:editor :session])
        model/initial-session-state)))
+
+(rf/reg-sub
+ :editor/document
+ (fn [db _]
+   (or (get-in db [:editor :document])
+       model/initial-tab-state)))

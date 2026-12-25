@@ -10,10 +10,12 @@
    [re-frame.core :as rf]
    [reagent.core :as r]
    [wilson-tunings.cps-inputs :as cps-inputs]
+   [wilson-tunings.editor.document :as document]
    [wilson-tunings.editor.export :as export]
    [wilson-tunings.editor.generators :as generators]
    [wilson-tunings.editor.model :as model]
    [wilson-tunings.editor.session :as session]
+   [wilson-tunings.editor.subs]
    [wilson-tunings.editor.transform :as transform]
    [wilson-tunings.editor.visualizer-panel :as visualizer-panel]
    [wilson-tunings.intervals :as intervals]
@@ -29,12 +31,7 @@
    [wilson-tunings.scale-explorer :as scale-explorer]
    [wilson-tunings.utils :refer [format ratio-display]]))
 
-(defonce editor-state (r/atom model/initial-tab-state))
-
-(rf/reg-fx
- :editor/set-active-document
- (fn [state]
-   (reset! editor-state state)))
+(def editor-state (rf/subscribe [:editor/document]))
 
 (def ^:private add-step-options
   [{:type :mos
@@ -196,13 +193,13 @@
 (defn- stop-generator-preview!
   []
   (when (model/generator-preview? @editor-state)
-    (swap! editor-state model/clear-generator-preview-flags)
+    (document/update! model/clear-generator-preview-flags)
     (sync-scale-to-runtime!)))
 
 (defn- preview-scale!
   [generator-key scale-data]
   (stop-generator-preview!)
-  (swap! editor-state model/set-generator-preview generator-key)
+  (document/update! model/set-generator-preview generator-key)
   (runtime/set-scale!
    {:context [scale-data]
     :active-scale 0}))
@@ -219,30 +216,30 @@
 
 (defn- open-generator!
   []
-  (swap! editor-state assoc :generator-modal-open? true))
+  (document/update! assoc :generator-modal-open? true))
 
 (defn- open-meru-favorites!
   []
-  (swap! editor-state assoc
+  (document/update! assoc
          :generator-modal-open? false
          :meru-favorites-open? true))
 
 (defn- close-meru-favorites!
   []
-  (swap! editor-state assoc :meru-favorites-open? false)
+  (document/update! assoc :meru-favorites-open? false)
   (sync-scale-to-runtime!))
 
 (defn- open-scale-archive!
   []
   (stop-generator-preview!)
-  (swap! editor-state assoc
+  (document/update! assoc
          :generator-modal-open? false
          :meru-favorites-open? false
          :scale-archive-open? true))
 
 (defn- close-scale-archive!
   []
-  (swap! editor-state assoc :scale-archive-open? false)
+  (document/update! assoc :scale-archive-open? false)
   (sync-scale-to-runtime!))
 
 (defn- open-generator-picker!
@@ -275,7 +272,7 @@
                     (-> (edo/from-pattern (repeat divisions* 1)
                                           (conv/cents->ratio period-cents))
                         (assoc-in [:meta :edo/period-cents] period-cents)))]
-        (swap! editor-state
+        (document/update!
                (fn [state*]
                  (-> state*
                      (assoc-in [:edo :result] result)
@@ -283,7 +280,7 @@
                      (assoc-in [:edo :preview?] false))))
         result)
       (do
-        (swap! editor-state
+        (document/update!
                (fn [state*]
                  (-> state*
                      (assoc-in [:edo :result] nil)
@@ -295,7 +292,7 @@
 (defn- set-edo-divisions!
   [value]
   (stop-generator-preview!)
-  (swap! editor-state
+  (document/update!
          (fn [state*]
            (-> state*
                (assoc-in [:edo :divisions] value)
@@ -306,7 +303,7 @@
 (defn- set-edo-period!
   [value]
   (stop-generator-preview!)
-  (swap! editor-state
+  (document/update!
          (fn [state*]
            (-> state*
                (assoc-in [:edo :period] value)
@@ -326,7 +323,7 @@
         (let [results (vec (mos/gen->scale-data-vec generator* period*))]
           (if (seq results)
             (do
-              (swap! editor-state
+              (document/update!
                      (fn [state*]
                        (-> state*
                            (assoc-in [:ratio-mos :results] results)
@@ -335,7 +332,7 @@
                            (assoc-in [:ratio-mos :preview?] false))))
               results)
             (do
-              (swap! editor-state
+              (document/update!
                      (fn [state*]
                        (-> state*
                            (assoc-in [:ratio-mos :results] [])
@@ -345,7 +342,7 @@
                            (assoc-in [:ratio-mos :preview?] false))))
               nil)))
         (catch :default error
-          (swap! editor-state
+          (document/update!
                  (fn [state*]
                    (-> state*
                        (assoc-in [:ratio-mos :results] [])
@@ -356,7 +353,7 @@
                        (assoc-in [:ratio-mos :preview?] false))))
           nil))
       (do
-        (swap! editor-state
+        (document/update!
                (fn [state*]
                  (-> state*
                      (assoc-in [:ratio-mos :results] [])
@@ -369,7 +366,7 @@
 (defn- set-ratio-mos-input!
   [key value]
   (stop-generator-preview!)
-  (swap! editor-state
+  (document/update!
          (fn [state*]
            (-> state*
                (assoc-in [:ratio-mos key] value)
@@ -381,7 +378,7 @@
 (defn- set-ratio-mos-selection!
   [index]
   (stop-generator-preview!)
-  (swap! editor-state
+  (document/update!
          (fn [state*]
            (-> state*
                (assoc-in [:ratio-mos :selected-index] index)
@@ -390,7 +387,7 @@
 
 (defn- set-generator-result!
   [generator-key result error]
-  (swap! editor-state
+  (document/update!
          (fn [state*]
            (-> state*
                (assoc-in [generator-key :result] result)
@@ -400,7 +397,7 @@
 (defn- set-extra-generator-input!
   [generator-key field value]
   (stop-generator-preview!)
-  (swap! editor-state
+  (document/update!
          (fn [state*]
            (-> state*
                (assoc-in [generator-key field] value)
@@ -411,7 +408,7 @@
 (defn- update-cross-set-sets!
   [f]
   (stop-generator-preview!)
-  (swap! editor-state
+  (document/update!
          (fn [state*]
            (-> state*
                (update-in [:cross-set :sets] f)
@@ -583,7 +580,7 @@
 
 (defn- toggle-open-item!
   [item]
-  (swap! editor-state update :open-item
+  (document/update! update :open-item
          (fn [current]
            (when-not (= current item) item))))
 
@@ -596,7 +593,7 @@
 
 (defn- update-step!
   [id f]
-  (swap! editor-state update :steps
+  (document/update! update :steps
          (fn [steps]
            (mapv (fn [step]
                    (if (= id (:id step)) (f step) step))
@@ -794,18 +791,18 @@
 (defn- open-add-step-modal!
   []
   (when (add-step-enabled? @editor-state)
-    (swap! editor-state assoc :add-step-modal-open? true)))
+    (document/update! assoc :add-step-modal-open? true)))
 
 (defn- close-add-step-modal!
   []
-  (swap! editor-state assoc :add-step-modal-open? false))
+  (document/update! assoc :add-step-modal-open? false))
 
 (defn- add-step!
   [type]
   (let [state @editor-state]
     (when (add-step-enabled? state)
       (let [id (:next-step-id state)]
-        (swap! editor-state
+        (document/update!
                (fn [state*]
                  (-> state*
                      (update :steps conj (new-step type id))
@@ -851,7 +848,7 @@
 
 (defn- set-step-generator!
   [id generator]
-  (swap! editor-state
+  (document/update!
          (fn [state]
            (let [steps (:steps state)
                  index (step-index steps id)
@@ -967,7 +964,7 @@
                         ". Continue?"))))
       false
       (do
-        (reset! editor-state next-state)
+        (document/replace! next-state)
         (when sync-runtime?
           (runtime/set-scale!
            {:context [runtime-scale-data]
@@ -1045,7 +1042,7 @@
                   {:type :cps
                    :summary (cps-selected-summary scale-data)})]
     (when applied?
-      (swap! editor-state assoc-in [:cps :preview?] false))
+      (document/update! assoc-in [:cps :preview?] false))
     applied?))
 
 (defn- use-edo-scale!
@@ -1174,7 +1171,7 @@
     (stop-generator-preview!)
     (if (cps-inputs/valid-inputs? set-size factors period)
       (let [result (cps-inputs/generate set-size factors period)]
-        (swap! editor-state
+        (document/update!
                (fn [state*]
                  (-> state*
                      (assoc-in [:cps :result] result)
@@ -1182,7 +1179,7 @@
                      (assoc-in [:cps :preview?] false))))
         result)
       (do
-        (swap! editor-state
+        (document/update!
                (fn [state*]
                  (-> state*
                      (assoc-in [:cps :result] nil)
@@ -1194,7 +1191,7 @@
 (defn- set-cps-input!
   [key value]
   (stop-generator-preview!)
-  (swap! editor-state
+  (document/update!
          (fn [state*]
            (-> state*
                (assoc-in [:cps key] value)
@@ -1205,7 +1202,7 @@
 (defn- close-generator-modal!
   []
   (stop-generator-preview!)
-  (swap! editor-state assoc :generator-modal-open? false))
+  (document/update! assoc :generator-modal-open? false))
 
 (defn- apply-step!
   [id]
@@ -1266,7 +1263,7 @@
                                      (not size-changed?))
                               (:scale-data recomputed)
                               result-scale-data)]
-              (swap! editor-state
+              (document/update!
                      (fn [state*]
                        (assoc state*
                               :steps new-steps
@@ -1296,7 +1293,7 @@
                 scale-data (model/chain-current-scale-data
                             remaining
                             (:generator-scale-data state))]
-            (swap! editor-state
+            (document/update!
                    (fn [state*]
                      (cond-> (assoc state*
                                     :steps remaining
@@ -1372,7 +1369,7 @@
          [:select {:id "editor-generator-type"
                    :value (name (:generator-type state))
                    :on-change (fn [event]
-                                (swap! editor-state assoc
+                                (document/update! assoc
                                        :generator-type
                                        (keyword (.. event -target -value))))}
           [:option {:value "edo"} "EDO"]
@@ -1833,7 +1830,7 @@
             :aria-label "Show or hide scale ratios"
             :title "Show/hide scale ratios"
             :on-click (fn [_]
-                        (swap! editor-state update :scale-panel-open? not))
+                        (document/update! update :scale-panel-open? not))
             :style {:padding 4
                     :border "none"
                     :background "none"
@@ -2012,7 +2009,7 @@
         scale-data (:scale-data state)
         degrees (export/kbm-degrees scale-data)]
     (when (seq (:scale scale-data))
-      (swap! editor-state
+      (document/update!
              assoc
              :export-modal-open? true
              :export {:format :scl
@@ -2028,11 +2025,11 @@
 
 (defn- close-export-modal!
   []
-  (swap! editor-state assoc :export-modal-open? false))
+  (document/update! assoc :export-modal-open? false))
 
 (defn- set-export-field!
   [key value]
-  (swap! editor-state
+  (document/update!
          (fn [state*]
            (-> state*
                (assoc-in [:export key] value)
@@ -2101,7 +2098,7 @@
         format (:format export-data)
         warning (export-warning scale-data format)]
     (if warning
-      (swap! editor-state
+      (document/update!
              (fn [state*]
                (-> state*
                    (assoc-in [:export :warning] warning)
@@ -2109,7 +2106,7 @@
       (let [kbm-options (when (= format :scl-kbm)
                           (parse-kbm-export-options export-data scale-data))]
         (if (string? kbm-options)
-          (swap! editor-state assoc-in [:export :error] kbm-options)
+          (document/update! assoc-in [:export :error] kbm-options)
           (try
             (let [name (export/ensure-scl-name (:name export-data))
                   description (str/trim (or (:description export-data) ""))
@@ -2129,9 +2126,9 @@
                                    :frequency (:frequency kbm-options)))])]
               (doseq [{:keys [filename content]} files]
                 (download-text! filename content))
-              (swap! editor-state assoc :export-modal-open? false))
+              (document/update! assoc :export-modal-open? false))
             (catch :default error
-              (swap! editor-state
+              (document/update!
                      assoc-in
                      [:export :error]
                      (str "Export failed: "
@@ -2203,7 +2200,7 @@
   (let [state @editor-state]
     (if (add-step-enabled? state)
       (let [id (:next-step-id state)]
-        (swap! editor-state
+        (document/update!
                (fn [state*]
                  (-> state*
                      (update :steps conj (new-step :normalize-scale id))
@@ -2211,7 +2208,7 @@
                             :open-item id
                             :export-modal-open? false))))
         (focus-step! id))
-      (swap! editor-state
+      (document/update!
              assoc-in
              [:export :error]
              "Apply the current transformation step before adding normalization."))))
@@ -2237,7 +2234,7 @@
                     :value (if format (name format) "scl")
                     :on-change (fn [event]
                                  (let [value (.. event -target -value)]
-                                   (swap! editor-state
+                                   (document/update!
                                           (fn [state*]
                                             (-> state*
                                                 (assoc-in [:export :format]
@@ -2454,7 +2451,7 @@
                 :value name
                 :data-testid "scale-name"
                 :on-change (fn [event]
-                             (swap! editor-state assoc
+                             (document/update! assoc
                                     :name (.. event -target -value)))
                 :style {:width "100%"
                         :box-sizing "border-box"
@@ -2900,7 +2897,7 @@
 
 (defn- toggle-custom-edge!
   [interval checked?]
-  (swap! editor-state update :lattice/custom-edges
+  (document/update! update :lattice/custom-edges
          (fn [edges]
            (let [edges (or edges #{})]
              (if checked?
@@ -2930,17 +2927,17 @@
         (:lattice/hide-virtual-node-labels? state)
         :source-tuning? (:visualizer/source-tuning? state)
         :on-visualizer-change (fn [visualizer]
-                                (swap! editor-state
+                                (document/update!
                                        assoc :visualizer visualizer))
         :on-coords-mode-change (fn [mode]
-                                 (swap! editor-state
+                                 (document/update!
                                         assoc :lattice/coords-mode mode))
         :on-source-tuning-change (fn [enabled?]
-                                   (swap! editor-state
+                                   (document/update!
                                           assoc :visualizer/source-tuning? enabled?))
         :on-hide-virtual-node-labels-change
         (fn [hidden?]
-          (swap! editor-state assoc
+          (document/update! assoc
                  :lattice/hide-virtual-node-labels? hidden?))
         :on-toggle-custom-edge toggle-custom-edge!
         :on-open-generator open-generator-picker!}]
@@ -3010,7 +3007,7 @@
       (let [{:keys [scale-data visualizer]} @editor-state]
         (when (and (contains? #{:lattice :both} visualizer)
                    (not (lattice-config/ratio-based-scale? scale-data)))
-          (swap! editor-state assoc :visualizer :pitch-wheel))))
+          (document/update! assoc :visualizer :pitch-wheel))))
     :component-will-unmount
     (fn []
       (rf/dispatch [:editor/close-scale-save-dialog])
@@ -3018,7 +3015,7 @@
       (rf/dispatch [:editor/close-session-save-dialog])
       (rf/dispatch [:editor/close-session-library])
       (rf/dispatch [:editor/close-share-dialog])
-      (swap! editor-state
+      (document/update!
              (fn [state*]
                (-> state*
                    (assoc :generator-modal-open? false
