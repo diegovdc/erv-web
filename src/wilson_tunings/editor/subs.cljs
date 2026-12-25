@@ -47,3 +47,13 @@
  :editor/session-save-dialog
  (fn [db _]
    (get-in db [:editor :ui :session-save-dialog])))
+
+(rf/reg-sub
+ :editor/scale-library
+ (fn [db _]
+   (get-in db [:editor :resources :scale-library] [])))
+
+(rf/reg-sub
+ :editor/session-library
+ (fn [db _]
+   (get-in db [:editor :resources :session-library] [])))

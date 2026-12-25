@@ -38,41 +38,6 @@
            :session-description ""
            :initialized? false}))
 
-(def ^:private scale-library-storage-key
-  "erv-web/editor/scale-library")
-
-(def ^:private session-library-storage-key
-  "erv-web/editor/session-library")
-
-(defn- local-storage
-  []
-  (when (exists? js/localStorage)
-    js/localStorage))
-
-(defn- read-stored-library
-  [storage-key]
-  (if-let [storage (local-storage)]
-    (try
-      (let [entries (session/decode-data (.getItem storage storage-key))]
-        (if (vector? entries)
-          (filterv map? entries)
-          []))
-      (catch :default _ []))
-    []))
-
-(defn- write-stored-library!
-  [storage-key entries]
-  (when-let [storage (local-storage)]
-    (try
-      (.setItem storage storage-key (session/encode-data entries))
-      (catch :default _ nil))))
-
-(defonce scale-library
-  (r/atom (read-stored-library scale-library-storage-key)))
-
-(defonce session-library
-  (r/atom (read-stored-library session-library-storage-key)))
-
 (def ^:private add-step-options
   [{:type :mos
     :label "MOS transformation"
@@ -159,37 +124,31 @@
     (sync-scale-to-runtime!)))
 
 (defn- save-scale-entry!
-  [name description]
+  [name description library]
   (let [{:keys [state session library entry]}
         (model/save-scale-entry @editor-state @tab-session
-                                @scale-library name description)]
-    (reset! scale-library library)
-    (write-stored-library! scale-library-storage-key library)
+                                library name description)]
     (reset! editor-state state)
     (reset! tab-session session)
+    (rf/dispatch [:editor/replace-scale-library library])
     entry))
 
 (defn- save-session-entry!
-  [name description]
+  [name description library]
   (let [{:keys [session library session-data]}
         (model/save-session-entry @editor-state @tab-session
-                                  @session-library name description)]
-    (reset! session-library library)
-    (write-stored-library! session-library-storage-key library)
+                                  library name description)]
     (reset! tab-session session)
+    (rf/dispatch [:editor/replace-session-library library])
     session-data))
 
 (defn- delete-scale-entry!
   [entry]
-  (let [entries (model/remove-entry @scale-library (:name entry))]
-    (reset! scale-library entries)
-    (write-stored-library! scale-library-storage-key entries)))
+  (rf/dispatch [:editor/delete-scale-entry entry]))
 
 (defn- delete-session-entry!
   [entry]
-  (let [entries (model/remove-entry @session-library (:name entry))]
-    (reset! session-library entries)
-    (write-stored-library! session-library-storage-key entries)))
+  (rf/dispatch [:editor/delete-session-entry entry]))
 
 (defn- load-scale-entry!
   [entry]
@@ -2262,9 +2221,8 @@
   (str count " scale" (when (not= 1 count) "s")))
 
 (defn- export-collection-edn!
-  []
-  (let [entries @scale-library
-        data (collection-export/collection-data entries)
+  [entries]
+  (let [data (collection-export/collection-data entries)
         count (count (:scales data))]
     (download-text! collection-export/collection-edn-filename
                     (collection-export/collection-edn entries)
@@ -2276,9 +2234,8 @@
         (str "Exported " (scale-count-label count) " as EDN."))])))
 
 (defn- export-collection-json!
-  []
-  (let [entries @scale-library
-        data (collection-export/collection-data entries)
+  [entries]
+  (let [data (collection-export/collection-data entries)
         count (count (:scales data))]
     (download-text! collection-export/collection-json-filename
                     (collection-export/collection-json entries)
@@ -2290,9 +2247,9 @@
         (str "Exported " (scale-count-label count) " as JSON."))])))
 
 (defn- export-collection-zip!
-  []
+  [entries]
   (let [{:keys [files skipped bytes]}
-        (collection-export/collection-zip @scale-library)]
+        (collection-export/collection-zip entries)]
     (if (empty? files)
       (rf/dispatch
        [:editor/set-collection-export-status
@@ -2462,7 +2419,7 @@
     (or (:description @editor-state) "")]))
 
 (defn- submit-scale-save-dialog!
-  [dialog]
+  [dialog library]
   (let [{:keys [description confirm?]} dialog
         name (or (:name @editor-state) "")]
     (cond
@@ -2471,12 +2428,12 @@
        [:editor/fail-scale-save "Enter a scale name before saving."])
 
       (and (not confirm?)
-           (model/entry-by-name @scale-library name))
+           (model/entry-by-name library name))
       (rf/dispatch [:editor/confirm-scale-save])
 
       :else
       (do
-        (save-scale-entry! name (or description ""))
+        (save-scale-entry! name (or description "") library)
         (rf/dispatch [:editor/close-scale-save-dialog])))))
 
 (defn- open-session-save-dialog!
@@ -2488,7 +2445,7 @@
       (or session-description "")])))
 
 (defn- submit-session-save-dialog!
-  [dialog]
+  [dialog library]
   (let [{:keys [name description confirm?]} dialog]
     (cond
       (str/blank? name)
@@ -2496,12 +2453,12 @@
        [:editor/fail-session-save "Enter a session name before saving."])
 
       (and (not confirm?)
-           (model/entry-by-name @session-library name))
+           (model/entry-by-name library name))
       (rf/dispatch [:editor/confirm-session-save])
 
       :else
       (do
-        (save-session-entry! name (or description ""))
+        (save-session-entry! name (or description "") library)
         (rf/dispatch [:editor/close-session-save-dialog])))))
 
 (defn- copy-text!
@@ -2612,6 +2569,7 @@
 (defn- scale-save-modal
   []
   (let [dialog @(rf/subscribe [:editor/scale-save-dialog])
+        library @(rf/subscribe [:editor/scale-library])
         name (or (:name @editor-state) "")]
     (modal/modal
      {:open? (some? dialog)
@@ -2630,7 +2588,8 @@
                           :gap 8
                           :justify-content "flex-end"}}
             [:button {:type "button"
-                      :on-click (fn [_] (submit-scale-save-dialog! dialog))}
+                      :on-click (fn [_] (submit-scale-save-dialog!
+                                          dialog library))}
              "Replace"]
             [:button {:type "button"
                       :on-click (fn [_] (rf/dispatch
@@ -2661,7 +2620,8 @@
                           :justify-content "flex-end"
                           :margin-top 12}}
             [:button {:type "button"
-                      :on-click (fn [_] (submit-scale-save-dialog! dialog))}
+                      :on-click (fn [_] (submit-scale-save-dialog!
+                                          dialog library))}
              "Save"]
             [:button {:type "button"
                       :on-click (fn [_] (rf/dispatch
@@ -2670,7 +2630,7 @@
 
 (defn- scale-library-modal
   []
-  (let [entries @scale-library
+  (let [entries @(rf/subscribe [:editor/scale-library])
         filters @(rf/subscribe [:editor/scale-explorer-filters])
         open? @(rf/subscribe [:editor/scale-library-open?])
         status @(rf/subscribe [:editor/collection-export-status])
@@ -2709,17 +2669,20 @@
              [:div {:style {:display "flex"
                             :gap 8
                             :flex-wrap "wrap"}}
-              [:button {:type "button"
-                        :data-testid "scale-explorer-export-edn"
-                        :on-click (fn [_] (export-collection-edn!))}
+                      [:button {:type "button"
+                                :data-testid "scale-explorer-export-edn"
+                                :on-click (fn [_] (export-collection-edn!
+                                                   entries))}
                "Export collection as EDN"]
-              [:button {:type "button"
-                        :data-testid "scale-explorer-export-json"
-                        :on-click (fn [_] (export-collection-json!))}
+                      [:button {:type "button"
+                                :data-testid "scale-explorer-export-json"
+                                :on-click (fn [_] (export-collection-json!
+                                                   entries))}
                "Export collection as JSON"]
-              [:button {:type "button"
-                        :data-testid "scale-explorer-export-zip"
-                        :on-click (fn [_] (export-collection-zip!))}
+                      [:button {:type "button"
+                                :data-testid "scale-explorer-export-zip"
+                                :on-click (fn [_] (export-collection-zip!
+                                                   entries))}
                "Download collection as .scl + .kbm zip"]]
              (when status
                [:p {:role "status"
@@ -2848,7 +2811,8 @@
 
 (defn- session-save-modal
   []
-  (let [dialog @(rf/subscribe [:editor/session-save-dialog])]
+  (let [dialog @(rf/subscribe [:editor/session-save-dialog])
+        library @(rf/subscribe [:editor/session-library])]
     (modal/modal
      {:open? (some? dialog)
       :close-fn (fn [] (rf/dispatch [:editor/close-session-save-dialog]))
@@ -2867,7 +2831,8 @@
                           :gap 8
                           :justify-content "flex-end"}}
             [:button {:type "button"
-                      :on-click (fn [_] (submit-session-save-dialog! dialog))}
+                      :on-click (fn [_] (submit-session-save-dialog!
+                                          dialog library))}
              "Replace"]
             [:button {:type "button"
                       :on-click (fn [_] (rf/dispatch
@@ -2906,7 +2871,8 @@
                           :justify-content "flex-end"
                           :margin-top 12}}
             [:button {:type "button"
-                      :on-click (fn [_] (submit-session-save-dialog! dialog))}
+                      :on-click (fn [_] (submit-session-save-dialog!
+                                          dialog library))}
              "Save"]
             [:button {:type "button"
                       :on-click (fn [_] (rf/dispatch
@@ -2915,7 +2881,7 @@
 
 (defn- session-library-modal
   []
-  (let [entries @session-library
+  (let [entries @(rf/subscribe [:editor/session-library])
         open? @(rf/subscribe [:editor/session-library-open?])]
     (modal/modal
      {:open? open?
@@ -3111,9 +3077,10 @@
         :on-test-note player/play-test-note!}])]))
 
 (def editor-shell
-  (r/create-class
+   (r/create-class
    {:component-did-mount
     (fn []
+      (rf/dispatch [:editor/load-libraries])
       (load-shared-link!)
       (sync-scale-to-runtime!))
     :component-did-update

@@ -163,3 +163,45 @@
    (-> db
        (assoc-in [:editor :ui :session-save-dialog :confirm?] true)
        (assoc-in [:editor :ui :session-save-dialog :error] nil))))
+
+(rf/reg-event-fx
+ :editor/load-libraries
+ (fn [_ _]
+   {:fx [[:editor/read-libraries]]}))
+
+(rf/reg-event-db
+ :editor/libraries-loaded
+ (fn [db [_ scale-library session-library]]
+   (-> db
+       (assoc-in [:editor :resources :scale-library] scale-library)
+       (assoc-in [:editor :resources :session-library] session-library))))
+
+(rf/reg-event-fx
+ :editor/replace-scale-library
+ (fn [{:keys [db]} [_ entries]]
+   {:db (assoc-in db [:editor :resources :scale-library] entries)
+    :fx [[:editor/persist-scale-library entries]]}))
+
+(rf/reg-event-fx
+ :editor/replace-session-library
+ (fn [{:keys [db]} [_ entries]]
+   {:db (assoc-in db [:editor :resources :session-library] entries)
+    :fx [[:editor/persist-session-library entries]]}))
+
+(rf/reg-event-fx
+ :editor/delete-scale-entry
+ (fn [{:keys [db]} [_ entry]]
+   (let [entries (model/remove-entry
+                  (or (get-in db [:editor :resources :scale-library]) [])
+                  (:name entry))]
+     {:db (assoc-in db [:editor :resources :scale-library] entries)
+      :fx [[:editor/persist-scale-library entries]]})))
+
+(rf/reg-event-fx
+ :editor/delete-session-entry
+ (fn [{:keys [db]} [_ entry]]
+   (let [entries (model/remove-entry
+                  (or (get-in db [:editor :resources :session-library]) [])
+                  (:name entry))]
+     {:db (assoc-in db [:editor :resources :session-library] entries)
+      :fx [[:editor/persist-session-library entries]]})))
