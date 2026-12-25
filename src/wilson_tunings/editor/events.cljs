@@ -4,7 +4,8 @@
    [re-frame.core :as rf]
    [wilson-tunings.editor.model :as model]
    [wilson-tunings.editor.session :as session]
-   [wilson-tunings.editor.tabs :as tabs]))
+   [wilson-tunings.editor.tabs :as tabs]
+   [wilson-tunings.editor.ui :as ui]))
 
 (defn- current-document
   [db]
@@ -13,101 +14,95 @@
 (rf/reg-event-db
  :editor/open-generator
  (fn [db _]
-   (tabs/assoc-document-in db [:generator-modal-open?] true)))
+   (ui/assoc-active-ui-in db [:generator-modal-open?] true)))
 
 (rf/reg-event-db
  :editor/open-meru-favorites
  (fn [db _]
    (-> db
-       (tabs/assoc-document-in [:generator-modal-open?] false)
-       (tabs/assoc-document-in [:meru-favorites-open?] true))))
+       (ui/assoc-active-ui-in [:generator-modal-open?] false)
+       (ui/assoc-active-ui-in [:meru-favorites-open?] true))))
 
 (rf/reg-event-fx
  :editor/close-meru-favorites
  (fn [{:keys [db]} _]
-   (let [document (assoc-in (current-document db)
-                            [:meru-favorites-open?] false)]
-     {:db (tabs/put-document db document)
-      :fx [[:editor/sync-runtime document]]})))
+   {:db (ui/assoc-active-ui-in db [:meru-favorites-open?] false)
+    :fx [[:editor/sync-runtime (current-document db)]]}))
 
 (rf/reg-event-db
  :editor/open-scale-archive
  (fn [db _]
    (-> db
-       (tabs/assoc-document-in [:generator-modal-open?] false)
-       (tabs/assoc-document-in [:meru-favorites-open?] false)
-       (tabs/assoc-document-in [:scale-archive-open?] true))))
+       (ui/assoc-active-ui-in [:generator-modal-open?] false)
+       (ui/assoc-active-ui-in [:meru-favorites-open?] false)
+       (ui/assoc-active-ui-in [:scale-archive-open?] true))))
 
 (rf/reg-event-fx
  :editor/close-scale-archive
  (fn [{:keys [db]} _]
-   (let [document (assoc-in (current-document db)
-                            [:scale-archive-open?] false)]
-     {:db (tabs/put-document db document)
-      :fx [[:editor/sync-runtime document]]})))
+   {:db (ui/assoc-active-ui-in db [:scale-archive-open?] false)
+    :fx [[:editor/sync-runtime (current-document db)]]}))
 
 (rf/reg-event-db
  :editor/toggle-open-item
  (fn [db [_ item]]
-   (tabs/update-document-in db [:open-item]
-              (fn [current]
-                (when-not (= current item) item)))))
+   (ui/update-active-ui-in db [:open-item]
+                           (fn [current]
+                             (when-not (= current item) item)))))
 
 (rf/reg-event-db
  :editor/open-add-step-modal
  (fn [db _]
-   (tabs/assoc-document-in db [:add-step-modal-open?] true)))
+   (ui/assoc-active-ui-in db [:add-step-modal-open?] true)))
 
 (rf/reg-event-db
  :editor/close-add-step-modal
  (fn [db _]
-   (tabs/assoc-document-in db [:add-step-modal-open?] false)))
+   (ui/assoc-active-ui-in db [:add-step-modal-open?] false)))
 
 (rf/reg-event-db
  :editor/close-generator-modal
  (fn [db _]
-   (tabs/assoc-document-in db [:generator-modal-open?] false)))
+   (ui/assoc-active-ui-in db [:generator-modal-open?] false)))
 
 (rf/reg-event-db
  :editor/open-export-modal
  (fn [db [_ export]]
    (-> db
-       (tabs/assoc-document-in [:export-modal-open?] true)
-       (tabs/assoc-document-in [:export] export))))
+       (ui/assoc-active-ui-in [:export-modal-open?] true)
+       (ui/assoc-active-ui-in [:export] export))))
 
 (rf/reg-event-db
  :editor/close-export-modal
  (fn [db _]
-   (tabs/assoc-document-in db [:export-modal-open?] false)))
+   (ui/assoc-active-ui-in db [:export-modal-open?] false)))
 
 (rf/reg-event-db
  :editor/set-export-field
  (fn [db [_ key value]]
    (-> db
-       (tabs/assoc-document-in [:export key] value)
-       (tabs/assoc-document-in [:export :error] nil))))
+       (ui/assoc-active-ui-in [:export key] value)
+       (ui/assoc-active-ui-in [:export :error] nil))))
 
 (rf/reg-event-db
  :editor/set-export-format
  (fn [db [_ format]]
    (-> db
-       (tabs/assoc-document-in [:export :format] format)
-       (tabs/assoc-document-in [:export :warning] nil)
-       (tabs/assoc-document-in [:export :error] nil))))
+       (ui/assoc-active-ui-in [:export :format] format)
+       (ui/assoc-active-ui-in [:export :warning] nil)
+       (ui/assoc-active-ui-in [:export :error] nil))))
 
 (rf/reg-event-db
  :editor/set-export-warning
  (fn [db [_ warning]]
-   (let [document (current-document db)]
-     (tabs/put-document db
-               (-> document
-                   (assoc-in [:export :warning] warning)
-                   (assoc-in [:export :error] nil))))))
+   (-> db
+       (ui/assoc-active-ui-in [:export :warning] warning)
+       (ui/assoc-active-ui-in [:export :error] nil))))
 
 (rf/reg-event-db
  :editor/set-export-error
  (fn [db [_ error]]
-   (tabs/assoc-document-in db [:export :error] error)))
+   (ui/assoc-active-ui-in db [:export :error] error)))
 
 (rf/reg-event-fx
  :editor/add-normalize-step
@@ -115,12 +110,16 @@
    (let [document (current-document db)]
      (if (model/add-step-enabled? document)
        (let [id (:next-step-id document)
-             document* (-> (model/add-step document :normalize-scale)
-                           (assoc :export-modal-open? false))]
-         {:db (tabs/put-document db document*)
+             document* (model/add-step document :normalize-scale)]
+         {:db (-> (tabs/put-document db document*)
+                  (ui/assoc-active-ui-in [:open-item] id)
+                  (ui/assoc-active-ui-in [:add-step-modal-open?] false)
+                  (ui/assoc-active-ui-in [:export-modal-open?] false))
           :fx [[:editor/focus-step id]]})
-       {:db (tabs/assoc-document-in db [:export :error]
-                      "Apply the current transformation step before adding normalization.")}))))
+       {:db (ui/assoc-active-ui-in
+             db
+             [:export :error]
+             "Apply the current transformation step before adding normalization.")}))))
 
 (rf/reg-event-db
  :editor/set-name
@@ -135,7 +134,7 @@
 (rf/reg-event-db
  :editor/toggle-scale-panel
  (fn [db _]
-   (tabs/update-document-in db [:scale-panel-open?] not)))
+   (ui/update-active-ui-in db [:scale-panel-open?] not)))
 
 (rf/reg-event-db
  :editor/set-visualizer
@@ -171,15 +170,15 @@
 (rf/reg-event-db
  :editor/close-overlays
  (fn [db _]
-   (tabs/update-document db
-              (fn [document]
-                (-> document
-                    (assoc :generator-modal-open? false
-                           :meru-favorites-open? false
-                           :scale-archive-open? false
-                           :add-step-modal-open? false
-                           :export-modal-open? false)
-                    model/clear-generator-preview-flags)))))
+   (-> (ui/update-active-ui
+        db
+        assoc
+        :generator-modal-open? false
+        :meru-favorites-open? false
+        :scale-archive-open? false
+        :add-step-modal-open? false
+        :export-modal-open? false)
+       (tabs/update-document model/clear-generator-preview-flags))))
 
 (rf/reg-event-fx
  :editor/stop-generator-preview
@@ -302,11 +301,22 @@
 
 (rf/reg-event-fx
  :editor/apply-generator-scale
- (fn [{:keys [db]} [_ document sync-runtime? runtime-scale-data]]
-   {:db (tabs/put-document db document)
-    :fx (if sync-runtime?
-          [[:editor/set-runtime-scale runtime-scale-data]]
-          [])}))
+ (fn [{:keys [db]} [_ document sync-runtime? runtime-scale-data
+                    clear-steps?]]
+   (let [db (-> db
+                (tabs/put-document document)
+                (ui/update-active-ui
+                 assoc
+                 :generator-modal-open? false
+                 :meru-favorites-open? false
+                 :scale-archive-open? false))
+         db (if clear-steps?
+              (ui/assoc-active-ui-in db [:open-item] :generator)
+              db)]
+     {:db db
+      :fx (if sync-runtime?
+            [[:editor/set-runtime-scale runtime-scale-data]]
+            [])})))
 
 (rf/reg-event-db
  :editor/add-cross-set
@@ -348,8 +358,12 @@
  :editor/add-step
  (fn [db [_ type]]
    (let [document (current-document db)]
-     (tabs/put-document db
-               (model/add-step document type)))))
+     (if (model/add-step-enabled? document)
+       (let [id (:next-step-id document)]
+         (-> (tabs/put-document db (model/add-step document type))
+             (ui/assoc-active-ui-in [:open-item] id)
+             (ui/assoc-active-ui-in [:add-step-modal-open?] false)))
+       db))))
 
 (rf/reg-event-db
  :editor/set-step-generator
@@ -430,9 +444,12 @@
  (fn [{:keys [db]} [_ steps scale-data open-item sync-runtime?]]
    (let [document (-> (current-document db)
                       (assoc :steps steps
-                             :scale-data scale-data
-                             :open-item open-item))]
-     {:db (tabs/put-document db document)
+                             :scale-data scale-data))
+         db (tabs/put-document db document)
+         db (if (some? open-item)
+              (ui/assoc-active-ui-in db [:open-item] open-item)
+              db)]
+     {:db db
       :fx (if sync-runtime?
             [[:editor/set-runtime-scale scale-data]]
             [])})))
@@ -663,7 +680,8 @@
    (let [result (tabs/add-tab (current-tabs db))]
      {:db (-> db
               (assoc-in [:editor :tabs] (:tabs result))
-              (assoc-in [:editor :active-tab-id] (:active-tab-id result)))
+              (assoc-in [:editor :active-tab-id] (:active-tab-id result))
+              (ui/set-tab-ui (:active-tab-id result) ui/initial-tab-ui))
       :fx [[:editor/sync-runtime (:document result)]]})))
 
 (rf/reg-event-fx
@@ -673,7 +691,8 @@
                                             (current-active-tab-id db))]
      {:db (-> db
               (assoc-in [:editor :tabs] (:tabs result))
-              (assoc-in [:editor :active-tab-id] (:active-tab-id result)))
+              (assoc-in [:editor :active-tab-id] (:active-tab-id result))
+              (ui/remove-tab-ui (current-active-tab-id db)))
       :fx [[:editor/sync-runtime (:document result)]]}
      {:db db})))
 
@@ -695,7 +714,9 @@
      {:db (-> db
               (assoc-in [:editor :session] (:session loaded))
               (assoc-in [:editor :tabs] (:tabs loaded))
-              (assoc-in [:editor :active-tab-id] (:active-tab-id loaded)))
+              (assoc-in [:editor :active-tab-id] (:active-tab-id loaded))
+              (assoc-in [:editor :ui :tabs]
+                        (ui/initial-tabs-ui (:tabs loaded))))
       :fx [[:editor/sync-runtime (:document loaded)]]})))
 
 (rf/reg-event-fx
@@ -710,7 +731,9 @@
      {:db (-> db
               (assoc-in [:editor :session] (:session loaded))
               (assoc-in [:editor :tabs] (:tabs loaded))
-              (assoc-in [:editor :active-tab-id] (:active-tab-id loaded)))
+              (assoc-in [:editor :active-tab-id] (:active-tab-id loaded))
+              (assoc-in [:editor :ui :tabs]
+                        (ui/initial-tabs-ui (:tabs loaded))))
       :fx [[:editor/sync-runtime (:document loaded)]]})))
 
 (rf/reg-event-fx

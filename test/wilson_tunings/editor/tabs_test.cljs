@@ -64,7 +64,7 @@
       (is (= "Description" (:description data)))
       (is (= 1 (:active-tab data)))
       (is (every? nil? (map :id (:tabs data))))
-      (is (every? false? (map :export-modal-open? (:tabs data))))
+      (is (not-any? #(contains? % :export-modal-open?) (:tabs data)))
       (is (= [1 2] (mapv :id (:tabs loaded))))
       (is (= 2 (:active-tab-id loaded)))
       (is (= 2 (:id (:document loaded))))

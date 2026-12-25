@@ -15,23 +15,32 @@
 (def generator-preview-keys
   [:cps :edo :ratio-mos :custom-ratios :tritriadic :cross-set :diamond])
 
-(def initial-tab-state
-  {:name ""
-   :description ""
-   :generator-type :edo
-   :open-item :generator
+(def initial-tab-ui
+  {:open-item :generator
    :generator-modal-open? false
    :meru-favorites-open? false
    :scale-archive-open? false
    :add-step-modal-open? false
    :export-modal-open? false
    :export nil
+   :scale-panel-open? true})
+
+(def ui-tab-keys
+  (set (keys initial-tab-ui)))
+
+(defn- strip-ui-keys
+  [state]
+  (apply dissoc state ui-tab-keys))
+
+(def initial-tab-state
+  {:name ""
+   :description ""
+   :generator-type :edo
    :visualizer :pitch-wheel
    :visualizer/source-tuning? false
    :lattice/coords-mode :auto
    :lattice/custom-edges #{}
    :lattice/hide-virtual-node-labels? false
-   :scale-panel-open? true
    :edo {:divisions "12"
          :period "1200"
          :result nil
@@ -80,10 +89,11 @@
 (defn normalize-tab-state
   [state]
   (let [state (if (map? state) state {})]
-    (merge initial-tab-state
-           state
-           {:name (or (:name state) "")
-            :description (or (:description state) "")})))
+    (strip-ui-keys
+     (merge initial-tab-state
+            state
+            {:name (or (:name state) "")
+             :description (or (:description state) "")}))))
 
 (defn snapshot-tab-state
   [state]
@@ -91,11 +101,7 @@
    (fn [state* generator-key]
      (assoc-in state* [generator-key :preview?] false))
    (-> (normalize-tab-state state)
-       (dissoc :id)
-       (assoc :generator-modal-open? false
-              :meru-favorites-open? false
-              :add-step-modal-open? false
-              :export-modal-open? false))
+       (dissoc :id))
    generator-preview-keys))
 
 (defn clear-generator-preview-flags
@@ -482,9 +488,7 @@
     (let [id (:next-step-id state)]
       (-> state
           (update :steps conj (new-step type id))
-          (assoc :next-step-id (inc id)
-                 :open-item id
-                 :add-step-modal-open? false)))
+          (assoc :next-step-id (inc id))))
     state))
 
 (defn set-step-generator
@@ -701,16 +705,12 @@
         next-state (cond-> (-> state
                                (assoc :selected selected
                                       :generator-scale-data scale-data
-                                      :generator-type (:type selected)
-                                      :generator-modal-open? false
-                                      :meru-favorites-open? false
-                                      :scale-archive-open? false)
+                                      :generator-type (:type selected))
                                clear-generator-preview-flags)
                      (or (empty? steps) clear-steps?)
                      (assoc :scale-data scale-data)
                      clear-steps?
-                     (assoc :steps []
-                            :open-item :generator)
+                     (assoc :steps [])
                      recompute-steps?
                      (assoc :steps (:steps recomputed)
                             :scale-data (:scale-data recomputed)))]

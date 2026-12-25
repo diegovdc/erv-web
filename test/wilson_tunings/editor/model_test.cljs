@@ -33,22 +33,20 @@
       (is (= :pitch-wheel (:visualizer normalized)))
       (is (false? (:visualizer/source-tuning? normalized)))))
 
-  (testing "snapshots clear modal and preview state but keep document state"
+  (testing "snapshots clear preview state and strip transient UI state"
     (let [state (assoc (tab-state "Snapshot")
                        :generator-modal-open? true
-                       :meru-favorites-open? true
-                       :add-step-modal-open? true
-                       :export-modal-open? true
+                       :open-item 2
+                       :export {:format :scl}
                        :steps [{:id 1}])
           state (-> state
                     (assoc-in [:edo :preview?] true)
                     (assoc-in [:custom-ratios :preview?] true))
           snapshot (model/snapshot-tab-state state)]
       (is (= "Snapshot" (:name snapshot)))
-      (is (false? (:generator-modal-open? snapshot)))
-      (is (false? (:meru-favorites-open? snapshot)))
-      (is (false? (:add-step-modal-open? snapshot)))
-      (is (false? (:export-modal-open? snapshot)))
+      (is (not (contains? snapshot :generator-modal-open?)))
+      (is (not (contains? snapshot :open-item)))
+      (is (not (contains? snapshot :export)))
       (is (false? (get-in snapshot [:edo :preview?])))
       (is (false? (get-in snapshot [:custom-ratios :preview?])))
       (is (= "12" (get-in snapshot [:edo :divisions])))
@@ -181,7 +179,7 @@
         (is (true? (:clear-steps? result)))
         (is (true? (:sync-runtime? result)))
         (is (= [] (:steps next-state)))
-        (is (= :generator (:open-item next-state)))
+        (is (not (contains? next-state :open-item)))
         (is (= bigger-generator (:scale-data next-state)))
         (is (= bigger-generator (:runtime-scale-data result)))))
 
@@ -346,13 +344,12 @@
     (let [state (assoc model/initial-tab-state
                        :generator-scale-data (scale-data [1 1.2 1.5])
                        :steps []
-                       :open-item :generator
                        :next-step-id 1)
           state* (model/add-step state :add-notes)]
       (is (= 2 (:next-step-id state*)))
       (is (= :add-notes (:type (first (:steps state*)))))
-      (is (= 1 (:open-item state*)))
-      (is (false? (:add-step-modal-open? state*)))))
+      (is (not (contains? state* :open-item)))
+      (is (not (contains? state* :add-step-modal-open?)))))
   (testing "does nothing until the current step is applied"
     (let [state (assoc model/initial-tab-state
                        :generator-scale-data nil

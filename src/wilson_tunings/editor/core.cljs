@@ -614,7 +614,8 @@
          [:editor/apply-generator-scale
           next-state
           sync-runtime?
-          runtime-scale-data])
+          runtime-scale-data
+          clear-steps?])
         true))))
 
 (defn- generator-rotation
@@ -895,12 +896,13 @@
                [:editor/set-step-chain
                 new-steps
                 new-scale
-                (:open-item state)
+                nil
                 true])))))))
 
 (defn- remove-step!
   [id]
   (let [state @editor-state
+        tab-ui @(rf/subscribe [:editor/active-ui])
         steps (:steps state)
         index (model/step-index steps id)]
     (when (some? index)
@@ -919,11 +921,11 @@
                 scale-data (model/chain-current-scale-data
                             remaining
                             (:generator-scale-data state))
-                open-item (if (contains? removed-ids (:open-item state))
+                open-item (if (contains? removed-ids (:open-item tab-ui))
                             (if (seq remaining)
                               (:id (peek remaining))
                               :generator)
-                            (:open-item state))]
+                            (:open-item tab-ui))]
             (rf/dispatch
              [:editor/set-step-chain
               remaining
@@ -958,7 +960,8 @@
 (defn- generator-block
   []
   (let [state @editor-state
-        open? (= :generator (:open-item state))]
+        tab-ui @(rf/subscribe [:editor/active-ui])
+        open? (= :generator (:open-item tab-ui))]
     [:div {:style {:border "1px solid #999"
                    :padding 8
                    :box-sizing "border-box"}}
@@ -1466,15 +1469,16 @@
 (defn- generator-modal
   []
   (let [state @editor-state
+        tab-ui @(rf/subscribe [:editor/active-ui])
         generator-type (:generator-type state)]
     (modal/modal
-     {:open? (:generator-modal-open? state)
+     {:open? (:generator-modal-open? tab-ui)
       :close-fn close-generator-modal!
       :max-width "760px"
       :z-index 1100
       :stop-propagation? true
       :children
-      (when (:generator-modal-open? state)
+      (when (:generator-modal-open? tab-ui)
         (case generator-type
           :edo
           [generators/edo-generator-content
@@ -1592,15 +1596,15 @@
 
 (defn- add-step-modal
   []
-  (let [state @editor-state]
+  (let [tab-ui @(rf/subscribe [:editor/active-ui])]
     (modal/modal
-     {:open? (:add-step-modal-open? state)
+     {:open? (:add-step-modal-open? tab-ui)
       :close-fn close-add-step-modal!
       :max-width "520px"
       :z-index 1200
       :stop-propagation? true
       :children
-      (when (:add-step-modal-open? state)
+      (when (:add-step-modal-open? tab-ui)
         [:div
          [:h2 {:style {:margin-top 0}} "Add transformation step"]
          [:p {:style {:font-size 13 :color "#555"}}
@@ -1694,7 +1698,8 @@
 (defn- export-scale!
   []
   (let [state @editor-state
-        export-data (:export state)
+        tab-ui @(rf/subscribe [:editor/active-ui])
+        export-data (:export tab-ui)
         scale-data (:scale-data state)
         format (:format export-data)
         warning (export-warning scale-data format)]
@@ -1795,17 +1800,17 @@
 
 (defn- export-modal
   []
-  (let [state @editor-state
-        export-data (or (:export state) {})
+  (let [tab-ui @(rf/subscribe [:editor/active-ui])
+        export-data (or (:export tab-ui) {})
         format (:format export-data)]
     (modal/modal
-     {:open? (:export-modal-open? state)
+     {:open? (:export-modal-open? tab-ui)
       :close-fn close-export-modal!
       :max-width "560px"
       :z-index 1300
       :stop-propagation? true
       :children
-      (when (:export-modal-open? state)
+      (when (:export-modal-open? tab-ui)
         [:div
          [:h2 {:style {:margin-top 0}} "Export scale"]
          [:label [:span "Format"]
@@ -2473,6 +2478,7 @@
 (defn- editor-layout
   []
   (let [state @editor-state
+        tab-ui @(rf/subscribe [:editor/active-ui])
         steps (:steps state)]
     [:div
      [:div {:style {:padding "16px 80px 0 16px"
@@ -2507,7 +2513,7 @@
            [:editor/set-hide-virtual-node-labels hidden?]))
         :on-toggle-custom-edge toggle-custom-edge!
         :on-open-generator open-generator-picker!}]
-      (when (:scale-panel-open? state)
+      (when (:scale-panel-open? tab-ui)
         [scale-ratios-panel])
       [:div {:style {:width 280
                      :flex-shrink 0
@@ -2520,7 +2526,7 @@
           ^{:key (:id step)}
           [transformation-step step
            (model/step-input-scale state index)
-           (= (:id step) (:open-item state))])]
+           (= (:id step) (:open-item tab-ui))])]
        [add-step-button]
        [:button {:type "button"
                  :disabled (not (seq (:scale (:scale-data state))))
@@ -2550,12 +2556,12 @@
      [session-save-modal]
      [session-library-modal]
      [share-modal]
-    (when (:meru-favorites-open? state)
+    (when (:meru-favorites-open? tab-ui)
        [meru-picker/picker
         {:on-close close-meru-favorites!
          :on-choose use-meru-ring!
          :on-test-note player/play-test-note!}])
-    (when (:scale-archive-open? state)
+    (when (:scale-archive-open? tab-ui)
       [scale-archive/picker
        {:on-close close-scale-archive!
         :on-choose use-scale-archive-scale!
