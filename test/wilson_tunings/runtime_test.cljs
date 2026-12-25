@@ -2,6 +2,7 @@
   (:require
    [clojure.test :refer [deftest is testing]]
    [erv.utils.exact :as exact]
+   [re-frame.core :as rf]
    [wilson-tunings.runtime :as runtime]))
 
 (defn exact-ratio
@@ -173,6 +174,27 @@
     (is (= [0.8 0.4] (mapv :velocity payloads))))
   (runtime/clear-active-notes!)
   (is (empty? (runtime/active-note-payloads))))
+
+(deftest note-path-isolated-from-reframe-test
+  (reset-runtime!)
+  (runtime/set-scale! context-a)
+  (let [events (atom [])
+        dispatches (atom [])
+        adapter (recording-adapter :note-path events)]
+    (runtime/register-visualizer! adapter)
+    (reset! events [])
+    (with-redefs [rf/dispatch (fn [& args]
+                                (swap! dispatches conj args))
+                  rf/dispatch-sync (fn [& args]
+                                     (swap! dispatches conj args))]
+      (runtime/note-started! 61 0.8)
+      (runtime/note-ended! 61)
+      (runtime/note-started! 60 0.7)
+      (runtime/clear-active-notes!))
+    (is (empty? @dispatches))
+    (is (= [:added :removed :added :cleared]
+           (mapv first @events)))
+    (is (empty? @runtime/active-notes))))
 
 (deftest registration-seeds-active-notes-test
   (reset-runtime!)
