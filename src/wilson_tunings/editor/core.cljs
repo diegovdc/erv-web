@@ -7,6 +7,7 @@
    [erv.utils.exact :as exact]
    [erv.utils.ratios :as ratios]
    [erv.utils.scale :as scale-utils]
+   [re-frame.core :as rf]
    [reagent.core :as r]
    [wilson-tunings.cps-inputs :as cps-inputs]
    [wilson-tunings.editor.export :as export]
@@ -80,7 +81,6 @@
 (defonce scale-explorer-page (r/atom 0))
 (defonce session-save-dialog (r/atom nil))
 (defonce session-library-open? (r/atom false))
-(defonce share-dialog-open? (r/atom false))
 
 (def ^:private add-step-options
   [{:type :mos
@@ -222,8 +222,6 @@
   (reset! session-save-dialog nil)
   true)
 
-(defonce share-requests (r/atom {}))
-
 (defn- share-url
   [title shortcode]
   (let [params (js/URLSearchParams.)]
@@ -234,27 +232,17 @@
          "?"
          (.toString params))))
 
-(defn- open-share-dialog!
-  []
-  (reset! share-requests {})
-  (reset! share-dialog-open? true))
-
-(defn- close-share-dialog!
-  []
-  (reset! share-dialog-open? false)
-  (reset! share-requests {}))
-
 (defn- generate-share-link!
   [kind]
   (let [share-title (model/share-name @editor-state @tab-session kind)]
     (if (str/blank? share-title)
-      (swap! share-requests
-             model/share-request-failed
-             kind
-             nil
-             (if (= kind :scale)
-               "Enter a scale name before sharing."
-               "Enter a session or scale name before sharing."))
+      (rf/dispatch
+       [:editor/share-request-failed
+        kind
+        nil
+        (if (= kind :scale)
+          "Enter a scale name before sharing."
+          "Enter a session or scale name before sharing.")])
       (let [payload (case kind
                       :scale (session/encode-data
                               (model/snapshot-tab-state @editor-state))
@@ -262,10 +250,7 @@
                                 (model/current-session-data
                                  @tab-session @editor-state)))
             token (str (random-uuid))]
-        (swap! share-requests
-               model/share-request-started
-               kind
-               token)
+        (rf/dispatch [:editor/share-request-started kind token])
         (-> (js/fetch "/api/share"
                       #js {:method "POST"
                            :headers #js {"Content-Type" "application/json"}
@@ -279,28 +264,24 @@
                                   (if (.-ok response)
                                     (let [shortcode (aget body "shortcode")]
                                       (if (str/blank? (str shortcode))
-                                        (swap! share-requests
-                                               model/share-request-failed
-                                               kind
-                                               token
-                                               "The share service did not return a shortcode.")
-                                        (swap! share-requests
-                                               model/share-request-succeeded
-                                               kind
-                                               token
-                                               (share-url share-title shortcode))))
-                                    (swap! share-requests
-                                           model/share-request-failed
-                                           kind
-                                           token
-                                           (or (aget body "error")
-                                               "Could not generate a share link."))))))))
+                                        (rf/dispatch
+                                         [:editor/share-request-failed
+                                          kind token
+                                          "The share service did not return a shortcode."])
+                                        (rf/dispatch
+                                         [:editor/share-request-succeeded
+                                          kind token
+                                          (share-url share-title shortcode)])))
+                                    (rf/dispatch
+                                     [:editor/share-request-failed
+                                      kind token
+                                      (or (aget body "error")
+                                          "Could not generate a share link.")])))))))
             (.catch (fn [_]
-                      (swap! share-requests
-                             model/share-request-failed
-                             kind
-                             token
-                             "Could not generate a share link."))))))))
+                      (rf/dispatch
+                       [:editor/share-request-failed
+                        kind token
+                        "Could not generate a share link."]))))))))
 
 (defn- replace-with-shared-tab!
   [state]
@@ -2643,7 +2624,7 @@
                 :on-click (fn [_] (reset! session-library-open? true))}
        "Session library"]
       [:button {:type "button"
-                :on-click (fn [_] (open-share-dialog!))}
+                :on-click (fn [_] (rf/dispatch [:editor/open-share-dialog]))}
        "Share"]]]))
 
 (defn- scale-save-modal
@@ -2983,7 +2964,8 @@
 
 (defn- share-link-block
   [kind title button-label copy-label link-label]
-  (let [{:keys [loading? url error]} (get @share-requests kind)]
+  (let [{:keys [loading? url error]}
+        (get @(rf/subscribe [:editor/share-requests]) kind)]
     [:div {:style {:margin-top 16}}
      [:h3 {:style {:margin "0 0 6px"}} title]
      [:button {:type "button"
@@ -3012,30 +2994,31 @@
 
 (defn- share-modal
   []
-  (modal/modal
-   {:open? @share-dialog-open?
-    :close-fn close-share-dialog!
-    :max-width "760px"
-    :z-index 1400
-    :stop-propagation? true
-    :children
-    (when @share-dialog-open?
-      [:div
-       [:h2 {:style {:margin-top 0}} "Share"]
-       [:p
-        "Share links are generated only when requested. They are stored in MongoDB and use a shortcode."]
-       (share-link-block
-        :scale
-        "Current tab"
-        "Generate current tab link"
-        "Copy current tab link"
-        "Current tab link")
-       (share-link-block
-        :session
-        "Whole session"
-        "Generate whole session link"
-        "Copy session link"
-        "Whole session link")])}))
+  (let [open? @(rf/subscribe [:editor/share-dialog-open?])]
+    (modal/modal
+     {:open? open?
+      :close-fn (fn [] (rf/dispatch [:editor/close-share-dialog]))
+      :max-width "760px"
+      :z-index 1400
+      :stop-propagation? true
+      :children
+      (when open?
+        [:div
+         [:h2 {:style {:margin-top 0}} "Share"]
+         [:p
+          "Share links are generated only when requested. They are stored in MongoDB and use a shortcode."]
+         (share-link-block
+          :scale
+          "Current tab"
+          "Generate current tab link"
+          "Copy current tab link"
+          "Current tab link")
+         (share-link-block
+          :session
+          "Whole session"
+          "Generate whole session link"
+          "Copy session link"
+          "Whole session link")])})))
 
 (defn- toggle-custom-edge!
   [interval checked?]
@@ -3155,8 +3138,7 @@
       (reset! scale-library-open? false)
       (reset! session-save-dialog nil)
       (reset! session-library-open? false)
-      (reset! share-dialog-open? false)
-      (reset! share-requests {})
+      (rf/dispatch [:editor/close-share-dialog])
       (swap! editor-state
              (fn [state*]
                (-> state*
