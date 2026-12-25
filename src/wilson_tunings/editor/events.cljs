@@ -11,11 +11,6 @@
       model/initial-tab-state))
 
 (rf/reg-event-db
- :editor/replace-document
- (fn [db [_ document]]
-   (assoc-in db [:editor :document] document)))
-
-(rf/reg-event-db
  :editor/open-generator
  (fn [db _]
    (assoc-in db [:editor :document :generator-modal-open?] true)))
@@ -99,6 +94,34 @@
        (assoc-in [:editor :document :export :format] format)
        (assoc-in [:editor :document :export :warning] nil)
        (assoc-in [:editor :document :export :error] nil))))
+
+(rf/reg-event-db
+ :editor/set-export-warning
+ (fn [db [_ warning]]
+   (let [document (current-document db)]
+     (assoc-in db [:editor :document]
+               (-> document
+                   (assoc-in [:export :warning] warning)
+                   (assoc-in [:export :error] nil))))))
+
+(rf/reg-event-db
+ :editor/set-export-error
+ (fn [db [_ error]]
+   (assoc-in db [:editor :document :export :error] error)))
+
+(rf/reg-event-fx
+ :editor/add-normalize-step
+ (fn [{:keys [db]} _]
+   (let [document (current-document db)]
+     (if (model/add-step-enabled? document)
+       (let [id (:next-step-id document)
+             document* (-> (model/add-step document :normalize-scale)
+                           (assoc :export-modal-open? false))]
+         {:db (assoc-in db [:editor :document] document*)
+          :fx [[:editor/focus-step id]]})
+       {:db (assoc-in db
+                      [:editor :document :export :error]
+                      "Apply the current transformation step before adding normalization.")}))))
 
 (rf/reg-event-db
  :editor/set-name
@@ -278,6 +301,14 @@
                    (assoc-in [:cross-set :error] nil)
                    (assoc-in [:cross-set :preview?] false))))))
 
+(rf/reg-event-fx
+ :editor/apply-generator-scale
+ (fn [{:keys [db]} [_ document sync-runtime? runtime-scale-data]]
+   {:db (assoc-in db [:editor :document] document)
+    :fx (if sync-runtime?
+          [[:editor/set-runtime-scale runtime-scale-data]]
+          [])}))
+
 (rf/reg-event-db
  :editor/add-cross-set
  (fn [db _]
@@ -313,6 +344,20 @@
                 id
                 (fn [step]
                   (merge step fields {:error nil})))))))
+
+(rf/reg-event-db
+ :editor/add-step
+ (fn [db [_ type]]
+   (let [document (current-document db)]
+     (assoc-in db [:editor :document]
+               (model/add-step document type)))))
+
+(rf/reg-event-db
+ :editor/set-step-generator
+ (fn [db [_ id generator]]
+   (let [document (current-document db)]
+     (assoc-in db [:editor :document]
+               (model/set-step-generator document id generator)))))
 
 (rf/reg-event-db
  :editor/set-step-pattern
@@ -380,6 +425,18 @@
                 id
                 (fn [step]
                   (assoc step :error error)))))))
+
+(rf/reg-event-fx
+ :editor/set-step-chain
+ (fn [{:keys [db]} [_ steps scale-data open-item sync-runtime?]]
+   (let [document (-> (current-document db)
+                      (assoc :steps steps
+                             :scale-data scale-data
+                             :open-item open-item))]
+     {:db (assoc-in db [:editor :document] document)
+      :fx (if sync-runtime?
+            [[:editor/set-runtime-scale scale-data]]
+            [])})))
 
 (rf/reg-event-db
  :editor/open-share-dialog

@@ -491,3 +491,36 @@
                       state 1 #(assoc % :notes "x")))))
       (is (= state
              (model/update-step-by-id state 99 identity))))))
+
+(deftest add-step-test
+  (testing "appends a step and advances the next step id"
+    (let [state (assoc model/initial-tab-state
+                       :generator-scale-data (scale-data [1 1.2 1.5])
+                       :steps []
+                       :open-item :generator
+                       :next-step-id 1)
+          state* (model/add-step state :add-notes)]
+      (is (= 2 (:next-step-id state*)))
+      (is (= :add-notes (:type (first (:steps state*)))))
+      (is (= 1 (:open-item state*)))
+      (is (false? (:add-step-modal-open? state*)))))
+  (testing "does nothing until the current step is applied"
+    (let [state (assoc model/initial-tab-state
+                       :generator-scale-data nil
+                       :steps []
+                       :next-step-id 1)]
+      (is (= state (model/add-step state :add-notes))))))
+
+(deftest set-step-generator-test
+  (testing "rebuilds patterns and clears the selected pattern"
+    (let [state (assoc model/initial-tab-state
+                       :generator-scale-data (scale-data [1 1.25 1.5 1.75])
+                       :steps [(assoc (model/new-step :mos 1)
+                                      :generator nil
+                                      :patterns [])]
+                       :next-step-id 2)
+          step (first (:steps (model/set-step-generator state 1 2)))]
+      (is (= 2 (:generator step)))
+      (is (seq (:patterns step)))
+      (is (nil? (:pattern-index step)))
+      (is (nil? (:error step))))))

@@ -1,6 +1,7 @@
 (ns wilson-tunings.editor.fx
   (:require
    [re-frame.core :as rf]
+   [reagent.core :as r]
    [wilson-tunings.editor.storage :as storage]
    [wilson-tunings.runtime :as runtime]))
 
@@ -37,6 +38,17 @@
 (rf/reg-fx
  :editor/set-runtime-scale
  set-runtime-scale!)
+
+(rf/reg-fx
+ :editor/focus-step
+ (fn [id]
+   (r/after-render
+    (fn []
+      (when-let [element (js/document.getElementById
+                          (str "editor-step-" id))]
+        (.scrollIntoView element #js {:block "center"})
+        (when-let [control (.querySelector element "select")]
+          (.focus control)))))))
 
 (rf/reg-fx
  :editor/fetch-shared-link

@@ -10,7 +10,6 @@
    [re-frame.core :as rf]
    [reagent.core :as r]
    [wilson-tunings.cps-inputs :as cps-inputs]
-   [wilson-tunings.editor.document :as document]
    [wilson-tunings.editor.export :as export]
    [wilson-tunings.editor.generators :as generators]
    [wilson-tunings.editor.model :as model]
@@ -502,13 +501,6 @@
   [item]
   (rf/dispatch [:editor/toggle-open-item item]))
 
-(defn- step-index
-  [steps id]
-  (first (keep-indexed
-          (fn [index step]
-            (when (= id (:id step)) index))
-          steps)))
-
 (defn- note-cents
   [note]
   (or (:cents note)
@@ -582,125 +574,9 @@
 
     "No transformation selected."))
 
-(defn- step-applied-and-current?
-  [step]
-  (let [result (:result step)
-        type (model/step-type step)]
-    (and (some? result)
-         (= type (or (:type result) :mos))
-         (case type
-           :mos
-           (and (= (:generator result) (:generator step))
-                (= (:mos-pattern result) (model/step-pattern step))
-                (= (:rotation result) (:rotation step))
-                (= (:degrees-rotation result)
-                   (:degrees-rotation step)))
-
-           :add-notes
-           (= (:notes result) (:notes step))
-
-           :select-degrees
-           (= (:degrees result) (:degrees step))
-
-           :remove-degrees
-           (= (:degrees result) (:degrees step))
-
-           :invert-scale
-           true
-
-           :normalize-scale
-           (and (= (:normalize-mode result) (:normalize-mode step))
-                (= (:normalize-degree result) (:normalize-degree step))
-                (= (:normalize-custom result) (:normalize-custom step)))
-
-           false))))
-
-(defn- step-input-scale
-  [state index]
-  (when (some? index)
-    (if (zero? index)
-      (:generator-scale-data state)
-      (some-> (nth (:steps state) (dec index) nil)
-              :result
-              :scale-data))))
-
-(defn- step-input-period
-  [state index]
-  (some-> (step-input-scale state index) :scale count))
-
-(defn- add-step-enabled?
-  [state]
-  (if (seq (:steps state))
-    (step-applied-and-current? (peek (:steps state)))
-    (some? (:generator-scale-data state))))
-
-(defn- new-step
-  [type id]
-  (case type
-    :mos
-    {:id id
-     :type :mos
-     :workflow :mos
-     :generator nil
-     :patterns []
-     :pattern-index nil
-     :submos []
-     :submos-type :secondary
-     :submos-index nil
-     :marwa-sequences []
-     :marwa-sequence-index nil
-     :marwa-permutations []
-     :marwa-permutation-index nil
-     :remove-unisons? false
-     :rotation 0
-     :degrees-rotation 0
-     :result nil
-     :error nil}
-
-    :add-notes
-    {:id id
-     :type :add-notes
-     :notes ""
-     :result nil
-     :error nil}
-
-    :select-degrees
-    {:id id
-     :type :select-degrees
-     :degrees ""
-     :result nil
-     :error nil}
-
-    :remove-degrees
-    {:id id
-     :type :remove-degrees
-     :degrees ""
-     :result nil
-     :error nil}
-
-    :invert-scale
-    {:id id
-     :type :invert-scale
-     :result nil
-     :error nil}
-
-    :normalize-scale
-    {:id id
-     :type :normalize-scale
-     :normalize-mode :degree
-     :normalize-degree nil
-     :normalize-custom ""
-     :result nil
-     :error nil}
-
-    {:id id
-     :type type
-     :result nil
-     :error nil}))
-
 (defn- open-add-step-modal!
   []
-  (when (add-step-enabled? @editor-state)
+  (when (model/add-step-enabled? @editor-state)
     (rf/dispatch [:editor/open-add-step-modal])))
 
 (defn- close-add-step-modal!
@@ -709,16 +585,7 @@
 
 (defn- add-step!
   [type]
-  (let [state @editor-state]
-    (when (add-step-enabled? state)
-      (let [id (:next-step-id state)]
-        (document/update!
-               (fn [state*]
-                 (-> state*
-                     (update :steps conj (new-step type id))
-                     (assoc :next-step-id (inc id)
-                            :open-item id
-                            :add-step-modal-open? false))))))))
+  (rf/dispatch [:editor/add-step type]))
 
 (defn- set-step-notes!
   [id notes]
@@ -750,26 +617,7 @@
 
 (defn- set-step-generator!
   [id generator]
-  (document/update!
-         (fn [state]
-           (let [steps (:steps state)
-                 index (step-index steps id)
-                 period (step-input-period state index)
-                 patterns (or (when (some? period)
-                                (model/mos-patterns-for period generator))
-                              [])]
-             (update state :steps
-                     (fn [steps*]
-                       (mapv (fn [step]
-                               (if (= id (:id step))
-                                 (model/compute-workflow-data
-                                  (assoc step
-                                         :generator generator
-                                         :patterns patterns
-                                         :pattern-index nil
-                                         :error nil))
-                                 step))
-                             steps*)))))))
+  (rf/dispatch [:editor/set-step-generator id generator]))
 
 (defn- set-step-pattern!
   [id pattern-index]
@@ -833,11 +681,11 @@
                         ". Continue?"))))
       false
       (do
-        (document/replace! next-state)
-        (when sync-runtime?
-          (runtime/set-scale!
-           {:context [runtime-scale-data]
-            :active-scale 0}))
+        (rf/dispatch
+         [:editor/apply-generator-scale
+          next-state
+          sync-runtime?
+          runtime-scale-data])
         true))))
 
 (defn- generator-rotation
@@ -906,13 +754,10 @@
 
 (defn- use-cps-scale!
   [scale-data]
-  (let [applied? (apply-generator-scale!
-                  scale-data
-                  {:type :cps
-                   :summary (cps-selected-summary scale-data)})]
-    (when applied?
-      (document/update! assoc-in [:cps :preview?] false))
-    applied?))
+  (apply-generator-scale!
+   scale-data
+   {:type :cps
+    :summary (cps-selected-summary scale-data)}))
 
 (defn- use-edo-scale!
   [scale-data]
@@ -1064,9 +909,9 @@
   [id]
   (let [state @editor-state
         steps (:steps state)
-        index (step-index steps id)
+        index (model/step-index steps id)
         step (when (some? index) (nth steps index))
-        input-scale-data (when (some? index) (step-input-scale state index))
+        input-scale-data (when (some? index) (model/step-input-scale state index))
         transformed (when (and step
                                input-scale-data
                                (seq (:scale input-scale-data)))
@@ -1117,20 +962,18 @@
                                      (not size-changed?))
                               (:scale-data recomputed)
                               result-scale-data)]
-              (document/update!
-                     (fn [state*]
-                       (assoc state*
-                              :steps new-steps
-                              :scale-data new-scale)))
-              (runtime/set-scale!
-               {:context [new-scale]
-                :active-scale 0})))))))
+              (rf/dispatch
+               [:editor/set-step-chain
+                new-steps
+                new-scale
+                (:open-item state)
+                true])))))))
 
 (defn- remove-step!
   [id]
   (let [state @editor-state
         steps (:steps state)
-        index (step-index steps id)]
+        index (model/step-index steps id)]
     (when (some? index)
       (let [downstream-count (- (count steps) (inc index))
             proceed? (or (zero? downstream-count)
@@ -1146,20 +989,18 @@
                                   (map :id (subvec steps (inc index))))
                 scale-data (model/chain-current-scale-data
                             remaining
-                            (:generator-scale-data state))]
-            (document/update!
-                   (fn [state*]
-                     (cond-> (assoc state*
-                                    :steps remaining
-                                    :scale-data scale-data)
-                       (contains? removed-ids (:open-item state*))
-                       (assoc :open-item (if (seq remaining)
-                                           (:id (peek remaining))
-                                           :generator)))))
-            (when (seq (:scale scale-data))
-              (runtime/set-scale!
-               {:context [scale-data]
-                :active-scale 0}))))))))
+                            (:generator-scale-data state))
+                open-item (if (contains? removed-ids (:open-item state))
+                            (if (seq remaining)
+                              (:id (peek remaining))
+                              :generator)
+                            (:open-item state))]
+            (rf/dispatch
+             [:editor/set-step-chain
+              remaining
+              scale-data
+              open-item
+              (boolean (seq (:scale scale-data)))])))))))
 
 (defn- scale-ratios-panel
   []
@@ -1260,7 +1101,7 @@
   [step input-scale]
   (str (step-summary step input-scale)
        (when (and (:result step)
-                  (not (step-applied-and-current? step)))
+                  (not (model/step-applied-and-current? step)))
          " · pending changes")))
 
 (defn- pattern-label
@@ -1652,7 +1493,7 @@
 (defn- add-step-button
   []
   (let [state @editor-state
-        enabled? (add-step-enabled? state)]
+        enabled? (model/add-step-enabled? state)]
     [:button {:type "button"
               :disabled (not enabled?)
               :on-click (fn [_] (open-add-step-modal!))
@@ -1948,15 +1789,11 @@
         format (:format export-data)
         warning (export-warning scale-data format)]
     (if warning
-      (document/update!
-             (fn [state*]
-               (-> state*
-                   (assoc-in [:export :warning] warning)
-                   (assoc-in [:export :error] nil))))
+      (rf/dispatch [:editor/set-export-warning warning])
       (let [kbm-options (when (= format :scl-kbm)
                           (parse-kbm-export-options export-data scale-data))]
         (if (string? kbm-options)
-          (document/update! assoc-in [:export :error] kbm-options)
+          (rf/dispatch [:editor/set-export-error kbm-options])
           (try
             (let [name (export/ensure-scl-name (:name export-data))
                   description (str/trim (or (:description export-data) ""))
@@ -1976,13 +1813,12 @@
                                    :frequency (:frequency kbm-options)))])]
               (doseq [{:keys [filename content]} files]
                 (download-text! filename content))
-              (document/update! assoc :export-modal-open? false))
+              (rf/dispatch [:editor/close-export-modal]))
             (catch :default error
-              (document/update!
-                     assoc-in
-                     [:export :error]
-                     (str "Export failed: "
-                          (or (.-message error) error))))))))))
+              (rf/dispatch
+               [:editor/set-export-error
+                (str "Export failed: "
+                     (or (.-message error) error))]))))))))
 
 (defn- scale-count-label
   [count]
@@ -2034,34 +1870,9 @@
                (when (seq skipped)
                  (str " Skipped " (scale-count-label (count skipped)) ".")))])))))
 
-(defn- focus-step!
-  [id]
-  (js/setTimeout
-   (fn []
-     (when-let [element (js/document.getElementById
-                         (str "editor-step-" id))]
-       (.scrollIntoView element #js {:block "center"})
-       (when-let [control (.querySelector element "select")]
-         (.focus control))))
-   0))
-
 (defn- add-normalize-step!
   []
-  (let [state @editor-state]
-    (if (add-step-enabled? state)
-      (let [id (:next-step-id state)]
-        (document/update!
-               (fn [state*]
-                 (-> state*
-                     (update :steps conj (new-step :normalize-scale id))
-                     (assoc :next-step-id (inc id)
-                            :open-item id
-                            :export-modal-open? false))))
-        (focus-step! id))
-      (document/update!
-             assoc-in
-             [:export :error]
-             "Apply the current transformation step before adding normalization."))))
+  (rf/dispatch [:editor/add-normalize-step]))
 
 (defn- export-modal
   []
@@ -2795,7 +2606,7 @@
         (for [[index step] (map-indexed vector steps)]
           ^{:key (:id step)}
           [transformation-step step
-           (step-input-scale state index)
+           (model/step-input-scale state index)
            (= (:id step) (:open-item state))])]
        [add-step-button]
        [:button {:type "button"

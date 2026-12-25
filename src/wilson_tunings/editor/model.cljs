@@ -495,6 +495,159 @@
   (when-let [pattern (step-pattern step)]
     (transform/mos-degrees pattern (:degrees-rotation step))))
 
+(defn step-applied-and-current?
+  [step]
+  (let [result (:result step)
+        type (step-type step)]
+    (and (some? result)
+         (= type (or (:type result) :mos))
+         (case type
+           :mos
+           (and (= (:generator result) (:generator step))
+                (= (:mos-pattern result) (step-pattern step))
+                (= (:rotation result) (:rotation step))
+                (= (:degrees-rotation result)
+                   (:degrees-rotation step)))
+
+           :add-notes
+           (= (:notes result) (:notes step))
+
+           :select-degrees
+           (= (:degrees result) (:degrees step))
+
+           :remove-degrees
+           (= (:degrees result) (:degrees step))
+
+           :invert-scale
+           true
+
+           :normalize-scale
+           (and (= (:normalize-mode result) (:normalize-mode step))
+                (= (:normalize-degree result) (:normalize-degree step))
+                (= (:normalize-custom result) (:normalize-custom step)))
+
+           false))))
+
+(defn step-index
+  [steps id]
+  (first (keep-indexed
+          (fn [index step]
+            (when (= id (:id step)) index))
+          steps)))
+
+(defn step-input-scale
+  [state index]
+  (when (some? index)
+    (if (zero? index)
+      (:generator-scale-data state)
+      (some-> (nth (:steps state) (dec index) nil)
+              :result
+              :scale-data))))
+
+(defn step-input-period
+  [state index]
+  (some-> (step-input-scale state index) :scale count))
+
+(defn add-step-enabled?
+  [state]
+  (if (seq (:steps state))
+    (step-applied-and-current? (peek (:steps state)))
+    (some? (:generator-scale-data state))))
+
+(defn new-step
+  [type id]
+  (case type
+    :mos
+    {:id id
+     :type :mos
+     :workflow :mos
+     :generator nil
+     :patterns []
+     :pattern-index nil
+     :submos []
+     :submos-type :secondary
+     :submos-index nil
+     :marwa-sequences []
+     :marwa-sequence-index nil
+     :marwa-permutations []
+     :marwa-permutation-index nil
+     :remove-unisons? false
+     :rotation 0
+     :degrees-rotation 0
+     :result nil
+     :error nil}
+
+    :add-notes
+    {:id id
+     :type :add-notes
+     :notes ""
+     :result nil
+     :error nil}
+
+    :select-degrees
+    {:id id
+     :type :select-degrees
+     :degrees ""
+     :result nil
+     :error nil}
+
+    :remove-degrees
+    {:id id
+     :type :remove-degrees
+     :degrees ""
+     :result nil
+     :error nil}
+
+    :invert-scale
+    {:id id
+     :type :invert-scale
+     :result nil
+     :error nil}
+
+    :normalize-scale
+    {:id id
+     :type :normalize-scale
+     :normalize-mode :degree
+     :normalize-degree nil
+     :normalize-custom ""
+     :result nil
+     :error nil}
+
+    {:id id
+     :type type
+     :result nil
+     :error nil}))
+
+(defn add-step
+  [state type]
+  (if (add-step-enabled? state)
+    (let [id (:next-step-id state)]
+      (-> state
+          (update :steps conj (new-step type id))
+          (assoc :next-step-id (inc id)
+                 :open-item id
+                 :add-step-modal-open? false)))
+    state))
+
+(defn set-step-generator
+  [state id generator]
+  (let [steps (:steps state)
+        index (step-index steps id)
+        period (step-input-period state index)
+        patterns (or (when (some? period)
+                       (mos-patterns-for period generator))
+                     [])]
+    (update-step-by-id
+     state
+     id
+     (fn [step]
+       (compute-workflow-data
+        (assoc step
+               :generator generator
+               :patterns patterns
+               :pattern-index nil
+               :error nil))))))
+
 (defn normalize-reference
   [step input-scale]
   (case (:normalize-mode step)
