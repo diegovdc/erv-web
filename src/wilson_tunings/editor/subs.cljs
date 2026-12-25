@@ -37,3 +37,13 @@
  :editor/session-library-open?
  (fn [db _]
    (get-in db [:editor :ui :session-library-open?] false)))
+
+(rf/reg-sub
+ :editor/scale-save-dialog
+ (fn [db _]
+   (get-in db [:editor :ui :scale-save-dialog])))
+
+(rf/reg-sub
+ :editor/session-save-dialog
+ (fn [db _]
+   (get-in db [:editor :ui :session-save-dialog])))

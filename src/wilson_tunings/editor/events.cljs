@@ -93,3 +93,73 @@
  :editor/set-collection-export-status
  (fn [db [_ status]]
    (assoc-in db [:editor :ui :collection-export-status] status)))
+
+(rf/reg-event-db
+ :editor/open-scale-save-dialog
+ (fn [db [_ description]]
+   (assoc-in db [:editor :ui :scale-save-dialog]
+             {:description (or description "")
+              :error nil
+              :confirm? false})))
+
+(rf/reg-event-db
+ :editor/close-scale-save-dialog
+ (fn [db _]
+   (assoc-in db [:editor :ui :scale-save-dialog] nil)))
+
+(rf/reg-event-db
+ :editor/set-scale-save-description
+ (fn [db [_ description]]
+   (assoc-in db [:editor :ui :scale-save-dialog :description] description)))
+
+(rf/reg-event-db
+ :editor/fail-scale-save
+ (fn [db [_ message]]
+   (-> db
+       (assoc-in [:editor :ui :scale-save-dialog :error] message)
+       (assoc-in [:editor :ui :scale-save-dialog :confirm?] false))))
+
+(rf/reg-event-db
+ :editor/confirm-scale-save
+ (fn [db _]
+   (-> db
+       (assoc-in [:editor :ui :scale-save-dialog :confirm?] true)
+       (assoc-in [:editor :ui :scale-save-dialog :error] nil))))
+
+(rf/reg-event-db
+ :editor/open-session-save-dialog
+ (fn [db [_ name description]]
+   (assoc-in db [:editor :ui :session-save-dialog]
+             {:name (or name "")
+              :description (or description "")
+              :error nil
+              :confirm? false})))
+
+(rf/reg-event-db
+ :editor/close-session-save-dialog
+ (fn [db _]
+   (assoc-in db [:editor :ui :session-save-dialog] nil)))
+
+(rf/reg-event-db
+ :editor/set-session-save-name
+ (fn [db [_ name]]
+   (assoc-in db [:editor :ui :session-save-dialog :name] name)))
+
+(rf/reg-event-db
+ :editor/set-session-save-description
+ (fn [db [_ description]]
+   (assoc-in db [:editor :ui :session-save-dialog :description] description)))
+
+(rf/reg-event-db
+ :editor/fail-session-save
+ (fn [db [_ message]]
+   (-> db
+       (assoc-in [:editor :ui :session-save-dialog :error] message)
+       (assoc-in [:editor :ui :session-save-dialog :confirm?] false))))
+
+(rf/reg-event-db
+ :editor/confirm-session-save
+ (fn [db _]
+   (-> db
+       (assoc-in [:editor :ui :session-save-dialog :confirm?] true)
+       (assoc-in [:editor :ui :session-save-dialog :error] nil))))

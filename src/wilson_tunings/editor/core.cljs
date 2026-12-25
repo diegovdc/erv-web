@@ -73,9 +73,6 @@
 (defonce session-library
   (r/atom (read-stored-library session-library-storage-key)))
 
-(defonce scale-save-dialog (r/atom nil))
-(defonce session-save-dialog (r/atom nil))
-
 (def ^:private add-step-options
   [{:type :mos
     :label "MOS transformation"
@@ -199,14 +196,14 @@
   (when (map? (:state entry))
     (load-scale-state! (:state entry))
     (rf/dispatch [:editor/close-scale-explorer])
-    (reset! scale-save-dialog nil)
+    (rf/dispatch [:editor/close-scale-save-dialog])
     true))
 
 (defn- load-session-entry!
   [entry]
   (load-session-data! entry)
   (rf/dispatch [:editor/close-session-library])
-  (reset! session-save-dialog nil)
+  (rf/dispatch [:editor/close-session-save-dialog])
   true)
 
 (defn- share-url
@@ -2460,58 +2457,52 @@
 
 (defn- open-scale-save-dialog!
   []
-  (reset! scale-save-dialog
-          {:description (or (:description @editor-state) "")
-           :error nil
-           :confirm? false}))
+  (rf/dispatch
+   [:editor/open-scale-save-dialog
+    (or (:description @editor-state) "")]))
 
 (defn- submit-scale-save-dialog!
-  []
-  (let [{:keys [description confirm?]} @scale-save-dialog
+  [dialog]
+  (let [{:keys [description confirm?]} dialog
         name (or (:name @editor-state) "")]
     (cond
       (str/blank? name)
-      (swap! scale-save-dialog assoc
-             :error "Enter a scale name before saving.")
+      (rf/dispatch
+       [:editor/fail-scale-save "Enter a scale name before saving."])
 
       (and (not confirm?)
            (model/entry-by-name @scale-library name))
-      (swap! scale-save-dialog assoc
-             :confirm? true
-             :error nil)
+      (rf/dispatch [:editor/confirm-scale-save])
 
       :else
       (do
         (save-scale-entry! name (or description ""))
-        (reset! scale-save-dialog nil)))))
+        (rf/dispatch [:editor/close-scale-save-dialog])))))
 
 (defn- open-session-save-dialog!
   []
   (let [{:keys [session-name session-description]} @tab-session]
-    (reset! session-save-dialog
-            {:name (or session-name "")
-             :description (or session-description "")
-             :error nil
-             :confirm? false})))
+    (rf/dispatch
+     [:editor/open-session-save-dialog
+      (or session-name "")
+      (or session-description "")])))
 
 (defn- submit-session-save-dialog!
-  []
-  (let [{:keys [name description confirm?]} @session-save-dialog]
+  [dialog]
+  (let [{:keys [name description confirm?]} dialog]
     (cond
       (str/blank? name)
-      (swap! session-save-dialog assoc
-             :error "Enter a session name before saving.")
+      (rf/dispatch
+       [:editor/fail-session-save "Enter a session name before saving."])
 
       (and (not confirm?)
            (model/entry-by-name @session-library name))
-      (swap! session-save-dialog assoc
-             :confirm? true
-             :error nil)
+      (rf/dispatch [:editor/confirm-session-save])
 
       :else
       (do
         (save-session-entry! name (or description ""))
-        (reset! session-save-dialog nil)))))
+        (rf/dispatch [:editor/close-session-save-dialog])))))
 
 (defn- copy-text!
   [text]
@@ -2620,11 +2611,11 @@
 
 (defn- scale-save-modal
   []
-  (let [dialog @scale-save-dialog
+  (let [dialog @(rf/subscribe [:editor/scale-save-dialog])
         name (or (:name @editor-state) "")]
     (modal/modal
      {:open? (some? dialog)
-      :close-fn (fn [] (reset! scale-save-dialog nil))
+      :close-fn (fn [] (rf/dispatch [:editor/close-scale-save-dialog]))
       :max-width "480px"
       :z-index 1400
       :stop-propagation? true
@@ -2639,10 +2630,11 @@
                           :gap 8
                           :justify-content "flex-end"}}
             [:button {:type "button"
-                      :on-click (fn [_] (submit-scale-save-dialog!))}
+                      :on-click (fn [_] (submit-scale-save-dialog! dialog))}
              "Replace"]
             [:button {:type "button"
-                      :on-click (fn [_] (reset! scale-save-dialog nil))}
+                      :on-click (fn [_] (rf/dispatch
+                                         [:editor/close-scale-save-dialog]))}
              "Cancel"]]]
           [:div
            [:h2 {:style {:margin-top 0}} "Save scale to library"]
@@ -2657,9 +2649,9 @@
                         :rows 4
                         :aria-label "Description"
                         :on-change (fn [event]
-                                     (swap! scale-save-dialog assoc
-                                            :description
-                                            (.. event -target -value)))}]]
+                                     (rf/dispatch
+                                      [:editor/set-scale-save-description
+                                       (.. event -target -value)]))}]]
            (when (:error dialog)
              [:p {:role "alert"
                   :style {:color "red"}}
@@ -2669,10 +2661,11 @@
                           :justify-content "flex-end"
                           :margin-top 12}}
             [:button {:type "button"
-                      :on-click (fn [_] (submit-scale-save-dialog!))}
+                      :on-click (fn [_] (submit-scale-save-dialog! dialog))}
              "Save"]
             [:button {:type "button"
-                      :on-click (fn [_] (reset! scale-save-dialog nil))}
+                      :on-click (fn [_] (rf/dispatch
+                                         [:editor/close-scale-save-dialog]))}
              "Cancel"]]]))})))
 
 (defn- scale-library-modal
@@ -2855,10 +2848,10 @@
 
 (defn- session-save-modal
   []
-  (let [dialog @session-save-dialog]
+  (let [dialog @(rf/subscribe [:editor/session-save-dialog])]
     (modal/modal
      {:open? (some? dialog)
-      :close-fn (fn [] (reset! session-save-dialog nil))
+      :close-fn (fn [] (rf/dispatch [:editor/close-session-save-dialog]))
       :max-width "480px"
       :z-index 1400
       :stop-propagation? true
@@ -2874,10 +2867,11 @@
                           :gap 8
                           :justify-content "flex-end"}}
             [:button {:type "button"
-                      :on-click (fn [_] (submit-session-save-dialog!))}
+                      :on-click (fn [_] (submit-session-save-dialog! dialog))}
              "Replace"]
             [:button {:type "button"
-                      :on-click (fn [_] (reset! session-save-dialog nil))}
+                      :on-click (fn [_] (rf/dispatch
+                                         [:editor/close-session-save-dialog]))}
              "Cancel"]]]
           [:div
            [:h2 {:style {:margin-top 0}} "Save session to library"]
@@ -2888,9 +2882,9 @@
             [:input {:type "text"
                      :value (or (:name dialog) "")
                      :on-change (fn [event]
-                                  (swap! session-save-dialog assoc
-                                         :name
-                                         (.. event -target -value)))}]]
+                                  (rf/dispatch
+                                   [:editor/set-session-save-name
+                                    (.. event -target -value)]))}]]
            [:label {:style {:display "flex"
                             :flex-direction "column"
                             :gap 4
@@ -2900,9 +2894,9 @@
                         :rows 4
                         :aria-label "Description"
                         :on-change (fn [event]
-                                     (swap! session-save-dialog assoc
-                                            :description
-                                            (.. event -target -value)))}]]
+                                     (rf/dispatch
+                                      [:editor/set-session-save-description
+                                       (.. event -target -value)]))}]]
            (when (:error dialog)
              [:p {:role "alert"
                   :style {:color "red"}}
@@ -2912,10 +2906,11 @@
                           :justify-content "flex-end"
                           :margin-top 12}}
             [:button {:type "button"
-                      :on-click (fn [_] (submit-session-save-dialog!))}
+                      :on-click (fn [_] (submit-session-save-dialog! dialog))}
              "Save"]
             [:button {:type "button"
-                      :on-click (fn [_] (reset! session-save-dialog nil))}
+                      :on-click (fn [_] (rf/dispatch
+                                         [:editor/close-session-save-dialog]))}
              "Cancel"]]]))})))
 
 (defn- session-library-modal
@@ -3129,9 +3124,9 @@
           (swap! editor-state assoc :visualizer :pitch-wheel))))
     :component-will-unmount
     (fn []
-      (reset! scale-save-dialog nil)
+      (rf/dispatch [:editor/close-scale-save-dialog])
       (rf/dispatch [:editor/close-scale-explorer])
-      (reset! session-save-dialog nil)
+      (rf/dispatch [:editor/close-session-save-dialog])
       (rf/dispatch [:editor/close-session-library])
       (rf/dispatch [:editor/close-share-dialog])
       (swap! editor-state
