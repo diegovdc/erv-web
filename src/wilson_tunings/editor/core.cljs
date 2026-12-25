@@ -3116,12 +3116,16 @@
         tabs (vec (or tabs []))
         name (or (:name @editor-state) "")
         tab-count (count tabs)]
-    [:div {:style {:margin-bottom 8}}
+    [:div {:style {:display "flex"
+                   :gap 12
+                   :flex-wrap "wrap"
+                   :align-items "flex-end"
+                   :margin-bottom 8}}
      [:div {:style {:display "flex"
                     :gap 4
                     :flex-wrap "wrap"
                     :align-items "center"
-                    :margin-bottom 6}}
+                    :flex "0 0 auto"}}
       [:div {:role "tablist"
              :aria-label "Scale tabs"
              :data-testid "scale-tabs"
@@ -3159,7 +3163,7 @@
      [:div {:style {:display "flex"
                     :gap 4
                     :align-items "flex-end"
-                    :margin-bottom 6}}
+                    :flex "1 1 260px"}}
       [:label {:style {:flex "1"
                        :min-width 0
                        :display "flex"
@@ -3187,7 +3191,9 @@
        "Save to library"]]
      [:div {:style {:display "flex"
                     :gap 4
-                    :flex-wrap "wrap"}}
+                    :flex-wrap "wrap"
+                    :align-items "center"
+                    :flex "0 0 auto"}}
       [:button {:type "button"
                 :on-click (fn [_] (open-scale-explorer!))}
        "Scale library"]
@@ -3606,10 +3612,13 @@
   (let [state @editor-state
         steps (:steps state)]
     [:div
+     [:div {:style {:padding "16px 80px 0 16px"
+                    :box-sizing "border-box"}}
+      [session-header]]
      [:div {:style {:display "flex"
                     :gap 16
                     :align-items "flex-start"
-                    :padding "64px 16px 16px"
+                    :padding "8px 16px 16px"
                     :min-height "100vh"
                     :box-sizing "border-box"}}
       [visualizer-panel/visualizer-panel
@@ -3642,7 +3651,6 @@
                      :min-height 600
                      :display "flex"
                      :flex-direction "column"}}
-       [session-header]
        [generator-block]
        [:div
         (for [[index step] (map-indexed vector steps)]
