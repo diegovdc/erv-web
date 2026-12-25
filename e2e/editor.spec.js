@@ -456,6 +456,13 @@ test('Source tuning adds virtual source notes to lattice and pitch wheel', async
   await expect(sourceTuning).toBeVisible();
   await expect(sourceTuning).not.toBeChecked();
 
+  const hideVirtualLabels =
+    page.getByTestId('lattice-hide-virtual-node-labels');
+  await expect(hideVirtualLabels).toBeVisible();
+  await expect(hideVirtualLabels).not.toBeChecked();
+  await hideVirtualLabels.click();
+  await expect(hideVirtualLabels).toBeChecked();
+
   await sourceTuning.click();
   await expect(sourceTuning).toBeChecked();
   await expect(page.getByText('Prime limit: 7', { exact: true })).toBeVisible();
@@ -466,6 +473,7 @@ test('Source tuning adds virtual source notes to lattice and pitch wheel', async
   await expect(sourceTuning).toBeChecked();
   await expect(page.locator('#editor-pitch-wheel canvas')).toBeVisible();
   await expect(page.getByTestId('lattice-error')).toHaveCount(0);
+  await expect(hideVirtualLabels).toHaveCount(0);
 
   await visualizer.selectOption('intervalic-table');
   await expect(sourceTuning).toHaveCount(0);

@@ -111,7 +111,7 @@
    :on-notes-cleared lattice-notes-cleared!})
 
 (defn- draw!
-  [scale-data coords custom-edges]
+  [scale-data coords custom-edges virtual-node-labels]
   (let [stage (atom "draw-lattice")]
     (try
       (reset! lattice-error nil)
@@ -123,6 +123,7 @@
                     :scale-data scale-data
                     :coords coords
                     :custom-edges custom-edges
+                    :virtual-node-labels virtual-node-labels
                     :width 600
                     :height 600
                     :text-type :ratios
@@ -162,7 +163,8 @@
                    (reset! lattice-draw-timeout nil)
                    (draw! (:scale-data props)
                           (:coords props)
-                          (:custom-edges props)))
+                          (:custom-edges props)
+                          (:virtual-node-labels props)))
                  100))))
     :component-did-update
     (fn [this old-argv _old-state _old-snapshot]
@@ -170,13 +172,16 @@
             new-props (r/props this)]
         (when (or (not= (:scale-data old-props) (:scale-data new-props))
                   (not= (:coords old-props) (:coords new-props))
-                  (not= (:custom-edges old-props) (:custom-edges new-props)))
+                  (not= (:custom-edges old-props) (:custom-edges new-props))
+                  (not= (:virtual-node-labels old-props)
+                        (:virtual-node-labels new-props)))
           (when-let [timeout-id @lattice-draw-timeout]
             (js/clearTimeout timeout-id)
             (reset! lattice-draw-timeout nil))
           (draw! (:scale-data new-props)
                  (:coords new-props)
-                 (:custom-edges new-props)))))
+                 (:custom-edges new-props)
+                 (:virtual-node-labels new-props)))))
     :component-will-unmount
     (fn []
       (when-let [timeout-id @lattice-draw-timeout]

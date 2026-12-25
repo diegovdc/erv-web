@@ -43,6 +43,7 @@
     :visualizer/source-tuning? false
     :lattice/coords-mode :auto
     :lattice/custom-edges #{}
+    :lattice/hide-virtual-node-labels? false
     :scale-panel-open? true
     :edo {:divisions "12"
           :period "1200"
@@ -3616,6 +3617,8 @@
         :selected-visualizer (:visualizer state)
         :coords-mode (:lattice/coords-mode state)
         :custom-edges (:lattice/custom-edges state)
+        :hide-virtual-node-labels?
+        (:lattice/hide-virtual-node-labels? state)
         :source-tuning? (:visualizer/source-tuning? state)
         :on-visualizer-change (fn [visualizer]
                                 (swap! editor-state
@@ -3626,6 +3629,10 @@
         :on-source-tuning-change (fn [enabled?]
                                    (swap! editor-state
                                           assoc :visualizer/source-tuning? enabled?))
+        :on-hide-virtual-node-labels-change
+        (fn [hidden?]
+          (swap! editor-state assoc
+                 :lattice/hide-virtual-node-labels? hidden?))
         :on-toggle-custom-edge toggle-custom-edge!
         :on-open-generator open-generator-picker!}]
       (when (:scale-panel-open? state)

@@ -25,9 +25,10 @@
 
 (defn visualizer-panel
   [{:keys [scale-data selected-visualizer coords-mode custom-edges
-           source-tuning?
+           hide-virtual-node-labels? source-tuning?
            on-visualizer-change on-coords-mode-change
-           on-source-tuning-change on-toggle-custom-edge on-open-generator]}]
+           on-source-tuning-change on-hide-virtual-node-labels-change
+           on-toggle-custom-edge on-open-generator]}]
   (let [has-scale? (boolean (seq (:scale scale-data)))
         ratio-based? (lattice-config/ratio-based-scale? scale-data)
         missing-source-notes
@@ -72,7 +73,9 @@
                             [lattice-view/lattice-view
                              {:scale-data lattice-scale-data
                               :coords coords
-                              :custom-edges effective-edges}]))]
+                              :custom-edges effective-edges
+                              :virtual-node-labels
+                              (not (boolean hide-virtual-node-labels?))}]))]
     [:div {:style {:flex "1"
                    :min-width 610
                    :min-height 600
@@ -131,6 +134,18 @@
                                     (keyword (.. event -target -value))))}
              [:option {:value "default"} "Default"]
              [:option {:value "limitless"} "Limitless"]]]
+           [:label {:style {:display "flex"
+                            :align-items "center"
+                            :gap 4
+                            :margin-top 8
+                            :font-size 12}}
+            [:input {:type "checkbox"
+                     :data-testid "lattice-hide-virtual-node-labels"
+                     :checked (boolean hide-virtual-node-labels?)
+                     :on-change (fn [event]
+                                  (on-hide-virtual-node-labels-change
+                                   (.. event -target -checked)))}]
+            "Hide virtual node labels"]
            (when coords-error
              [:p {:style {:color "red"
                           :font-size 12}}
