@@ -90,3 +90,26 @@
       (is (= "Saved session" (:name (first (:library result)))))
       (is (= 2 (count (:tabs (:session-data result)))))
       (is (= 1 (:active-tab (:session-data result)))))))
+
+(deftest db-document-helpers-test
+  (let [tab-list [(tab 1 "One") (tab 2 "Two")]
+        db {:editor {:tabs tab-list
+                     :active-tab-id 1}}]
+    (testing "reads the active tab document"
+      (is (= "One" (:name (tabs/document db)))))
+    (testing "replaces the active document while preserving its id"
+      (let [document* (assoc (tabs/document db) :name "Edited")
+            db* (tabs/put-document db document*)]
+        (is (= "Edited" (:name (tabs/document db*))))
+        (is (= 1 (:id (tabs/document db*))))
+        (is (= "Two" (:name (tabs/tab-by-id
+                             (get-in db* [:editor :tabs])
+                             2))))))
+    (testing "assoc/update helpers target only the active tab"
+      (let [db* (-> db
+                    (tabs/assoc-document-in [:name] "Assoc")
+                    (tabs/update-document-in [:next-step-id] inc)
+                    (tabs/update-document assoc :description "Updated"))]
+        (is (= "Assoc" (:name (tabs/document db*))))
+        (is (= 2 (:next-step-id (tabs/document db*))))
+        (is (= "Updated" (:description (tabs/document db*))))))))

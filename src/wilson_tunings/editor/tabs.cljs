@@ -28,10 +28,6 @@
       (first tabs)
       model/initial-tab-state))
 
-(defn next-tab-id
-  [tabs]
-  (inc (apply max 0 (keep :id tabs))))
-
 (defn set-active-document
   [tabs active-id document]
   (mapv (fn [tab]
@@ -39,6 +35,39 @@
             (assoc document :id active-id)
             tab))
         tabs))
+
+(defn- db-active-id
+  [db]
+  (or (get-in db [:editor :active-tab-id])
+      initial-active-tab-id))
+
+(defn document
+  [db]
+  (active-tab (get-in db [:editor :tabs]) (db-active-id db)))
+
+(defn put-document
+  [db document]
+  (assoc-in db [:editor :tabs]
+            (set-active-document
+             (or (get-in db [:editor :tabs]) initial-tabs)
+             (db-active-id db)
+             document)))
+
+(defn assoc-document-in
+  [db path value]
+  (put-document db (assoc-in (document db) path value)))
+
+(defn update-document
+  [db f & args]
+  (put-document db (apply f (document db) args)))
+
+(defn update-document-in
+  [db path f & args]
+  (put-document db (apply update-in (document db) path f args)))
+
+(defn next-tab-id
+  [tabs]
+  (inc (apply max 0 (keep :id tabs))))
 
 (defn switch-tab
   [tabs active-id target-id]
