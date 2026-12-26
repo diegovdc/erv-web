@@ -56,7 +56,7 @@
                      :align-items "center"
                      :gap 8
                      :margin "8px 0"
-                     :font-size 13}}
+                     :font-size "var(--text-xs)"}}
      [:span "Ring to preview"]
      [:select {:aria-label "Ring to preview"
                :disabled (empty? scales)
@@ -83,7 +83,7 @@
   (let [{:keys [ring-index ring-size] :as selected}
         (meru/selected-scl-scale series)]
     [:p {:style {:margin "4px 0"
-                 :font-size 13}}
+                 :font-size "var(--text-xs)"}}
      (if selected
        (format "Previewing ring %d from center (%d notes) in MIDI."
                (inc ring-index)
@@ -111,7 +111,7 @@
                              (on-choose selected))) :class "ui-button"}
       "Use selected ring as tuning"]
      (when-not selected
-       [:span {:style {:font-size 12
+       [:span {:style {:font-size "var(--text-xs)"
                        :color "var(--color-ink-muted)"}}
         "Select a ring to preview it first."])]))
 
@@ -123,7 +123,7 @@
      [meru/horogram-formula-title {:series series}]
      [meru/horogram-generator-summary series]
      [:p {:style {:margin "8px 0"
-                  :font-size 13
+                  :font-size "var(--text-xs)"
                   :color "var(--color-ink-muted)"}}
       "Choose a ring to preview it. Clicking a colored cell in the horogram also works. Press Test note to listen."]
      (if (or generating? (seq scales))
@@ -156,7 +156,7 @@
     [:div
      [:h2 {:style {:margin-top 0}} "Meru favorites"]
      [:p {:style {:margin "0 0 8px"
-                  :font-size 13
+                  :font-size "var(--text-xs)"
                   :color "var(--color-ink-muted)"}}
       "Showing only your favorite Meru formulas."]
      (cond
@@ -187,7 +187,7 @@
         [meru/filters {:hide-search-mode? true
                        :on-search meru/search-favorites-with-filters!}]
         [:p {:style {:margin "8px 0"
-                     :font-size 12
+                     :font-size "var(--text-xs)"
                      :color "var(--color-ink-muted)"}}
          "Select a favorite's horogram icon to open its rings and seeding controls."]
         (if (empty? results)

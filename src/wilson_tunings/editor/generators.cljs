@@ -54,7 +54,7 @@
               :on-click (fn [_] (on-use scale-data)) :class "ui-button"}
      "Use this scale"]]
    [:p {:style {:margin "0 0 8px"
-                :font-size 12
+                :font-size "var(--text-xs)"
                 :color "var(--color-ink-muted)"}}
     (if preview?
       "Preview loaded into MIDI. Press Test note to listen, or play your MIDI controller."
@@ -108,7 +108,7 @@
           :on-test-note on-test-note
           :on-use on-use}]]
        [:p {:style {:color "var(--color-ink-muted)"
-                    :font-size 12}}
+                    :font-size "var(--text-xs)"}}
         "Enter the number of equal divisions and the period in cents, then press Generate EDO."])]))
 
 (defn- generated-scale-view
@@ -126,7 +126,7 @@
        :on-test-note on-test-note
        :on-use on-use}]]
     [:p {:style {:color "var(--color-ink-muted)"
-                 :font-size 12}}
+                 :font-size "var(--text-xs)"}}
      hint]))
 
 (defn custom-ratios-generator-content
@@ -157,7 +157,7 @@
                              (on-period-change
                               (.. event -target -value))) :class "ui-input w-auto"}]]]
      [:p {:style {:margin "0 0 8px"
-                  :font-size 12
+                  :font-size "var(--text-xs)"
                   :color "var(--color-ink-muted)"}}
       "Ratios may be integers or fractions; separators can be commas or spaces."]
      [:button {:type "button"
@@ -201,7 +201,7 @@
                              (on-period-change
                               (.. event -target -value))) :class "ui-input w-auto"}]]]
      [:p {:style {:margin "0 0 8px"
-                  :font-size 12
+                  :font-size "var(--text-xs)"
                   :color "var(--color-ink-muted)"}}
       "Enter exactly three ratios; integers and fractions are both accepted."]
      [:button {:type "button"
@@ -232,7 +232,7 @@
                             (on-period-change
                              (.. event -target -value))) :class "ui-input w-auto"}]]
      [:p {:style {:margin "8px 0"
-                  :font-size 12
+                  :font-size "var(--text-xs)"
                   :color "var(--color-ink-muted)"}}
       "Each set is a list of ratios; every combination multiplies one ratio from each set."]
      [:div
@@ -301,7 +301,7 @@
                              (on-period-change
                               (.. event -target -value))) :class "ui-input w-auto"}]]]
      [:p {:style {:margin "0 0 8px"
-                  :font-size 12
+                  :font-size "var(--text-xs)"
                   :color "var(--color-ink-muted)"}}
       "Factors may be integers or fractions; separators can be commas or spaces."]
      [:button {:type "button"
@@ -380,7 +380,7 @@
              :on-test-note on-test-note
              :on-use on-use}]])]
        [:p {:style {:color "var(--color-ink-muted)"
-                    :font-size 12}}
+                    :font-size "var(--text-xs)"}}
         "Enter a generator ratio and period, then press Generate Ratio MOS."])]))
 
 (defn cps-generator-content
@@ -414,5 +414,5 @@
           :on-test-note on-test-note
           :on-use on-use}]]
        [:p {:style {:color "var(--color-ink-muted)"
-                    :font-size 12}}
+                    :font-size "var(--text-xs)"}}
         "Enter factors, a set size, and a period, then press Generate CPS."])]))

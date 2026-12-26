@@ -94,6 +94,45 @@
     margin: 0;
     background-color: var(--color-canvas);
   }
+
+  .ui-theme {
+    color: var(--color-ink);
+    font-size: var(--text-sm);
+  }
+
+  .ui-theme label {
+    font-size: var(--text-xs);
+  }
+
+  .ui-theme h1,
+  .ui-theme h2,
+  .ui-theme h3,
+  .ui-theme h4,
+  .ui-theme h5 {
+    color: var(--color-ink);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .ui-theme h1 {
+    font-size: var(--text-display);
+    line-height: var(--text-display--line-height);
+  }
+
+  .ui-theme h2 {
+    font-size: var(--text-xl);
+    line-height: var(--text-xl--line-height);
+  }
+
+  .ui-theme h3,
+  .ui-theme h4 {
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+  }
+
+  .ui-theme h5 {
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+  }
 }
 
 @layer components {

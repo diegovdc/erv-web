@@ -118,7 +118,7 @@
                        :display "flex"
                        :flex-direction "column"
                        :gap 2}}
-       [:span {:style {:font-size 12}} "Scale name"]
+       [:span {:style {:font-size "var(--text-xs)"}} "Scale name"]
        [:input {:type "text"
                  :value name
                  :data-testid "scale-name"

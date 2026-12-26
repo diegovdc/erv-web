@@ -946,7 +946,7 @@
      [:label {:style {:display "inline-flex"
                       :align-items "center"
                       :gap 4
-                      :font-size 12}}
+                      :font-size "var(--text-xs)"}}
       [:input {:type "checkbox"
                :checked (contains? selected tag)
                :on-change (fn [event]
@@ -972,12 +972,12 @@
                            :box-sizing "border-box"}
                    :on-change (fn [event]
                                 (reset! name (.. event -target -value))) :class "ui-input w-auto"}]]
-         [:div {:style {:font-size 12}} "Tags:"]
+         [:div {:style {:font-size "var(--text-xs)"}} "Tags:"]
          [preset-tag-input
           {:selected @tags
            :on-change (fn [tag checked?]
                         (swap! tags (if checked? conj disj) tag))}]
-         [:div {:style {:font-size 11
+         [:div {:style {:font-size "var(--text-2xs)"
                         :color "var(--color-ink-muted)"
                         :margin-bottom 8}}
           "Tags are fixed for now."]
@@ -1015,7 +1015,7 @@
                        :margin-top 2}}
          (for [tag tags]
            ^{:key tag}
-           [:span {:style {:font-size 11
+           [:span {:style {:font-size "var(--text-2xs)"
                            :background "var(--color-surface-muted)"
                            :border-radius 3
                            :padding "1px 4px"}}
@@ -1050,14 +1050,14 @@
         formulas (->> all (mapcat :formulas) distinct sort vec)
         unlinked (filterv #(empty? (:formulas %)) all)]
     (if (empty? all)
-      [:p {:style {:font-size 13 :color "var(--color-ink-muted)"}}
+      [:p {:style {:font-size "var(--text-xs)" :color "var(--color-ink-muted)"}}
        "No presets saved yet."]
       [:div
        (for [formula formulas]
          ^{:key formula}
          [:section {:style {:margin-bottom 14}}
           [:h4 {:style {:margin "0 0 4px"
-                        :font-size 14
+                        :font-size "var(--text-sm)"
                         :color "var(--color-accent)"}}
            (str "Formula: " formula)]
           (for [preset (filterv #(some #{formula} (:formulas %)) all)]
@@ -1068,7 +1068,7 @@
                          :allow-unlink? true}])])
        (when (seq unlinked)
          [:section {:style {:margin-bottom 14}}
-          [:h4 {:style {:margin "0 0 4px" :font-size 14}}
+          [:h4 {:style {:margin "0 0 4px" :font-size "var(--text-sm)"}}
            "Unlinked presets"]
           (for [preset unlinked]
             ^{:key (:id preset)}
@@ -1125,14 +1125,14 @@
                            :border "1px solid var(--color-line-soft)"
                            :border-radius 2
                            :background "var(--color-surface-muted)"
-                           :font-size 13}}
+                           :font-size "var(--text-xs)"}}
            "Upload presets"
            [:input {:type "file"
                     :accept ".edn"
                     :style {:display "none"}
                     :on-change upload-file}]]]
          (when @transfer-status
-           [:p {:style {:font-size 12
+           [:p {:style {:font-size "var(--text-xs)"
                         :color (case (:type @transfer-status)
                                  :error "var(--color-danger)"
                                  :success "var(--color-accent)"
@@ -1148,7 +1148,7 @@
      :submit-label "Save preset"
      :on-submit (fn [{:keys [name tags]}]
                   (save-preset! name tags))}]
-   [:p {:style {:font-size 12 :color "var(--color-ink-muted)"}}
+   [:p {:style {:font-size "var(--text-xs)" :color "var(--color-ink-muted)"}}
     "Presets are stored as plain data in this browser's local storage. No data leaves the app."]
    [preset-transfer-controls]
    [:h3 "Saved presets"]

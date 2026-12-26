@@ -97,7 +97,7 @@
         [:div
          [:h2 {:style {:margin-top 0}} "Scale explorer"]
          [:p {:style {:margin "0 0 8px"
-                      :font-size 12
+                      :font-size "var(--text-xs)"
                       :color "var(--color-ink-muted)"}}
           "Browse your saved scales."]
          (if (seq entries)
@@ -107,10 +107,10 @@
                            :padding-bottom 12
                            :border-bottom "1px solid var(--color-line-soft)"}}
              [:h3 {:style {:margin "0 0 4px"
-                           :font-size 14}}
+                           :font-size "var(--text-sm)"}}
               "Export collection"]
              [:p {:style {:margin "0 0 8px"
-                          :font-size 12
+                          :font-size "var(--text-xs)"
                           :color "var(--color-ink-muted)"}}
               "Download all saved scales, regardless of the filters above."]
              [:div {:style {:display "flex"
@@ -135,7 +135,7 @@
                [:p {:role "status"
                     :data-testid "scale-explorer-export-status"
                     :style {:margin "8px 0 0"
-                            :font-size 12
+                            :font-size "var(--text-xs)"
                             :color "var(--color-ink-muted)"}}
                 status])]
             [:div {:style {:display "flex"
@@ -146,7 +146,7 @@
              [:label {:style {:display "flex"
                               :flex-direction "column"
                               :gap 2
-                              :font-size 12}}
+                              :font-size "var(--text-xs)"}}
               [:span "Size"]
               [:input {:type "number"
                        :min 1
@@ -161,7 +161,7 @@
              [:label {:style {:display "flex"
                               :flex-direction "column"
                               :gap 2
-                              :font-size 12
+                              :font-size "var(--text-xs)"
                               :flex "1 1 180px"}}
               [:span "Name or description"]
               [:input {:type "text"
@@ -177,7 +177,7 @@
              [:div {:style {:display "flex"
                             :flex-direction "column"
                             :gap 2
-                            :font-size 12}}
+                            :font-size "var(--text-xs)"}}
               [:label {:for "scale-explorer-rational"} "Rational?"]
               [:select {:id "scale-explorer-rational"
                         :data-testid "scale-explorer-rational"
@@ -197,7 +197,7 @@
                [:option {:value "true"} "Rational"]
                [:option {:value "false"} "Non-rational"]]]
              [:span {:data-testid "scale-explorer-count"
-                     :style {:font-size 12
+                     :style {:font-size "var(--text-xs)"
                              :color "var(--color-ink-muted)"
                              :padding-bottom 4}}
               (str (count filtered)

@@ -64,7 +64,7 @@
               :style {:display "flex"
                       :flex-direction "column"
                       :gap 2
-                      :font-size 12
+                      :font-size "var(--text-xs)"
                       :width "100%"}}
       [:span label]
       [:select {:id id
@@ -86,6 +86,6 @@
      (when (and selected-description
                 (not (str/blank? selected-description)))
        [:p {:style {:margin "4px 0 0"
-                    :font-size 12
+                    :font-size "var(--text-xs)"
                     :color "var(--color-ink-muted)"}}
         selected-description])]))

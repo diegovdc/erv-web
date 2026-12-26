@@ -100,7 +100,7 @@
   (let [range* @velocity-range]
     [:label {:style {:display "block"
                      :margin-bottom 8
-                     :font-size 13}}
+                     :font-size "var(--text-xs)"}}
      "MIDI velocity range: "
      [:input {:type "range"
               :min 0
@@ -112,7 +112,7 @@
                                    (js/parseFloat (.. event -target -value)))) :class "ui-range"}]
      [:span {:style {:margin-left 8}}
       (str (.toFixed range* 2))]
-     [:div {:style {:font-size 11 :color "var(--color-ink-muted)"}}
+     [:div {:style {:font-size "var(--text-2xs)" :color "var(--color-ink-muted)"}}
       "0 = max amplitude always; 1 = full MIDI velocity range"]]))
 
 (defn settings-panel

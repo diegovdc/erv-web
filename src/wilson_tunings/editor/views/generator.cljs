@@ -57,7 +57,7 @@
                     :margin-bottom 8}}
       "Scale ratios"]
      [:div {:style {:font-family "monospace"
-                    :font-size 12
+                    :font-size "var(--text-xs)"
                     :line-height 1.5
                     :overflow "auto"
                     :max-height 560}}
@@ -93,7 +93,7 @@
                        :text-align "left"} :class "ui-button"}
       [:span "Tuning generator"]
       [:span (if open? "▾" "▸")]]
-     [:div {:style {:font-size 12
+     [:div {:style {:font-size "var(--text-xs)"
                     :color "var(--color-ink-muted)"
                     :margin "6px 0"}}
       (selected-summary (:selected state))]

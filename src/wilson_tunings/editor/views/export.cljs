@@ -57,7 +57,7 @@
                                     (.. event -target -value))) :class "ui-textarea w-auto"}]]
          (when (= format :scl-kbm)
            [:div
-            [:p {:style {:font-size 12
+            [:p {:style {:font-size "var(--text-xs)"
                          :color "var(--color-ink-muted)"
                          :margin "12px 0 4px"}}
              "KBM options"]
@@ -94,7 +94,7 @@
                                    (set-export-field!
                                     :kbm-degrees
                                     (.. event -target -value))) :class "ui-input w-auto"}]]
-            [:p {:style {:font-size 12
+            [:p {:style {:font-size "var(--text-xs)"
                          :color "var(--color-ink-muted)"
                          :margin "4px 0 0"}}
              "Degrees are indices into the supertuning. The .kbm maps only the final scale's degrees."]])

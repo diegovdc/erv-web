@@ -107,7 +107,7 @@
            [:option {:value "intervalic-table"}
             "Intervalic table"]]]
          (when lattice-visible?
-           [:span {:style {:font-size 12
+           [:span {:style {:font-size "var(--text-xs)"
                            :color "var(--color-ink-muted)"}}
             (format "Prime limit: %d"
                     (or (lattice-config/prime-limit lattice-scale-data) 0))])
@@ -116,7 +116,7 @@
            [:label {:style {:display "flex"
                             :align-items "center"
                             :gap 4
-                            :font-size 12}
+                            :font-size "var(--text-xs)"}
                     :title "Show the full source tuning. Notes not in the current scale are drawn as virtual guides."}
             [:input {:type "checkbox"
                      :data-testid "visualizer-source-tuning"
@@ -139,7 +139,7 @@
                             :align-items "center"
                             :gap 4
                             :margin-top 8
-                            :font-size 12}}
+                            :font-size "var(--text-xs)"}}
             [:input {:type "checkbox"
                      :data-testid "lattice-hide-virtual-node-labels"
                      :checked (boolean hide-virtual-node-labels?)
@@ -149,10 +149,10 @@
             "Hide virtual node labels"]
            (when coords-error
              [:p {:style {:color "var(--color-danger)"
-                          :font-size 12}}
+                          :font-size "var(--text-xs)"}}
               coords-error])
            [:div {:style {:margin-top 8}}
-            [:div {:style {:font-size 12
+            [:div {:style {:font-size "var(--text-xs)"
                            :font-weight 600
                            :margin-bottom 4}}
              "Custom edges"]
@@ -164,7 +164,7 @@
                (for [[index interval] (map-indexed vector intervals)]
                  ^{:key index}
                  [:label {:style {:display "block"
-                                  :font-size 12}}
+                                  :font-size "var(--text-xs)"}}
                   [:input {:type "checkbox"
                            :checked (contains? selected-edges interval)
                            :on-change (fn [event]
@@ -175,7 +175,7 @@
                   (format "%s · %sc"
                           (ratio-display interval)
                           (.toFixed (conv/ratio->cents interval) 1))])]
-              [:span {:style {:font-size 12 :color "var(--color-ink-muted)"}}
+              [:span {:style {:font-size "var(--text-xs)" :color "var(--color-ink-muted)"}}
                "No intervals available."])]])])
      [:div {:style {:flex "1"
                     :display "flex"
@@ -211,7 +211,7 @@
                         :border "1px solid var(--color-line)"
                         :padding 4
                         :box-shadow "0 1px 4px rgba(0,0,0,0.2)"}}
-          [:div {:style {:font-size 11
+          [:div {:style {:font-size "var(--text-2xs)"
                          :font-weight 600
                          :margin-bottom 2}}
            "Pitch wheel"]

@@ -940,7 +940,7 @@
          [:button {:type "button"
                    :aria-label "Share this formula"
                    :title "Copy a link to this formula and series"
-                   :style {:font-size 12}
+                   :style {:font-size "var(--text-xs)"}
                    :on-click (fn [event]
                                (.stopPropagation event)
                                (reset! status nil)
@@ -969,7 +969,7 @@
                                              (.. event -target -checked))) :class "ui-check"}]
                "Include current synth configuration"]
               [:p {:style {:margin "0 0 12px"
-                           :font-size 12
+                           :font-size "var(--text-xs)"
                            :color "var(--color-ink-muted)"}}
                "This embeds the synth settings currently in use, even if they are not saved as a preset."]
               [:div {:style {:display "flex"
@@ -1034,13 +1034,13 @@
                  :style {:width "100%"
                          :box-sizing "border-box"
                          :font-family "inherit"
-                         :font-size 13}
+                         :font-size "var(--text-xs)"}
                  :on-change (fn [event]
                               (set-comment!
                                formula
                                (.. event -target -value))) :class "ui-textarea w-auto"}]
      [:div {:style {:margin-top 6
-                    :font-size 12
+                    :font-size "var(--text-xs)"
                     :color "var(--color-ink-muted)"}}
       "Favorites and comments are stored in this browser's local storage only. No data leaves the app."]]))
 
@@ -1058,7 +1058,7 @@
           [:div {:style {:margin "0 0 12px"
                          :padding-bottom 12
                          :border-bottom "1px solid var(--color-line-soft)"}}
-           [:h4 {:style {:margin "0 0 4px" :font-size 14}}
+           [:h4 {:style {:margin "0 0 4px" :font-size "var(--text-sm)"}}
             "Synth presets for this formula"]
            (if (seq linked)
              [:div
@@ -1069,14 +1069,14 @@
                                   :allow-delete? true
                                   :allow-unlink? true}])]
              [:p {:style {:margin "0 0 6px"
-                          :font-size 12
+                          :font-size "var(--text-xs)"
                           :color "var(--color-ink-muted)"}}
               "No synths linked yet."])
            (if is-favorite?
              (cond
                (seq unlinked-matches)
                [:div
-                [:div {:style {:margin "0 0 4px" :font-size 12}}
+                [:div {:style {:margin "0 0 4px" :font-size "var(--text-xs)"}}
                  "Link current synth:"]
                 (for [preset unlinked-matches]
                   ^{:key (:id preset)}
@@ -1090,7 +1090,7 @@
 
                (seq matches)
                [:p {:style {:margin "0 0 6px"
-                            :font-size 12
+                            :font-size "var(--text-xs)"
                             :color "var(--color-ink-muted)"}}
                 "Current synth is linked to this formula."]
 
@@ -1115,7 +1115,7 @@
                     :on-cancel (fn []
                                  (reset! saving? false))}])])
              [:p {:style {:margin "0 0 6px"
-                          :font-size 12
+                          :font-size "var(--text-xs)"
                           :color "var(--color-ink-muted)"}}
               "Favorite this formula to link synth presets."])])))))
 
@@ -1310,7 +1310,7 @@
     [:div
      (when (:favorites-only? fd)
        [:p {:style {:margin "0 0 8px"
-                    :font-size 12
+                    :font-size "var(--text-xs)"
                     :color "var(--color-ink-muted)"}}
         "Showing favorites only."])
      (when-not hide-search-mode?
@@ -1395,7 +1395,7 @@
                 :on-change (fn [e]
                              (set-filter! :formula-y
                                           (some-> e .-target .-value))) :class "ui-input w-auto"}]]
-      [:span {:style {:font-size 12
+      [:span {:style {:font-size "var(--text-xs)"
                       :color "var(--color-ink-muted)"}}
        "All fields are optional."]])
 
@@ -1438,7 +1438,7 @@
        [:option {:value "cents"} "cents"]
        [:option {:value "ratio"} "ratio"]]
       (when-let [preview (search/generator-preview fd)]
-        [:span {:style {:font-size 12
+        [:span {:style {:font-size "var(--text-xs)"
                         :color "var(--color-ink-muted)"
                         :font-family "monospace"}
                 :aria-live "polite"}
@@ -1609,7 +1609,7 @@
                    :border-top "1px solid var(--color-line-soft)"}}
      [:h3 {:style {:margin "0 0 8px"}} "Favorites"]
      [:p {:style {:margin "0 0 8px"
-                  :font-size 13
+                  :font-size "var(--text-xs)"
                   :color "var(--color-ink-muted)"}}
       (str favorite-count " favorite"
            (when (not= 1 favorite-count) "s")
@@ -1617,7 +1617,7 @@
      [:div {:style {:display "flex"
                     :align-items "center"
                     :gap 8}}
-      [:label {:style {:font-size 13}}
+      [:label {:style {:font-size "var(--text-xs)"}}
        "Format "
        [:select {:value format
                  :aria-label "Favorite download format"
@@ -1631,7 +1631,7 @@
                 :on-click (fn [_] (download-favorites! format)) :class "ui-button"}
        "Download favorites"]]
      [:p {:style {:margin "8px 0 0"
-                  :font-size 12
+                  :font-size "var(--text-xs)"
                   :color "var(--color-ink-muted)"}}
       "Each export contains formula, generator, generator_cents, comments, and saved seeds for every favorite. EDN also includes linked synth presets."]]))
 
@@ -1667,7 +1667,7 @@
    (filters)
    (when @search-message
      [:p {:style {:margin "0 0 8px"
-                  :font-size 13
+                  :font-size "var(--text-xs)"
                   :color "var(--color-warning)"}}
       @search-message])
    [paged-data-view]
@@ -1949,10 +1949,10 @@
         [:div {:style {:margin "0 0 12px"
                        :padding-bottom 12
                        :border-bottom "1px solid var(--color-line-soft)"}}
-         [:h4 {:style {:margin "0 0 4px" :font-size 14}}
+         [:h4 {:style {:margin "0 0 4px" :font-size "var(--text-sm)"}}
           "Recurrent series"]
          [:p {:style {:margin "0 0 6px"
-                      :font-size 12
+                      :font-size "var(--text-xs)"
                       :color "var(--color-ink-muted)"}}
           (str "Uses this formula's coefficients and MOS ring sizes. "
                "Seed needs at least " (or max-lag 0) " integers; index is 0-based.")]
@@ -1960,7 +1960,7 @@
                         :align-items "center"
                         :gap 6
                         :margin-bottom 6}}
-          [:label {:style {:font-size 12}} "Seed"]
+          [:label {:style {:font-size "var(--text-xs)"}} "Seed"]
           [:input {:type "text"
                    :aria-label "Seed"
                    :value @seed-input
@@ -1998,7 +1998,7 @@
          [:div {:style {:display "flex"
                         :align-items "center"
                         :gap 6}}
-          [:label {:style {:font-size 12}} "Start index"]
+          [:label {:style {:font-size "var(--text-xs)"}} "Start index"]
           [:input {:type "number"
                    :aria-label "Start index"
                    :min 0
@@ -2042,17 +2042,17 @@
          (when (and show-extra-controls?
                     (some scale-has-duplicates? (:scales series)))
            [:p {:style {:margin "4px 0 0"
-                        :font-size 11
+                        :font-size "var(--text-2xs)"
                         :color "var(--color-ink-muted)"}}
             "Duplicate notes and black rings are normal when the series is still far from convergence. Try a start index nearer the convergence point."])
          (when @convergence
            [:p {:style {:margin "4px 0 0"
-                        :font-size 11
+                        :font-size "var(--text-2xs)"
                         :color "var(--color-ink-muted)"}}
             (convergence-note @convergence)])
          (when @error
            [:p {:style {:margin "6px 0 0"
-                        :font-size 12
+                        :font-size "var(--text-xs)"
                         :color "var(--color-danger)"}}
             @error])
          (when show-extra-controls?
@@ -2063,7 +2063,7 @@
                           :align-items "center"
                           :gap 12
                           :flex-wrap "wrap"}}
-            [:label {:style {:font-size 13
+            [:label {:style {:font-size "var(--text-xs)"
                              :display "inline-flex"
                              :align-items "center"
                              :gap 4}}
@@ -2076,7 +2076,7 @@
                                             :fun
                                             :ls-pattern))) :class "ui-check"}]
              "Fun colors mode"]
-            [:span {:style {:font-size 11 :color "var(--color-ink-muted)"}}
+            [:span {:style {:font-size "var(--text-2xs)" :color "var(--color-ink-muted)"}}
              "Default colors follow the MOS L/s pattern."]])
          (when (:recurrent-series series)
            [:div {:style {:margin-top 6}}
@@ -2089,7 +2089,7 @@
            [:div {:style {:margin-top 8
                           :padding-top 8
                           :border-top "1px solid var(--color-surface-muted)"}}
-            [:h5 {:style {:margin "0 0 4px" :font-size 12}}
+            [:h5 {:style {:margin "0 0 4px" :font-size "var(--text-xs)"}}
              "Saved seeds + indices"]
             (for [{:keys [seed index]} saved-configs]
               ^{:key (str (seed->text seed) "@" index)}
@@ -2099,7 +2099,7 @@
                              :margin-bottom 4}}
                [:span {:style {:flex 1
                                :min-width 0
-                               :font-size 12
+                               :font-size "var(--text-xs)"
                                :line-height 1.3
                                :word-break "break-word"}}
                 (str "Seed [" (seed->text seed) "] · index " index)]
@@ -2217,7 +2217,7 @@
       "Download .scl"]
      (when-not scale
        [:span {:style {:margin-left 8
-                       :font-size 12
+                       :font-size "var(--text-xs)"
                        :color "var(--color-ink-muted)"}}
         "Select a ring to choose a scale."])]))
 
@@ -2227,7 +2227,7 @@
     (when (and selected
                (scale-has-duplicates? (:scale selected)))
       [:p {:style {:margin "0 0 8px"
-                   :font-size 13
+                   :font-size "var(--text-xs)"
                    :font-weight "bold"
                    :color "var(--color-warning)"}}
        "This ring contains duplicate notes, consider using another seed or increasing the start index."])))
@@ -2247,7 +2247,7 @@
 
 (defn horogram-generator-summary
   [{:keys [g total-rings]}]
-  [:span {:style {:font-size 14}}
+  [:span {:style {:font-size "var(--text-sm)"}}
    (format "g = %s...  %s c%s"
            (round2 4 g)
            (round2 2 (conv/ratio->cents g))
@@ -2273,16 +2273,16 @@
                                :show-share? true}]
       [horogram-generator-summary series]]
      [:div {:style {:margin "0 0 8px"
-                    :font-size 13}}
+                    :font-size "var(--text-xs)"}}
       [loaded-scale-status source-id]]
      ^{:key formula} [formula-synth-links formula]
      [:p {:style {:margin "0 0 8px"
-                  :font-size 13
+                  :font-size "var(--text-xs)"
                   :color "var(--color-ink-muted)"}}
       "Click a colored cell in a ring to load its scale into MIDI."]
      (when (and total-rings (> total-rings horogram-notice-threshold))
        [:p {:style {:margin "0 0 8px"
-                    :font-size 13
+                    :font-size "var(--text-xs)"
                     :color "var(--color-ink-muted)"}}
         (if (> total-rings max-horogram-rings)
           (str "Showing the first " max-horogram-rings " of " total-rings " MOS rings.")

@@ -92,7 +92,7 @@
                  :secondary "Secondary MOS"
                  :traverse "Traverse MOS"
                  (name type))])]]
-          [:p {:style {:font-size 12 :color "var(--color-ink-muted)"}}
+          [:p {:style {:font-size "var(--text-xs)" :color "var(--color-ink-muted)"}}
            "Choose a parent MOS and generator to search SubMOS."])
         (when (seq submos-options)
           [:label [:span "SubMOS"]
@@ -239,7 +239,7 @@
                                 id
                                 (.. event -target -value))) :class "ui-textarea w-auto"}]]
      [:p {:style {:margin "4px 0 0"
-                  :font-size 12
+                  :font-size "var(--text-xs)"
                   :color "var(--color-ink-muted)"}}
       "One or more notes separated by commas, spaces, or newlines. Use ratios/floats or cents like 700c."]]))
 
@@ -259,7 +259,7 @@
                              id
                              (.. event -target -value))) :class "ui-input w-auto"}]]
      [:p {:style {:margin "4px 0 0"
-                  :font-size 12
+                  :font-size "var(--text-xs)"
                   :color "var(--color-ink-muted)"}}
       hint]]))
 
@@ -324,7 +324,7 @@
                      "Degree numbers to remove, separated by commas or spaces."]
     :invert-scale
     [:p {:style {:margin 0
-                 :font-size 12
+                 :font-size "var(--text-xs)"
                  :color "var(--color-ink-muted)"}}
      "Reflects each note by its reciprocal within the scale period."]
     :normalize-scale [normalize-step-controls step input-scale]
@@ -359,7 +359,7 @@
        [:div {:style {:min-width 0}}
         [:div {:style {:font-weight 600}}
          (transform-type-label (model/step-type step))]
-        [:div {:style {:font-size 12
+        [:div {:style {:font-size "var(--text-xs)"
                        :color "var(--color-ink-muted)"
                        :margin-top 4}}
          (step-header-summary step input-scale)]]
@@ -372,7 +372,7 @@
                         :border "1px solid var(--color-line-soft)"
                         :background "var(--color-surface)"
                         :cursor "pointer"
-                        :font-size 11} :class "ui-button"}
+                        :font-size "var(--text-2xs)"} :class "ui-button"}
        "Remove"]]
      (when open?
        [:div
@@ -391,7 +391,7 @@
                        :padding 6
                        :border "1px solid var(--color-line-soft)"
                        :background "var(--color-surface-muted)"
-                       :font-size 12
+                       :font-size "var(--text-xs)"
                        :max-height 120
                        :overflow "auto"}}
          [:div {:style {:font-weight 600
@@ -400,7 +400,7 @@
          [:div (step-summary step input-scale)]]
         (when (:error step)
           [:p {:style {:color "var(--color-danger)"
-                       :font-size 12}}
+                       :font-size "var(--text-xs)"}}
            (:error step)])])]))
 
 
@@ -438,7 +438,7 @@
                     :cursor "pointer"
                     :font-family "inherit"} :class "ui-button"}
    [:div {:style {:font-weight 600}} label]
-   [:div {:style {:font-size 12
+   [:div {:style {:font-size "var(--text-xs)"
                   :color "var(--color-ink-muted)"
                   :margin-top 2}}
     description]])
@@ -457,7 +457,7 @@
       (when (:add-step-modal-open? tab-ui)
         [:div
          [:h2 {:style {:margin-top 0}} "Add transformation step"]
-         [:p {:style {:font-size 13 :color "var(--color-ink-muted)"}}
+         [:p {:style {:font-size "var(--text-xs)" :color "var(--color-ink-muted)"}}
           "Choose the type of transformation to add."]
          [:div {:style {:display "flex"
                         :flex-direction "column"

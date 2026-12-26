@@ -380,7 +380,7 @@
         scale (get @scale-cache filename)
         error (get @scale-errors filename)]
     [:div {:style {:font-family "monospace"
-                   :font-size 11
+                   :font-size "var(--text-2xs)"
                    :line-height 1.4
                    :max-height 150
                    :overflow "auto"
@@ -408,7 +408,7 @@
      [:label {:style {:display "flex"
                       :flex-direction "column"
                       :gap 2
-                      :font-size 12}}
+                      :font-size "var(--text-xs)"}}
       [:span "Size"]
       [:input {:type "number"
                :min 1
@@ -421,7 +421,7 @@
      [:label {:style {:display "flex"
                       :flex-direction "column"
                       :gap 2
-                      :font-size 12
+                      :font-size "var(--text-xs)"
                       :flex "1 1 180px"}}
       [:span "Description"]
       [:input {:type "text"
@@ -434,7 +434,7 @@
      [:label {:style {:display "flex"
                       :flex-direction "column"
                       :gap 2
-                      :font-size 12
+                      :font-size "var(--text-xs)"
                       :flex "1 1 180px"}}
       [:span "File name"]
       [:input {:type "text"
@@ -447,7 +447,7 @@
      [:label {:style {:display "flex"
                       :flex-direction "column"
                       :gap 2
-                      :font-size 12}}
+                      :font-size "var(--text-xs)"}}
       [:span "Rational?"]
       [:select {:value (case rational
                          :any "any"
@@ -474,7 +474,7 @@
                  :gap 8
                  :align-items "center"
                  :flex-wrap "wrap"
-                 :font-size 12
+                 :font-size "var(--text-xs)"
                  :margin "8px 0"}}
    [:button {:type "button"
              :aria-label "Previous page"
@@ -500,7 +500,7 @@
    [:td {:style {:vertical-align "top"
                  :padding "6px 8px"}}
     [:div (:filename entry)]
-    [:div {:style {:font-size 11
+    [:div {:style {:font-size "var(--text-2xs)"
                    :color "var(--color-ink-muted)"
                    :margin-top 2}}
      (str (:size entry) " notes · "
@@ -532,7 +532,7 @@
                     :gap 8
                     :flex-wrap "wrap"}}
       [:div {:data-testid "scale-archive-count"
-             :style {:font-size 12
+             :style {:font-size "var(--text-xs)"
                      :color "var(--color-ink-muted)"}}
        (str total " " (if (= total 1) "scale" "scales"))]
       [pagination current pages]]
@@ -540,7 +540,7 @@
        [:p "No scales match these filters."]
        [:table {:style {:width "100%"
                         :border-collapse "collapse"
-                        :font-size 12}}
+                        :font-size "var(--text-xs)"}}
         [:thead
          [:tr
           [:th {:style {:text-align "left"}} "Description"]
@@ -572,7 +572,7 @@
                :on-click (fn [_] (reset! selected-filename nil)) :class "ui-button"}
       "Back to results"]
      [:h3 {:style {:margin-bottom 4}} (:description entry)]
-     [:div {:style {:font-size 12
+     [:div {:style {:font-size "var(--text-xs)"
                     :color "var(--color-ink-muted)"
                     :margin-bottom 8}}
       (:filename entry)
@@ -594,7 +594,7 @@
                        :margin-bottom 8}}
          [scale-preview/scale-table {:scale scale}]]
         [:p {:style {:margin "4px 0 8px"
-                     :font-size 12
+                     :font-size "var(--text-xs)"
                      :color "var(--color-ink-muted)"}}
          "Loaded for preview in MIDI. Press Test note or play your MIDI controller."]
         [:div {:style {:display "flex"
@@ -621,7 +621,7 @@
     [:div {:data-testid "scale-archive-picker"}
      [:h2 {:style {:margin-top 0}} "Scale Archive"]
      [:p {:style {:margin "0 0 8px"
-                  :font-size 12
+                  :font-size "var(--text-xs)"
                   :color "var(--color-ink-muted)"}}
       "Source: " (:label current-database)]
      (cond
@@ -699,7 +699,7 @@
                    :padding-top 8
                    :border-top "1px solid var(--color-line-soft)"}}
      [:p {:style {:margin "0 0 6px"
-                  :font-size 11
+                  :font-size "var(--text-2xs)"
                   :color "var(--color-ink-muted)"}}
       "Use ↑/↓ to change scales and ←/→ to rotate; selections apply immediately."]
      [:div {:style {:display "flex"
@@ -710,7 +710,7 @@
       [:label {:style {:display "flex"
                        :flex-direction "column"
                        :gap 2
-                       :font-size 12
+                       :font-size "var(--text-xs)"
                        :flex "1 1 80px"}}
        [:span "Size"]
        [:input {:type "number"
@@ -725,7 +725,7 @@
       [:label {:style {:display "flex"
                        :flex-direction "column"
                        :gap 2
-                       :font-size 12
+                       :font-size "var(--text-xs)"
                        :flex "1 1 100px"}}
        [:span "Rational?"]
        [:select {:value (case @mini-rational
@@ -765,14 +765,14 @@
        :on-right (fn [_] (rotate-mini-scale! 1 on-commit))}]
      (when-let [error (get @scale-errors @mini-selected-filename)]
        [:p {:style {:margin "4px 0 0"
-                    :font-size 11
+                    :font-size "var(--text-2xs)"
                     :color "var(--color-danger)"}}
         error])
      (when selected
        [:label {:style {:display "flex"
                         :flex-direction "column"
                         :gap 2
-                        :font-size 12
+                        :font-size "var(--text-xs)"
                         :margin-top 8}}
         [:span "Rotation"]
         [:input {:type "number"
