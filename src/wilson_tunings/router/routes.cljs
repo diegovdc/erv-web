@@ -5,6 +5,7 @@
    [wilson-tunings.constant-structure-analyzer.core :as cs-analyzer]
    [wilson-tunings.cps-colors :as cps-colors]
    [wilson-tunings.cps.core :as cps]
+   [wilson-tunings.design-system :as design-system]
    [wilson-tunings.editor.core :as editor]
    [wilson-tunings.home :as home]
    [wilson-tunings.lattice-maker.core :as lattice-maker]
@@ -29,6 +30,12 @@
    ["/editor"
     {:name      :routes/editor
      :view      #'editor/main
+     :controllers
+     [{:start (fn [_params])
+       :stop  (fn [_params])}]}]
+   ["/design-system"
+    {:name      :routes/design-system
+     :view      #'design-system/main
      :controllers
      [{:start (fn [_params])
        :stop  (fn [_params])}]}]
