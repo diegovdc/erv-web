@@ -9,7 +9,8 @@
    [wilson-tunings.modal :as modal]
    [wilson-tunings.quick-select :as quick-select]
    [wilson-tunings.runtime :as runtime]
-   [wilson-tunings.scale-preview :as scale-preview]))
+   [wilson-tunings.scale-preview :as scale-preview]
+   [wilson-tunings.i18n :refer [tr]]))
 
 (def page-size 10)
 
@@ -176,7 +177,7 @@
                                    (if (.-ok response)
                                      (.text response)
                                      (throw (js/Error.
-                                             (str "Could not load " filename))))))
+                                             (tr :scale-archive.error.filename {:filename filename}))))))
                           (.then (fn [text]
                                    (let [scale (parse-scale-data text)]
                                      (swap! scale-cache assoc filename scale)
@@ -185,7 +186,7 @@
                           (.catch (fn [error]
                                     (swap! scale-errors assoc filename
                                            (or (.-message error)
-                                               "Could not load scale."))
+                                               (tr :scale-archive.error.scale)))
                                     nil))
                           (.then (fn [scale]
                                    (swap! scale-promises dissoc filename)
@@ -217,7 +218,7 @@
                  (if (.-ok response)
                    (.text response)
                    (throw (js/Error.
-                           "Could not load the Scale Archive directory.")))))
+                           (tr :scale-archive.error.directory))))))
         (.then (fn [text]
                  (let [entries (->> (edn/read-string text)
                                     (filter valid-entry?)
@@ -229,7 +230,7 @@
                   (reset! directory-loading? false)
                   (reset! directory-error
                           (or (.-message error)
-                              "Could not load the Scale Archive directory.")))))))
+                              (tr :scale-archive.error.directory))))))))
 
 (defn- mini-filter-entries
   []
@@ -388,14 +389,14 @@
      (cond
        scale (scale-label scale)
        error [:span {:style {:color "var(--color-danger)"}}
-              "Could not load scale."
+              (tr :scale-archive.error.scale)
               " "
               [:button {:type "button"
                         :on-click (fn [event]
                                     (.stopPropagation event)
                                     (ensure-scale! entry)) :class "ui-button"}
-               "Retry"]]
-       :else [:span {:style {:color "var(--color-ink-muted)"}} "Loading scale…"])]))
+               (tr :scale-archive.retry)]]
+       :else [:span {:style {:color "var(--color-ink-muted)"}} (tr :scale-archive.loading-scale)])]))
 
 (defn- filter-controls
   []
@@ -409,10 +410,10 @@
                       :flex-direction "column"
                       :gap 2
                       :font-size "var(--text-xs)"}}
-      [:span "Size"]
+      [:span (tr :scale-archive.filter.size)]
       [:input {:type "number"
                :min 1
-               :placeholder "Any"
+               :placeholder (tr :scale-archive.filter.any)
                :value size
                :data-testid "scale-archive-filter-size"
                :style {:width 90}
@@ -423,9 +424,9 @@
                       :gap 2
                       :font-size "var(--text-xs)"
                       :flex "1 1 180px"}}
-      [:span "Description"]
+      [:span (tr :scale-archive.filter.description)]
       [:input {:type "text"
-               :placeholder "Search descriptions"
+               :placeholder (tr :scale-archive.filter.search-descriptions)
                :value description
                :data-testid "scale-archive-filter-description"
                :on-change (fn [event]
@@ -436,9 +437,9 @@
                       :gap 2
                       :font-size "var(--text-xs)"
                       :flex "1 1 180px"}}
-      [:span "File name"]
+      [:span (tr :scale-archive.filter.filename)]
       [:input {:type "text"
-               :placeholder "Search file names"
+               :placeholder (tr :scale-archive.filter.search-filenames)
                :value filename
                :data-testid "scale-archive-filter-filename"
                :on-change (fn [event]
@@ -448,7 +449,7 @@
                       :flex-direction "column"
                       :gap 2
                       :font-size "var(--text-xs)"}}
-      [:span "Rational?"]
+      [:span (tr :scale-archive.filter.rational)]
       [:select {:value (case rational
                          :any "any"
                          true "true"
@@ -460,13 +461,13 @@
                                             "true" true
                                             "false" false
                                             :any))) :class "ui-select w-auto"}
-       [:option {:value "any"} "Any"]
-       [:option {:value "true"} "Rational"]
-       [:option {:value "false"} "Non-rational"]]]
+       [:option {:value "any"} (tr :scale-archive.filter.any)]
+       [:option {:value "true"} (tr :scale-archive.filter.rational-value)]
+       [:option {:value "false"} (tr :scale-archive.filter.non-rational)]]]
      [:button {:type "button"
                :data-testid "scale-archive-clear-filters"
                :on-click reset-filters! :class "ui-button"}
-      "Clear filters"]]))
+      (tr :scale-archive.filter.clear)]]))
 
 (defn- pagination
   [current total]
@@ -477,16 +478,17 @@
                  :font-size "var(--text-xs)"
                  :margin "8px 0"}}
    [:button {:type "button"
-             :aria-label "Previous page"
+             :aria-label (tr :scale-archive.pagination.previous-aria)
              :disabled (zero? current)
              :on-click (fn [_] (set-page! (dec current))) :class "ui-button"}
-    "Previous"]
-   [:span (str "Page " (inc current) " of " total)]
+    (tr :scale-archive.pagination.previous)]
+   [:span (tr :scale-archive.pagination.page
+               {:page (inc current) :total total})]
    [:button {:type "button"
-             :aria-label "Next page"
+             :aria-label (tr :scale-archive.pagination.next-aria)
              :disabled (>= (inc current) total)
              :on-click (fn [_] (set-page! (inc current))) :class "ui-button"}
-    "Next"]])
+    (tr :scale-archive.pagination.next)]])
 
 (defn- result-row
   [entry]
@@ -503,20 +505,23 @@
     [:div {:style {:font-size "var(--text-2xs)"
                    :color "var(--color-ink-muted)"
                    :margin-top 2}}
-     (str (:size entry) " notes · "
-          (if (:rational? entry) "rational" "non-rational"))]]
+     (tr (if (:rational? entry)
+           :scale-archive.entry.rational
+           :scale-archive.entry.non-rational)
+         {:count (:size entry)})]]
    [:td {:style {:vertical-align "top"
                  :padding "6px 8px"}}
     [scale-cell entry]]
    [:td {:style {:vertical-align "top"
                  :padding "6px 0"}}
     [:button {:type "button"
-              :aria-label (str "Preview " (:filename entry))
+              :aria-label (tr :scale-archive.preview-aria
+                               {:filename (:filename entry)})
               :data-testid "scale-archive-open"
               :on-click (fn [event]
                           (.stopPropagation event)
                           (select-entry! entry)) :class "ui-button"}
-     "Preview"]]])
+     (tr :scale-archive.preview)]]])
 
 (defn- results-view
   []
@@ -534,18 +539,21 @@
       [:div {:data-testid "scale-archive-count"
              :style {:font-size "var(--text-xs)"
                      :color "var(--color-ink-muted)"}}
-       (str total " " (if (= total 1) "scale" "scales"))]
+       (tr (if (= total 1)
+             :scale-archive.count.one
+             :scale-archive.count.many)
+           {:count total})]
       [pagination current pages]]
      (if (empty? entries)
-       [:p "No scales match these filters."]
+       [:p (tr :scale-archive.no-match)]
        [:table {:style {:width "100%"
                         :border-collapse "collapse"
                         :font-size "var(--text-xs)"}}
         [:thead
          [:tr
-          [:th {:style {:text-align "left"}} "Description"]
-          [:th {:style {:text-align "left"}} "File name"]
-          [:th {:style {:text-align "left"}} "Scale"]
+          [:th {:style {:text-align "left"}} (tr :scale-archive.filter.description)]
+          [:th {:style {:text-align "left"}} (tr :scale-archive.filter.filename)]
+          [:th {:style {:text-align "left"}} (tr :scale-archive.table.scale)]
           [:th]]]
         [:tbody
          (for [entry rows]
@@ -570,21 +578,23 @@
      [:button {:type "button"
                :data-testid "scale-archive-back"
                :on-click (fn [_] (reset! selected-filename nil)) :class "ui-button"}
-      "Back to results"]
+      (tr :scale-archive.back)]
      [:h3 {:style {:margin-bottom 4}} (:description entry)]
      [:div {:style {:font-size "var(--text-xs)"
                     :color "var(--color-ink-muted)"
                     :margin-bottom 8}}
-      (:filename entry)
-      " · " (:size entry) " notes · "
-      (if (:rational? entry) "rational" "non-rational")]
+      (tr (if (:rational? entry)
+            :scale-archive.detail-meta.rational
+            :scale-archive.detail-meta.non-rational)
+          {:filename (:filename entry)
+           :count (:size entry)})]
      (cond
        error
        [:div
         [:p {:style {:color "var(--color-danger)"}} error]
         [:button {:type "button"
                   :on-click (fn [_] (select-entry! entry)) :class "ui-button"}
-         "Retry"]]
+         (tr :scale-archive.retry)]]
 
        scale
        [:div
@@ -596,22 +606,23 @@
         [:p {:style {:margin "4px 0 8px"
                      :font-size "var(--text-xs)"
                      :color "var(--color-ink-muted)"}}
-         "Loaded for preview in MIDI. Press Test note or play your MIDI controller."]
+         (tr :scale-archive.loaded-message
+             {:test-note (tr :scale-archive.test-note)})]
         [:div {:style {:display "flex"
                        :gap 8
                        :flex-wrap "wrap"}}
          [:button {:type "button"
                    :disabled loading?
                    :on-click (fn [_] (on-test-note)) :class "ui-button"}
-          "Test note"]
+          (tr :scale-archive.test-note)]
          [:button {:type "button"
                    :data-testid "scale-archive-use"
                    :on-click (fn [_]
                                (on-choose (archive-scale-data entry scale))) :class "ui-button"}
-          "Use this scale"]]]
+          (tr :scale-archive.use-scale)]]]
 
        :else
-       [:p "Loading scale…"])]))
+       [:p (tr :scale-archive.loading-scale)])]))
 
 (defn- picker-content
   [props]
@@ -619,21 +630,21 @@
         directory @archive-directory
         entry (selected-entry)]
     [:div {:data-testid "scale-archive-picker"}
-     [:h2 {:style {:margin-top 0}} "Scale Archive"]
+     [:h2 {:style {:margin-top 0}} (tr :scale-archive.title)]
      [:p {:style {:margin "0 0 8px"
                   :font-size "var(--text-xs)"
                   :color "var(--color-ink-muted)"}}
-      "Source: " (:label current-database)]
+      (tr :scale-archive.source {:source (:label current-database)})]
      (cond
        error
        [:div
         [:p {:style {:color "var(--color-danger)"}} error]
         [:button {:type "button"
                   :on-click (fn [_] (ensure-directory!)) :class "ui-button"}
-         "Retry"]]
+         (tr :scale-archive.retry)]]
 
        (nil? directory)
-       [:p "Loading Scale Archive…"]
+       [:p (tr :scale-archive.loading-archive)]
 
        entry
        [detail-view props entry]
@@ -689,11 +700,11 @@
                      (get @scale-cache filename))
         directory-ready? (some? @archive-directory)
         placeholder (cond
-                      @directory-error "Archive unavailable"
-                      (not directory-ready?) "Loading archive..."
-                      (str/blank? size-text) "Enter a size first"
-                      (empty? entries) "No matching scales"
-                      :else "Choose a scale")]
+                      @directory-error (tr :scale-archive.archive-unavailable)
+                      (not directory-ready?) (tr :scale-archive.loading-mini-archive)
+                      (str/blank? size-text) (tr :scale-archive.enter-size)
+                      (empty? entries) (tr :scale-archive.no-matching-scales)
+                      :else (tr :scale-archive.choose-scale))]
     [:div {:data-testid "scale-archive-mini"
            :style {:margin-top 8
                    :padding-top 8
@@ -701,7 +712,7 @@
      [:p {:style {:margin "0 0 6px"
                   :font-size "var(--text-2xs)"
                   :color "var(--color-ink-muted)"}}
-      "Use ↑/↓ to change scales and ←/→ to rotate; selections apply immediately."]
+      (tr :scale-archive.mini-help)]
      [:div {:style {:display "flex"
                     :gap 8
                     :flex-wrap "wrap"
@@ -712,10 +723,10 @@
                        :gap 2
                        :font-size "var(--text-xs)"
                        :flex "1 1 80px"}}
-       [:span "Size"]
+       [:span (tr :scale-archive.filter.size)]
        [:input {:type "number"
                 :min 1
-                :placeholder "Notes"
+                :placeholder (tr :scale-archive.mini.size-placeholder)
                 :value @mini-size
                 :data-testid "scale-archive-mini-size"
                 :style {:width "100%"
@@ -727,7 +738,7 @@
                        :gap 2
                        :font-size "var(--text-xs)"
                        :flex "1 1 100px"}}
-       [:span "Rational?"]
+       [:span (tr :scale-archive.filter.rational)]
        [:select {:value (case @mini-rational
                           :any "any"
                           true "true"
@@ -740,12 +751,12 @@
                                  "true" true
                                  "false" false
                                  :any))) :class "ui-select w-auto"}
-        [:option {:value "any"} "Any"]
-        [:option {:value "true"} "Rational"]
-        [:option {:value "false"} "Non-rational"]]]]
+        [:option {:value "any"} (tr :scale-archive.filter.any)]
+        [:option {:value "true"} (tr :scale-archive.filter.rational-value)]
+        [:option {:value "false"} (tr :scale-archive.filter.non-rational)]]]]
      [quick-select/quick-select
       {:id "editor-scale-archive-mini-select"
-       :label "Scale"
+       :label (tr :scale-archive.table.scale)
        :value @mini-selected-filename
        :options options
        :placeholder placeholder
@@ -774,7 +785,7 @@
                         :gap 2
                         :font-size "var(--text-xs)"
                         :margin-top 8}}
-        [:span "Rotation"]
+        [:span (tr :scale-archive.mini.rotation)]
         [:input {:type "number"
                  :min 0
                  :step 1

@@ -3,6 +3,7 @@
    [erv.utils.conversions :as conv]
    [erv.utils.core :refer [round2]]
    [erv.utils.exact :as exact]
+   [wilson-tunings.i18n :refer [tr]]
    [wilson-tunings.utils :refer [format]]))
 
 (defn- ratio->number
@@ -17,9 +18,9 @@
   [:table {:border 1}
    [:thead
     [:tr
-     [:th "Degree"]
-     [:th "Cents"]
-     [:th "Ratio"]]]
+     [:th (tr :scale-preview.degree)]
+     [:th (tr :scale-preview.cents)]
+     [:th (tr :scale-preview.ratio)]]]
    [:tbody
     (map-indexed
      (fn [index note]

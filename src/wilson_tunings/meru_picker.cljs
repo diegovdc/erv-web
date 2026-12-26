@@ -3,7 +3,8 @@
    [reagent.core :as r]
    [wilson-tunings.meru-catalog.core :as meru]
    [wilson-tunings.modal :as modal]
-   [wilson-tunings.utils :refer [format href]]))
+   [wilson-tunings.i18n :refer [tr]]
+   [wilson-tunings.utils :refer [href]]))
 
 (defonce picker-mounted? (r/atom false))
 (defonce picker-initialized? (r/atom false))
@@ -57,8 +58,8 @@
                      :gap 8
                      :margin "8px 0"
                      :font-size "var(--text-xs)"}}
-     [:span "Ring to preview"]
-     [:select {:aria-label "Ring to preview"
+     [:span (tr :meru-picker.ring-to-preview)]
+     [:select {:aria-label (tr :meru-picker.ring-to-preview)
                :disabled (empty? scales)
                :value (if (some? current-index)
                         (str current-index)
@@ -70,13 +71,13 @@
                                   (when-let [scale (get scales index)]
                                     (meru/load-scale-for-ring!
                                      source-id scale index)))))) :class "ui-select w-auto"}
-      [:option {:value ""} "Select a ring"]
+      [:option {:value ""} (tr :meru-picker.select-ring)]
       (for [[index scale] (map-indexed vector scales)]
         ^{:key index}
         [:option {:value (str index)}
-         (format "Ring %d from center · %d notes"
-                 (inc index)
-                 (count scale))])]]))
+         (tr :meru-picker.ring-option
+             {:ring (inc index)
+              :count (count scale)})])]]))
 
 (defn- ring-preview-info
   [series]
@@ -85,10 +86,10 @@
     [:p {:style {:margin "4px 0"
                  :font-size "var(--text-xs)"}}
      (if selected
-       (format "Previewing ring %d from center (%d notes) in MIDI."
-               (inc ring-index)
-               ring-size)
-       "No ring is being previewed.")]))
+       (tr :meru-picker.previewing
+           {:ring (inc ring-index)
+            :count ring-size})
+       (tr :meru-picker.no-preview))]))
 
 (defn- ring-actions
   [{:keys [series on-choose on-test-note]}]
@@ -103,17 +104,17 @@
                :on-click (fn [_]
                            (when (and selected on-test-note)
                              (on-test-note))) :class "ui-button"}
-      "Test note"]
+      (tr :meru-picker.test-note)]
      [:button {:type "button"
                :disabled (not selected)
                :on-click (fn [_]
                            (when selected
                              (on-choose selected))) :class "ui-button"}
-      "Use selected ring as tuning"]
+      (tr :meru-picker.use-ring)]
      (when-not selected
        [:span {:style {:font-size "var(--text-xs)"
                        :color "var(--color-ink-muted)"}}
-        "Select a ring to preview it first."])]))
+        (tr :meru-picker.select-ring-first)])]))
 
 (defn- favorite-series-detail
   [{:keys [series on-choose on-test-note]}]
@@ -125,7 +126,8 @@
      [:p {:style {:margin "8px 0"
                   :font-size "var(--text-xs)"
                   :color "var(--color-ink-muted)"}}
-      "Choose a ring to preview it. Clicking a colored cell in the horogram also works. Press Test note to listen."]
+      (tr :meru-picker.choose-ring-help
+          {:test-note (tr :meru-picker.test-note)})]
      (if (or generating? (seq scales))
        [:div {:style {:display "flex"
                       :justify-content "center"
@@ -136,7 +138,7 @@
           :color-mode color-mode
           :ls-patterns ls-patterns
           :size picker-horogram-size}]]
-       [:p "No MOS scales available for this series."])
+       [:p (tr :meru-picker.no-mos-scales)])
      [ring-selector series]
      [ring-preview-info series]
      [ring-actions {:series series
@@ -154,29 +156,29 @@
         results @meru/display-data
         series @meru/selected-horogram]
     [:div
-     [:h2 {:style {:margin-top 0}} "Meru favorites"]
+     [:h2 {:style {:margin-top 0}} (tr :meru-picker.title)]
      [:p {:style {:margin "0 0 8px"
                   :font-size "var(--text-xs)"
                   :color "var(--color-ink-muted)"}}
-      "Showing only your favorite Meru formulas."]
+      (tr :meru-picker.subtitle)]
      (cond
        (or (not ready?) (not initialized?))
-       [:p "Loading Meru data..."]
+       [:p (tr :meru-picker.loading)]
 
        (empty? favorites)
        [:div
-        [:p "You haven't favorited any Meru formulas yet."]
-        [:p "Go to the Meru catalog and favorite some formulas, then return here."]
+        [:p (tr :meru-picker.no-favorites)]
+        [:p (tr :meru-picker.empty-help)]
         [:a {:class "ui-link"
              :href (href :routes/meru-catalog)
              :on-click (fn [_] (on-close))}
-         "Open the Meru catalog"]]
+         (tr :meru-picker.open-catalog)]]
 
        series
        [:div
         [:button {:type "button"
                   :on-click (fn [_] (reset! meru/selected-horogram nil)) :class "ui-button"}
-         "Back to favorites"]
+         (tr :meru-picker.back-to-favorites)]
         [favorite-series-detail
          {:series series
           :on-choose on-choose
@@ -189,9 +191,9 @@
         [:p {:style {:margin "8px 0"
                      :font-size "var(--text-xs)"
                      :color "var(--color-ink-muted)"}}
-         "Select a favorite's horogram icon to open its rings and seeding controls."]
+         (tr :meru-picker.favorites-help)]
         (if (empty? results)
-          [:p "No favorites match these filters."]
+          [:p (tr :meru-picker.no-favorites-match)]
           [meru/paged-data-view])])]))
 
 (defn- picker-modal

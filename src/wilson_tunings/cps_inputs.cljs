@@ -1,7 +1,8 @@
 (ns wilson-tunings.cps-inputs
   (:require
    [clojure.string :as str]
-   [erv.cps.core :as cps]))
+   [erv.cps.core :as cps]
+   [wilson-tunings.i18n :refer [tr]]))
 
 (defn parse-factors
   [factors]
@@ -60,16 +61,16 @@
   [{:keys [factors set-size period
            on-factors-change on-set-size-change on-period-change]}]
   [:div
-   [:label [:span "Factors"
-            [:small " (comma separated numbers, preferably prime or co-prime)"]]
+   [:label [:span (tr :cps-inputs.factors)
+            [:small " " (tr :cps-inputs.factors-help)]]
     [:input {:style {:display "block"}
              :placeholder "1,3,5,7"
              :value factors
              :on-change (fn [event]
                           (on-factors-change
                            (-> event .-target .-value))) :class "ui-input w-auto"}]]
-   [:label [:span "Set size"
-            [:small " (determines the number of degrees in the scale)"]]
+   [:label [:span (tr :cps-inputs.set-size)
+            [:small " " (tr :cps-inputs.set-size-help)]]
     [:input {:style {:display "block"}
              :placeholder "2"
              :type "number"
@@ -77,8 +78,8 @@
              :on-change (fn [event]
                           (on-set-size-change
                            (-> event .-target .-value))) :class "ui-input w-auto"}]]
-   [:label [:span "Period"
-            [:small " (harmonic at which the scale repeats - use 2 for octave)"]]
+   [:label [:span (tr :cps-inputs.period)
+            [:small " " (tr :cps-inputs.period-help)]]
     [:input {:style {:display "block"}
              :placeholder "2"
              :type "number"

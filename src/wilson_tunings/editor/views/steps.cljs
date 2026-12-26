@@ -188,7 +188,7 @@
         :on-generator-change (fn [value]
                                (set-step-generator! id value))
         :period-read-only? true
-        :period-help (str " " (tr :editor.steps.period-help))
+        :period-help (tr :editor.steps.period-help)
         :nil-on-empty-generator? true}]]
      [workflow-controls step]
      [:label [:span (tr :editor.steps.rotate-scale)]
