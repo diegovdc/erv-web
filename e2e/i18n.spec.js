@@ -131,6 +131,10 @@ test('Spanish home and tool-page headings render without a language query parame
     name: 'Editor de escalas',
     exact: true,
   })).toBeVisible();
+  await expect(page.getByRole('link', {
+    name: 'Experiencia armónica',
+    exact: true,
+  })).toBeVisible();
 
   const pages = [
     ['/moments-of-symmetry', 'Calculadora de momentos de simetría'],
@@ -143,6 +147,7 @@ test('Spanish home and tool-page headings render without a language query parame
     ['/beating-analyzer', 'Analizador de batidos'],
     ['/meru-catalog', 'Catálogo Mount Meru'],
     ['/midi-test', 'Prueba MIDI'],
+    ['/harmonic-experience', 'Experiencia armónica'],
     ['/voice-leading', 'Herramienta de conducción de voces'],
   ];
 
@@ -153,4 +158,22 @@ test('Spanish home and tool-page headings render without a language query parame
       exact: true,
     })).toBeVisible();
   }
+});
+
+test('Spanish Harmonic Experience controls are translated', async ({ page }) => {
+  await page.goto('/harmonic-experience?lang=es');
+
+  await expect(page.getByRole('heading', {
+    name: 'Experiencia armónica',
+    exact: true,
+  })).toBeVisible();
+  await expect(page.getByRole('button', {
+    name: 'Iniciar drone',
+    exact: true,
+  })).toBeVisible();
+  await expect(page.getByRole('button', {
+    name: 'Iniciar entrenador',
+    exact: true,
+  })).toBeVisible();
+  await expect(page.getByTestId('harmonic-reference-keyboard')).toBeVisible();
 });

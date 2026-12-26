@@ -831,3 +831,51 @@ home.tools.non-wilsonian,Non-wilsonian tools,Herramientas no wilsonianas
 home.tool.voice-leading,Voice Leading Calculator,Calculadora de conducción de voces
 editor.visualizer.error.prime-limit,"The scale's prime limit is {limit}, above the default coordinates' 23-prime limit. Use Limitless coordinates.","El límite de primos de la escala es {limit}, superior al límite de 23 primos de las coordenadas predeterminadas. Usa las coordenadas «Sin límite»."
 editor.visualizer.error.unknown-coordinate-mode,Unknown lattice coordinate mode.,Modo de coordenadas de la retícula desconocido.
+home.tool.harmonic-experience,Harmonic Experience,Experiencia armónica
+harmonic-experience.title,Harmonic Experience,Experiencia armónica
+harmonic-experience.lead,"Practice intervals and modes against a drone, with a lattice generated from a rational scale.","Practica intervalos y modos contra un drone, con una retícula generada a partir de una escala racional."
+harmonic-experience.attribution,Inspired by W. A. Mathieu's The Harmonic Experience.,"Inspirado en The Harmonic Experience, de W. A. Mathieu."
+harmonic-experience.volume,Volume,Volumen
+harmonic-experience.stop-all,Stop all sound,Detener todo el sonido
+harmonic-experience.audio.error,Audio could not start: {message},No se pudo iniciar el audio: {message}
+harmonic-experience.tuning.title,Tuning,Afinación
+harmonic-experience.tuning.current,Current tuning: {name} · {count} notes,Afinación actual: {name} · {count} notas
+harmonic-experience.tuning.custom-name,Custom scale,Escala personalizada
+harmonic-experience.tuning.source.archive,Scale Archive,Archivo de escalas
+harmonic-experience.tuning.source.library,My library,Mi biblioteca
+harmonic-experience.tuning.source.custom,Custom,Personalizada
+harmonic-experience.tuning.library.help,Choose a scale saved from the editor. Select it to use it here.,Elige una escala guardada en el editor. Selecciónala para usarla aquí.
+harmonic-experience.tuning.library.choose,Choose a saved scale,Elige una escala guardada
+harmonic-experience.tuning.library.refresh,Refresh library,Actualizar biblioteca
+harmonic-experience.tuning.custom.apply,Use custom scale,Usar escala personalizada
+harmonic-experience.tuning.reference,Reference note (MIDI),Nota de referencia (MIDI)
+harmonic-experience.tuning.reference-hz,1/1 = {frequency} Hz,1/1 = {frequency} Hz
+harmonic-experience.lattice.title,Lattice,Retícula
+harmonic-experience.lattice.aria,Harmonic Experience lattice,Retícula de Harmonic Experience
+harmonic-experience.lattice.no-scale,Choose a scale to draw the lattice.,Elige una escala para dibujar la retícula.
+harmonic-experience.lattice.non-rational,A lattice can only be drawn for rational scales.,Solo se puede dibujar una retícula para escalas racionales.
+harmonic-experience.drone.title,Drone,Drone
+harmonic-experience.drone.help,Add any number of tuning pitches and start a sustained drone.,Añade cualquier número de alturas de la afinación e inicia un drone sostenido.
+harmonic-experience.drone.start,Start drone,Iniciar drone
+harmonic-experience.drone.stop,Stop drone,Detener drone
+harmonic-experience.drone.add-pitch,Add pitch,Añadir altura
+harmonic-experience.drone.degree,Degree,Grado
+harmonic-experience.drone.period-shift,Period shift,Desplazamiento de periodo
+harmonic-experience.drone.amplitude,Amplitude,Amplitud
+harmonic-experience.drone.remove,Remove,Eliminar
+harmonic-experience.drone.empty,Add at least one pitch.,Añade al menos una altura.
+harmonic-experience.trainer.title,Trainer,Entrenador
+harmonic-experience.trainer.help,"Randomly chosen degrees are played as overlapping long notes. Timings are 5, 8, or 10 seconds with six-second attacks and releases.","Los grados elegidos al azar se reproducen como notas largas superpuestas. Los tiempos son de 5, 8 o 10 segundos, con ataques y liberaciones de seis segundos."
+harmonic-experience.trainer.start,Start trainer,Iniciar entrenador
+harmonic-experience.trainer.stop,Stop trainer,Detener entrenador
+harmonic-experience.trainer.degrees,Degrees,Grados
+harmonic-experience.trainer.periods,Periods,Periodos
+harmonic-experience.trainer.timbre,Timbre,Timbre
+harmonic-experience.trainer.timbre.monitor,Tuning monitor,Monitor de afinación
+harmonic-experience.trainer.timbre.sine,Sine,Seno
+harmonic-experience.trainer.timbre.sine-octaves,Sine + octaves,Seno + octavas
+harmonic-experience.trainer.selection-required,Select at least one degree and period.,Selecciona al menos un grado y un periodo.
+harmonic-experience.trainer.last-note,Last note: {label} · degree {degree} · period {period},Última nota: {label} · grado {degree} · periodo {period}
+harmonic-experience.trainer.last-interval,Interval: {label} ({cents} cents),Intervalo: {label} ({cents} cents)
+harmonic-experience.reference.title,Reference keyboard,Teclado de referencia
+harmonic-experience.reference.help,Use a hardware MIDI keyboard to play the current tuning and highlight its notes in the lattice.,Usa un teclado MIDI físico para tocar la afinación actual y resaltar sus notas en la retícula.

@@ -1,0 +1,156 @@
+const { test, expect } = require('./fixtures');
+const { openEditor, useCustomRatios } = require('./helpers');
+
+test('renders the Harmonic Experience tool with a black lattice', async ({ page }) => {
+  await page.goto('/harmonic-experience');
+
+  await expect(page.getByRole('heading', {
+    name: 'Harmonic Experience',
+    exact: true,
+  })).toBeVisible();
+  await expect(page.getByTestId('harmonic-tuning-summary'))
+    .toContainText('Current tuning: Custom scale');
+  await expect(page.locator('#harmonic-experience-lattice canvas')).toBeVisible();
+  await expect(page.getByTestId('harmonic-experience-lattice'))
+    .toHaveCSS('background-color', 'rgb(0, 0, 0)');
+});
+
+test('applies custom ratios and updates the tuning degrees', async ({ page }) => {
+  await page.goto('/harmonic-experience');
+  await page.waitForSelector('#harmonic-experience-lattice canvas');
+  const latticeBefore = await page.getByTestId('harmonic-experience-lattice')
+    .screenshot();
+
+  await page.getByTestId('harmonic-custom-ratios').fill('1, 5/4, 3/2');
+  await page.getByTestId('harmonic-custom-period').fill('2');
+  await page.getByTestId('harmonic-custom-apply').click();
+
+  await expect(page.getByTestId('harmonic-tuning-summary'))
+    .toHaveText('Current tuning: Custom scale · 3 notes');
+  await expect(page.locator('#harmonic-experience-lattice canvas')).toBeVisible();
+  await expect(page.locator('[data-testid^="harmonic-trainer-degree-"]'))
+    .toHaveCount(3);
+  await expect.poll(async () => {
+    const latticeAfter = await page
+      .getByTestId('harmonic-experience-lattice')
+      .screenshot();
+    return latticeAfter.equals(latticeBefore);
+  }, { timeout: 5_000 }).toBe(false);
+
+  await page.getByTestId('harmonic-reference-note').fill('69');
+  await expect(page.getByTestId('harmonic-reference-frequency'))
+    .toHaveText('1/1 = 440.00 Hz');
+});
+
+test('loads a scale from the Scale Archive', async ({ page }) => {
+  test.setTimeout(45_000);
+  await page.goto('/harmonic-experience');
+  await page.getByTestId('harmonic-source-archive').click();
+
+  const mini = page.getByTestId('scale-archive-mini');
+  await mini.getByLabel('Size', { exact: true }).fill('12');
+  await mini.getByRole('combobox', { name: 'Rational?' })
+    .selectOption({ label: 'Rational' });
+
+  const select = mini.getByTestId('scale-archive-mini-select');
+  await expect(select).toBeEnabled({ timeout: 15_000 });
+  await expect(select.locator('option', { hasText: 'fokker_12.scl' }))
+    .toHaveCount(1);
+  await select.selectOption('fokker_12.scl');
+
+  await expect(page.getByTestId('harmonic-tuning-summary'))
+    .toHaveText('Current tuning: fokker_12.scl · 12 notes');
+  await expect(page.locator('#harmonic-experience-lattice canvas')).toBeVisible();
+  await expect(page.getByTestId('harmonic-experience-lattice-error'))
+    .toHaveCount(0);
+});
+
+test('loads a scale from the user library', async ({ page }) => {
+  await openEditor(page);
+  await useCustomRatios(page, { ratios: '1, 5/4, 3/2', period: '2' });
+  await page.getByLabel('Scale name').fill('HX Library Scale');
+  await page.getByRole('button', { name: 'Save to library', exact: true })
+    .click();
+  const dialog = page.locator('[data-wilson-modal]');
+  await dialog.getByLabel('Description', { exact: true })
+    .fill('Library test scale');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await page.goto('/harmonic-experience');
+  await page.getByTestId('harmonic-source-library').click();
+  await expect(page.getByTestId('harmonic-library-count'))
+    .toHaveText('1 matching scale');
+
+  const select = page.getByTestId('harmonic-library-select');
+  await expect(select.locator('option', { hasText: 'HX Library Scale' }))
+    .toHaveCount(1);
+  await select.selectOption({ label: 'HX Library Scale' });
+
+  await expect(page.getByTestId('harmonic-tuning-summary'))
+    .toHaveText('Current tuning: HX Library Scale · 3 notes');
+  await expect(page.locator('#harmonic-experience-lattice canvas')).toBeVisible();
+});
+
+test('starts a drone and trainer and shows the live interval readout', async ({ page }) => {
+  test.setTimeout(45_000);
+  await page.goto('/harmonic-experience');
+  await page.waitForSelector('#harmonic-experience-lattice canvas');
+
+  await page.getByTestId('harmonic-drone-toggle').click();
+  await expect(page.getByTestId('harmonic-drone-toggle')).toHaveText('Stop drone');
+  await expect(page.locator('[role="alert"]')).toHaveCount(0);
+
+  await page.getByTestId('harmonic-drone-add').click();
+  await expect(page.getByTestId('harmonic-drone-pitch-2')).toBeVisible();
+  await page.getByTestId('harmonic-drone-remove-2').click();
+  await expect(page.getByTestId('harmonic-drone-pitch-2')).toHaveCount(0);
+
+  const timbre = page.getByTestId('harmonic-trainer-timbre');
+  await expect(timbre.locator('option'))
+    .toHaveText(['Tuning monitor', 'Sine', 'Sine + octaves']);
+  await timbre.selectOption('sine-octaves');
+
+  await page.getByTestId('harmonic-trainer-toggle').click();
+  await expect(page.getByTestId('harmonic-trainer-toggle'))
+    .toHaveText('Stop trainer');
+  await expect(page.getByTestId('harmonic-trainer-last-note')).toBeVisible();
+  await expect(page.getByTestId('harmonic-trainer-last-interval'))
+    .toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('[role="alert"]')).toHaveCount(0);
+
+  await page.getByTestId('harmonic-stop-all').click();
+  await expect(page.getByTestId('harmonic-drone-toggle'))
+    .toHaveText('Start drone');
+  await expect(page.getByTestId('harmonic-trainer-toggle'))
+    .toHaveText('Start trainer');
+});
+
+test.describe('mobile layout', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('fits the lattice and hides the reference keyboard', async ({ page }) => {
+    await page.goto('/harmonic-experience');
+    await expect(page.locator('#harmonic-experience-lattice canvas')).toBeVisible();
+
+    const latticeBox = await page.getByTestId('harmonic-experience-lattice')
+      .boundingBox();
+    expect(latticeBox.width).toBeGreaterThan(200);
+    expect(latticeBox.width).toBeLessThanOrEqual(390);
+    expect(await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    )).toBe(true);
+
+    await expect(page.getByTestId('harmonic-reference-keyboard')).toBeHidden();
+
+    const headingBox = await page.getByRole('heading', {
+      name: 'Harmonic Experience',
+      exact: true,
+    }).boundingBox();
+    const settingsBox = await page.getByRole('button', {
+      name: 'MIDI settings',
+      exact: true,
+    }).boundingBox();
+    expect(headingBox.y).toBeGreaterThan(settingsBox.y + settingsBox.height);
+  });
+});

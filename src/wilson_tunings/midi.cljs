@@ -11,6 +11,7 @@
 
 (defonce ^:private attached-inputs (atom []))
 (defonce ^:private note-handler (atom nil))
+(defonce ^:private note-handler-override (atom nil))
 
 (defn set-note-handler!
   "Set the callbacks used for incoming MIDI notes.
@@ -21,9 +22,22 @@
   [handler]
   (reset! note-handler handler))
 
+(defn set-note-handler-override!
+  "Temporarily route MIDI notes to a page-specific handler.
+
+  The player keeps its normal handler installed underneath. The override is
+  ignored when nil, and must be cleared by the page that installed it."
+  [handler]
+  (reset! note-handler-override handler))
+
+(defn clear-note-handler-override!
+  []
+  (reset! note-handler-override nil))
+
 (defn- call-note-handler!
   [callback-key & args]
-  (when-let [callback (get @note-handler callback-key)]
+  (when-let [callback (get (or @note-handler-override @note-handler)
+                           callback-key)]
     (apply callback args)))
 
 (defn handle-note-on

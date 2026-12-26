@@ -10,6 +10,7 @@
    [wilson-tunings.design-system-tailwind-themes :as design-system-tailwind-themes]
    [wilson-tunings.editor.core :as editor]
    [wilson-tunings.home :as home]
+   [wilson-tunings.harmonic-experience.core :as harmonic-experience]
    [wilson-tunings.lattice-maker.core :as lattice-maker]
    [wilson-tunings.marwa :as marwa]
    [wilson-tunings.meru-catalog.core :as meru-library]
@@ -122,6 +123,12 @@
    ["/lattice-maker"
     {:name      :routes/lattice-maker
      :view      #'lattice-maker/main
+     :controllers
+     [{:start (fn [_params])
+       :stop  (fn [_params])}]}]
+   ["/harmonic-experience"
+    {:name      :routes/harmonic-experience
+     :view      #'harmonic-experience/main
      :controllers
      [{:start (fn [_params])
        :stop  (fn [_params])}]}]

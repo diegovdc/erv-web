@@ -24,4 +24,6 @@
    [tool-link :routes/midi-test (tr :home.tool.midi-test)]
    [:div {:class "mt-10"}
     [:h2 (tr :home.tools.non-wilsonian)]
+    [tool-link :routes/harmonic-experience
+     (tr :home.tool.harmonic-experience)]
     [tool-link :routes/voice-leading (tr :home.tool.voice-leading)]]])
