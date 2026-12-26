@@ -19,3 +19,94 @@ player.performance,Performance,Rendimiento
 player.synth,Synth (MonoSynth),Sintetizador (MonoSynth)
 player.test-note,Test note,Probar nota
 player.presets,Presets,Preajustes
+synth.controls.description,MonoSynth voice. Oscillator controls are shown according to the selected oscillator type. The filter cutoff is driven by the filter envelope. Signal chain: Synth -> Ping-pong delay -> Reverb.,Voz MonoSynth. Los controles del oscilador se muestran según el tipo de oscilador seleccionado. El corte del filtro se controla con la envolvente de filtro. Cadena de señal: Sintetizador -> Retardo ping-pong -> Reverberación.
+synth.section.voice,Voice,Voz
+synth.section.amplitude-envelope,Amplitude envelope,Envolvente de amplitud
+synth.section.oscillator,Oscillator,Oscilador
+synth.section.filter,Filter,Filtro
+synth.section.filter-envelope,Filter envelope,Envolvente de filtro
+synth.section.ping-pong,Ping-pong delay,Retardo ping-pong
+synth.section.reverb,Reverb,Reverberación
+synth.param.voice.volume,Volume,Volumen
+synth.param.voice.detune,Detune,Desafinación
+synth.param.voice.portamento,Portamento,Portamento
+synth.param.amplitude-envelope.attack,Attack,Ataque
+synth.param.amplitude-envelope.decay,Decay,Decaimiento
+synth.param.amplitude-envelope.sustain,Sustain,Sostenimiento
+synth.param.amplitude-envelope.release,Release,Liberación
+synth.param.amplitude-envelope.attack-curve,Attack curve,Curva de ataque
+synth.param.amplitude-envelope.decay-curve,Decay curve,Curva de decaimiento
+synth.param.amplitude-envelope.release-curve,Release curve,Curva de liberación
+synth.param.oscillator.type,Type,Tipo
+synth.param.oscillator.detune,Detune,Desafinación
+synth.param.oscillator.frequency,Frequency,Frecuencia
+synth.param.oscillator.phase,Phase,Fase
+synth.param.oscillator.partial-count,Partial count,Cantidad de parciales
+synth.param.oscillator.partials,Partials,Parciales
+synth.param.oscillator.harmonicity,Harmonicity,Harmonicidad
+synth.param.oscillator.modulation-index,Modulation index,Índice de modulación
+synth.param.oscillator.modulation-type,Modulation type,Tipo de modulación
+synth.param.oscillator.fat-count,Fat count,Cantidad Fat
+synth.param.oscillator.fat-spread,Fat spread,Dispersión Fat
+synth.param.oscillator.pulse-width,Pulse width,Ancho de pulso
+synth.param.oscillator.modulation-frequency,Modulation frequency,Frecuencia de modulación
+synth.param.filter.type,Type,Tipo
+synth.param.filter.frequency,Frequency,Frecuencia
+synth.param.filter.q,Q,Q
+synth.param.filter.gain,Gain,Ganancia
+synth.param.filter.detune,Detune,Desafinación
+synth.param.filter.rolloff,Rolloff,Pendiente
+synth.param.filter-envelope.attack,Attack,Ataque
+synth.param.filter-envelope.decay,Decay,Decaimiento
+synth.param.filter-envelope.sustain,Sustain,Sostenimiento
+synth.param.filter-envelope.release,Release,Liberación
+synth.param.filter-envelope.base-frequency,Base frequency,Frecuencia base
+synth.param.filter-envelope.octaves,Octaves,Octavas
+synth.param.filter-envelope.exponent,Exponent,Exponente
+synth.param.filter-envelope.attack-curve,Attack curve,Curva de ataque
+synth.param.filter-envelope.decay-curve,Decay curve,Curva de decaimiento
+synth.param.filter-envelope.release-curve,Release curve,Curva de liberación
+synth.param.ping-pong.delay-time,Delay time,Tiempo de retardo
+synth.param.ping-pong.feedback,Feedback,Retroalimentación
+synth.param.ping-pong.dry-wet,Dry/wet,Seco/húmedo
+synth.param.reverb.decay,Decay,Decaimiento
+synth.param.reverb.pre-delay,Pre-delay,Pre-retardo
+synth.param.reverb.dry-wet,Dry/wet,Seco/húmedo
+synth.preset.tag.pluck,Pluck,Punteado
+synth.preset.tag.pad,Pad,Pad
+synth.preset.tag.lead,Lead,Principal
+synth.preset.tag.bass,Bass,Bajo
+synth.preset.tag.keys,Keys,Teclados
+synth.preset.tag.organ,Organ,Órgano
+synth.preset.tag.bell,Bell,Campana
+synth.preset.tag.brass,Brass,Metales
+synth.preset.tag.strings,Strings,Cuerdas
+synth.preset.tag.drone,Drone,Drone
+synth.preset.tag.percussive,Percussive,Percusivo
+synth.preset.tag.fx,FX,FX
+synth.presets.save-current,Save current synth,Guardar sintetizador actual
+synth.presets.save,Save preset,Guardar preajuste
+synth.presets.name-label,Name:,Nombre:
+synth.presets.name-placeholder,Preset name,Nombre del preajuste
+synth.presets.tags-label,Tags:,Etiquetas:
+synth.presets.tags-fixed,Tags are fixed for now.,Las etiquetas son fijas por ahora.
+synth.presets.cancel,Cancel,Cancelar
+synth.presets.load,Load,Cargar
+synth.presets.unlink,Unlink,Desvincular
+synth.presets.delete,Delete,Eliminar
+synth.presets.delete-confirm,"Delete preset ""{name}""? This also removes all its formula links.","¿Eliminar el preajuste ""{name}""? También se eliminarán todos sus vínculos a fórmulas."
+synth.presets.none,No presets saved yet.,Aún no hay preajustes guardados.
+synth.presets.formula,Formula: {formula},Fórmula: {formula}
+synth.presets.unlinked,Unlinked presets,Preajustes sin vínculo
+synth.presets.description,Presets are stored as plain data in this browser's local storage. No data leaves the app.,Los preajustes se guardan como datos simples en el almacenamiento local de este navegador. Ningún dato sale de la aplicación.
+synth.presets.saved,Saved presets,Preajustes guardados
+synth.presets.download,Download presets,Descargar preajustes
+synth.presets.upload,Upload presets,Subir preajustes
+synth.presets.reading,Reading preset file...,Leyendo el archivo de preajustes...
+synth.presets.imported.one,"Imported 1 preset ({added} new, {updated} updated).","Se importó 1 preajuste (nuevos: {added}, actualizados: {updated})."
+synth.presets.imported.many,"Imported {imported} presets ({added} new, {updated} updated).","Se importaron {imported} preajustes (nuevos: {added}, actualizados: {updated})."
+synth.presets.error.edn-map,Preset file must contain an EDN map.,El archivo de preajustes debe contener un mapa EDN.
+synth.presets.error.version,Unsupported preset file version. Expected :preset/version 1.,Versión de archivo de preajustes no compatible. Se esperaba :preset/version 1.
+synth.presets.error.collection,Preset file does not contain a :presets collection.,El archivo de preajustes no contiene una colección :presets.
+synth.presets.error.no-valid,No valid presets found.,No se encontraron preajustes válidos.
+synth.presets.error.read-file,Could not read the selected file.,No se pudo leer el archivo seleccionado.

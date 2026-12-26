@@ -5,7 +5,8 @@
    [clojure.edn :as edn]
    [clojure.string :as str]
    [goog.crypt.base64 :as base64]
-   [reagent.core :as r]))
+   [reagent.core :as r]
+   [wilson-tunings.i18n :refer [tr]]))
 
 (def default-effect-settings
   {:pingPong {:delayTime 0.25
@@ -327,13 +328,13 @@
           presets-data (:presets data)]
       (cond
         (not (map? data))
-        {:error "Preset file must contain an EDN map."}
+        {:error (tr :synth.presets.error.edn-map)}
 
         (not= 1 version)
-        {:error "Unsupported preset file version. Expected :preset/version 1."}
+        {:error (tr :synth.presets.error.version)}
 
         (not (or (map? presets-data) (sequential? presets-data)))
-        {:error "Preset file does not contain a :presets collection."}
+        {:error (tr :synth.presets.error.collection)}
 
         :else
         (let [entries (if (map? presets-data)
@@ -359,7 +360,7 @@
                             vec)
               imported-by-id (presets-by-id imported)]
           (if (empty? imported-by-id)
-            {:error "No valid presets found."}
+            {:error (tr :synth.presets.error.no-valid)}
             (let [imported (vals imported-by-id)
                   old-ids (set (map :id @presets))
                   updated (count (filter #(contains? old-ids (:id %)) imported))
@@ -389,7 +390,7 @@
               (on-success (.-result reader))))
       (set! (.-onerror reader)
             (fn [_]
-              (on-error "Could not read the selected file.")))
+              (on-error (tr :synth.presets.error.read-file))))
       (.readAsText reader file))
     (catch :default error
       (on-error (or (.-message error) (str error))))))
@@ -723,119 +724,130 @@
   ["sine" "triangle" "sawtooth" "square"])
 
 (def voice-params
-  [{:path [:volume] :label "Volume"
+  [{:path [:volume] :label :synth.param.voice.volume
     :type :range :min -60 :max 6 :step 1 :unit " dB"}
-   {:path [:detune] :label "Detune"
+   {:path [:detune] :label :synth.param.voice.detune
     :type :range :min -2400 :max 2400 :step 1 :unit " cents"}
-   {:path [:portamento] :label "Portamento"
+   {:path [:portamento] :label :synth.param.voice.portamento
     :type :range :min 0 :max 1 :step 0.001 :unit " s"}])
 
 (def amplitude-envelope-params
-  [{:path [:envelope :attack] :label "Attack"
+  [{:path [:envelope :attack] :label :synth.param.amplitude-envelope.attack
     :type :range :min 0 :max 2 :step 0.001 :unit " s"}
-   {:path [:envelope :decay] :label "Decay"
+   {:path [:envelope :decay] :label :synth.param.amplitude-envelope.decay
     :type :range :min 0 :max 2 :step 0.001 :unit " s"}
-   {:path [:envelope :sustain] :label "Sustain"
+   {:path [:envelope :sustain] :label :synth.param.amplitude-envelope.sustain
     :type :range :min 0 :max 1 :step 0.001 :unit ""}
-   {:path [:envelope :release] :label "Release"
+   {:path [:envelope :release] :label :synth.param.amplitude-envelope.release
     :type :range :min 0 :max 3 :step 0.001 :unit " s"}
-   {:path [:envelope :attackCurve] :label "Attack curve"
+   {:path [:envelope :attackCurve]
+    :label :synth.param.amplitude-envelope.attack-curve
     :type :select :options envelope-curves :parse :string}
-   {:path [:envelope :decayCurve] :label "Decay curve"
+   {:path [:envelope :decayCurve]
+    :label :synth.param.amplitude-envelope.decay-curve
     :type :select :options decay-curves :parse :string}
-   {:path [:envelope :releaseCurve] :label "Release curve"
+   {:path [:envelope :releaseCurve]
+    :label :synth.param.amplitude-envelope.release-curve
     :type :select :options envelope-curves :parse :string}])
 
 (def oscillator-params
-  [{:path [:oscillator :type] :label "Type"
+  [{:path [:oscillator :type] :label :synth.param.oscillator.type
     :type :select :options oscillator-types :parse :string}
-   {:path [:oscillator :detune] :label "Detune"
+   {:path [:oscillator :detune] :label :synth.param.oscillator.detune
     :type :range :min -2400 :max 2400 :step 1 :unit " cents"}
-   {:path [:oscillator :frequency] :label "Frequency"
+   {:path [:oscillator :frequency] :label :synth.param.oscillator.frequency
     :type :number :min 20 :max 20000 :step 1 :unit " Hz"}
-   {:path [:oscillator :phase] :label "Phase"
+   {:path [:oscillator :phase] :label :synth.param.oscillator.phase
     :type :range :min 0 :max 360 :step 1 :unit " deg"}
-   {:path [:oscillator :partialCount] :label "Partial count"
+   {:path [:oscillator :partialCount]
+    :label :synth.param.oscillator.partial-count
     :type :number :min 0 :max 64 :step 1 :unit "" :parse :int}
-   {:path [:oscillator :partials] :label "Partials"
+   {:path [:oscillator :partials] :label :synth.param.oscillator.partials
     :type :numbers}
-   {:path [:oscillator :harmonicity] :label "Harmonicity"
+   {:path [:oscillator :harmonicity] :label :synth.param.oscillator.harmonicity
     :type :number :min 0.01 :max 20 :step 0.01 :unit ""}
-   {:path [:oscillator :modulationIndex] :label "Modulation index"
+   {:path [:oscillator :modulationIndex]
+    :label :synth.param.oscillator.modulation-index
     :type :number :min 0 :max 100 :step 0.1 :unit ""}
-   {:path [:oscillator :modulationType] :label "Modulation type"
+   {:path [:oscillator :modulationType]
+    :label :synth.param.oscillator.modulation-type
     :type :select :options modulation-types :parse :string}
-   {:path [:oscillator :count] :label "Fat count"
+   {:path [:oscillator :count] :label :synth.param.oscillator.fat-count
     :type :number :min 1 :max 8 :step 1 :unit "" :parse :int}
-   {:path [:oscillator :spread] :label "Fat spread"
+   {:path [:oscillator :spread] :label :synth.param.oscillator.fat-spread
     :type :number :min 0 :max 1000 :step 1 :unit " cents"}
-   {:path [:oscillator :width] :label "Pulse width"
+   {:path [:oscillator :width] :label :synth.param.oscillator.pulse-width
     :type :range :min -1 :max 1 :step 0.01 :unit ""}
-   {:path [:oscillator :modulationFrequency] :label "Modulation frequency"
+   {:path [:oscillator :modulationFrequency]
+    :label :synth.param.oscillator.modulation-frequency
     :type :number :min 0.01 :max 100 :step 0.01 :unit " Hz"}])
 
 (def filter-params
-  [{:path [:filter :type] :label "Type"
+  [{:path [:filter :type] :label :synth.param.filter.type
     :type :select :options filter-types :parse :string}
-   {:path [:filter :frequency] :label "Frequency"
+   {:path [:filter :frequency] :label :synth.param.filter.frequency
     :type :number :min 20 :max 20000 :step 1 :unit " Hz"}
-   {:path [:filter :Q] :label "Q"
+   {:path [:filter :Q] :label :synth.param.filter.q
     :type :number :min 0 :max 50 :step 0.1 :unit ""}
-   {:path [:filter :gain] :label "Gain"
+   {:path [:filter :gain] :label :synth.param.filter.gain
     :type :number :min -40 :max 40 :step 0.1 :unit " dB"}
-   {:path [:filter :detune] :label "Detune"
+   {:path [:filter :detune] :label :synth.param.filter.detune
     :type :number :min -2400 :max 2400 :step 1 :unit " cents"}
-   {:path [:filter :rolloff] :label "Rolloff"
+   {:path [:filter :rolloff] :label :synth.param.filter.rolloff
     :type :select :options filter-rolloffs :parse :int}])
 
 (def filter-envelope-params
-  [{:path [:filterEnvelope :attack] :label "Attack"
+  [{:path [:filterEnvelope :attack] :label :synth.param.filter-envelope.attack
     :type :range :min 0 :max 2 :step 0.001 :unit " s"}
-   {:path [:filterEnvelope :decay] :label "Decay"
+   {:path [:filterEnvelope :decay] :label :synth.param.filter-envelope.decay
     :type :range :min 0 :max 2 :step 0.001 :unit " s"}
-   {:path [:filterEnvelope :sustain] :label "Sustain"
+   {:path [:filterEnvelope :sustain] :label :synth.param.filter-envelope.sustain
     :type :range :min 0 :max 1 :step 0.001 :unit ""}
-   {:path [:filterEnvelope :release] :label "Release"
+   {:path [:filterEnvelope :release] :label :synth.param.filter-envelope.release
     :type :range :min 0 :max 4 :step 0.001 :unit " s"}
-   {:path [:filterEnvelope :baseFrequency] :label "Base frequency"
+   {:path [:filterEnvelope :baseFrequency]
+    :label :synth.param.filter-envelope.base-frequency
     :type :number :min 20 :max 20000 :step 1 :unit " Hz"}
-   {:path [:filterEnvelope :octaves] :label "Octaves"
+   {:path [:filterEnvelope :octaves] :label :synth.param.filter-envelope.octaves
     :type :number :min 0 :max 10 :step 0.1 :unit ""}
-   {:path [:filterEnvelope :exponent] :label "Exponent"
+   {:path [:filterEnvelope :exponent] :label :synth.param.filter-envelope.exponent
     :type :number :min 0.1 :max 10 :step 0.1 :unit ""}
-   {:path [:filterEnvelope :attackCurve] :label "Attack curve"
+   {:path [:filterEnvelope :attackCurve]
+    :label :synth.param.filter-envelope.attack-curve
     :type :select :options envelope-curves :parse :string}
-   {:path [:filterEnvelope :decayCurve] :label "Decay curve"
+   {:path [:filterEnvelope :decayCurve]
+    :label :synth.param.filter-envelope.decay-curve
     :type :select :options decay-curves :parse :string}
-   {:path [:filterEnvelope :releaseCurve] :label "Release curve"
+   {:path [:filterEnvelope :releaseCurve]
+    :label :synth.param.filter-envelope.release-curve
     :type :select :options envelope-curves :parse :string}])
 
 (def ping-pong-params
-  [{:path [:pingPong :delayTime] :label "Delay time"
+  [{:path [:pingPong :delayTime] :label :synth.param.ping-pong.delay-time
     :type :range :min 0.01 :max 1 :step 0.01 :unit " s"}
-   {:path [:pingPong :feedback] :label "Feedback"
+   {:path [:pingPong :feedback] :label :synth.param.ping-pong.feedback
     :type :range :min 0 :max 0.95 :step 0.01 :unit ""}
-   {:path [:pingPong :wet] :label "Dry/wet"
+   {:path [:pingPong :wet] :label :synth.param.ping-pong.dry-wet
     :type :range :min 0 :max 1 :step 0.01 :unit ""}])
 
 (def reverb-params
-  [{:path [:reverb :decay] :label "Decay"
+  [{:path [:reverb :decay] :label :synth.param.reverb.decay
     :type :range :min 0.1 :max 10 :step 0.1 :unit " s"}
-   {:path [:reverb :preDelay] :label "Pre-delay"
+   {:path [:reverb :preDelay] :label :synth.param.reverb.pre-delay
     :type :range :min 0 :max 0.5 :step 0.001 :unit " s"}
-   {:path [:reverb :wet] :label "Dry/wet"
+   {:path [:reverb :wet] :label :synth.param.reverb.dry-wet
     :type :range :min 0 :max 1 :step 0.01 :unit ""}])
 
 (def parameter-sections
-  [{:id :voice :title "Voice" :controls voice-params}
-   {:id :amplitude-envelope :title "Amplitude envelope"
+  [{:id :voice :title :synth.section.voice :controls voice-params}
+   {:id :amplitude-envelope :title :synth.section.amplitude-envelope
     :controls amplitude-envelope-params}
-   {:id :oscillator :title "Oscillator" :controls oscillator-params}
-   {:id :filter :title "Filter" :controls filter-params}
-   {:id :filter-envelope :title "Filter envelope"
+   {:id :oscillator :title :synth.section.oscillator :controls oscillator-params}
+   {:id :filter :title :synth.section.filter :controls filter-params}
+   {:id :filter-envelope :title :synth.section.filter-envelope
     :controls filter-envelope-params}
-   {:id :ping-pong :title "Ping-pong delay" :controls ping-pong-params}
-   {:id :reverb :title "Reverb" :controls reverb-params}])
+   {:id :ping-pong :title :synth.section.ping-pong :controls ping-pong-params}
+   {:id :reverb :title :synth.section.reverb :controls reverb-params}])
 
 (defn parse-spec-value
   [spec raw-value]
@@ -872,7 +884,7 @@
                     (set-param! spec (.. event -target -value)))]
     [:label {:style {:display "block"
                      :margin-bottom 6}}
-     (str label ": ")
+     (str (tr label) ": ")
      (case type
        :range [:span
                [:input {:type "range"
@@ -905,7 +917,7 @@
 (defn parameter-section
   [{:keys [title controls]}]
   [:div {:style {:margin-bottom 20}}
-   [:h3 title]
+   [:h3 (tr title)]
    (for [control controls]
      ^{:key (pr-str (:path control))}
      [param-input control])])
@@ -920,7 +932,7 @@
                       (second (:path control))))
          oscillator-params)]
     [:div
-     [:p "MonoSynth voice. Oscillator controls are shown according to the selected oscillator type. The filter cutoff is driven by the filter envelope. Signal chain: Synth -> Ping-pong delay -> Reverb."]
+     [:p (tr :synth.controls.description)]
      (for [{:keys [id title] :as section} parameter-sections]
        ^{:key title}
        [parameter-section
@@ -929,10 +941,24 @@
           section)])]))
 
 
+(def preset-tag-label-ids
+  {"pluck" :synth.preset.tag.pluck
+   "pad" :synth.preset.tag.pad
+   "lead" :synth.preset.tag.lead
+   "bass" :synth.preset.tag.bass
+   "keys" :synth.preset.tag.keys
+   "organ" :synth.preset.tag.organ
+   "bell" :synth.preset.tag.bell
+   "brass" :synth.preset.tag.brass
+   "strings" :synth.preset.tag.strings
+   "drone" :synth.preset.tag.drone
+   "percussive" :synth.preset.tag.percussive
+   "fx" :synth.preset.tag.fx})
+
 (defn preset-tag-label
   [tag]
-  (case tag
-    "fx" "FX"
+  (if-let [label-id (get preset-tag-label-ids tag)]
+    (tr label-id)
     (str/capitalize tag)))
 
 (defn preset-tag-input
@@ -958,21 +984,22 @@
     :or {default-name ""}}]
   (let [name (r/atom default-name)
         tags (r/atom #{})]
-    (fn [{:keys [submit-label on-submit on-cancel]
-          :or {submit-label "Save preset"}}]
-      (let [trimmed (str/trim @name)]
+    (fn [{:keys [submit-label on-submit on-cancel]}]
+      (let [trimmed (str/trim @name)
+            submit-label (or submit-label (tr :synth.presets.save))]
         [:div {:style {:margin-bottom 10}}
          [:label {:style {:display "block"
                           :margin-bottom 6}}
-          "Name: "
+          (str (tr :synth.presets.name-label) " ")
           [:input {:type "text"
                    :value @name
-                   :placeholder "Preset name"
+                   :placeholder (tr :synth.presets.name-placeholder)
                    :style {:width "100%"
                            :box-sizing "border-box"}
                    :on-change (fn [event]
                                 (reset! name (.. event -target -value))) :class "ui-input w-auto"}]]
-         [:div {:style {:font-size "var(--text-xs)"}} "Tags:"]
+         [:div {:style {:font-size "var(--text-xs)"}}
+          (tr :synth.presets.tags-label)]
          [preset-tag-input
           {:selected @tags
            :on-change (fn [tag checked?]
@@ -980,7 +1007,7 @@
          [:div {:style {:font-size "var(--text-2xs)"
                         :color "var(--color-ink-muted)"
                         :margin-bottom 8}}
-          "Tags are fixed for now."]
+          (tr :synth.presets.tags-fixed)]
          [:div {:style {:display "flex"
                         :gap 8}}
           [:button {:type "button"
@@ -995,7 +1022,7 @@
           (when on-cancel
             [:button {:type "button"
                       :on-click (fn [_] (on-cancel)) :class "ui-button"}
-             "Cancel"])]]))))
+             (tr :synth.presets.cancel)])]]))))
 
 (defn preset-row
   [{:keys [preset formula allow-delete? allow-unlink?]}]
@@ -1027,22 +1054,22 @@
                 :on-click (fn [event]
                             (.stopPropagation event)
                             (load-preset! (:id preset))) :class "ui-button"}
-       "Load"]
+       (tr :synth.presets.load)]
       (when (and formula allow-unlink?)
         [:button {:type "button"
                   :on-click (fn [event]
                               (.stopPropagation event)
                               (unlink-preset-from-formula! (:id preset) formula)) :class "ui-button"}
-         "Unlink"])
+         (tr :synth.presets.unlink)])
       (when allow-delete?
         [:button {:type "button"
                   :on-click (fn [event]
                               (.stopPropagation event)
                               (when (js/confirm
-                                     (str "Delete preset \"" (:name preset)
-                                          "\"? This also removes all its formula links."))
+                                     (tr :synth.presets.delete-confirm
+                                         {:name (:name preset)}))
                                 (delete-preset! (:id preset)))) :class "ui-button"}
-         "Delete"])]]))
+         (tr :synth.presets.delete)])]]))
 
 (defn preset-browser
   []
@@ -1051,7 +1078,7 @@
         unlinked (filterv #(empty? (:formulas %)) all)]
     (if (empty? all)
       [:p {:style {:font-size "var(--text-xs)" :color "var(--color-ink-muted)"}}
-       "No presets saved yet."]
+       (tr :synth.presets.none)]
       [:div
        (for [formula formulas]
          ^{:key formula}
@@ -1059,7 +1086,7 @@
           [:h4 {:style {:margin "0 0 4px"
                         :font-size "var(--text-sm)"
                         :color "var(--color-accent)"}}
-           (str "Formula: " formula)]
+           (tr :synth.presets.formula {:formula formula})]
           (for [preset (filterv #(some #{formula} (:formulas %)) all)]
             ^{:key (:id preset)}
             [preset-row {:preset preset
@@ -1069,7 +1096,7 @@
        (when (seq unlinked)
          [:section {:style {:margin-bottom 14}}
           [:h4 {:style {:margin "0 0 4px" :font-size "var(--text-sm)"}}
-           "Unlinked presets"]
+           (tr :synth.presets.unlinked)]
           (for [preset unlinked]
             ^{:key (:id preset)}
             [preset-row {:preset preset
@@ -1089,7 +1116,7 @@
                 (when file
                   (reset! transfer-status
                           {:type :info
-                           :message "Reading preset file..."})
+                           :message (tr :synth.presets.reading)})
                   (read-preset-file!
                    file
                    (fn [text]
@@ -1100,14 +1127,12 @@
                                   :message (:error result)}
                                  {:type :success
                                   :message
-                                  (str "Imported " (:imported result)
-                                       " preset"
-                                       (when (not= 1 (:imported result)) "s")
-                                       (when (or (pos? (:added result))
-                                                 (pos? (:updated result)))
-                                         (str " (" (:added result) " new, "
-                                              (:updated result) " updated)"))
-                                       ".")}))))
+                                  (tr (if (= 1 (:imported result))
+                                        :synth.presets.imported.one
+                                        :synth.presets.imported.many)
+                                      {:imported (:imported result)
+                                       :added (:added result)
+                                       :updated (:updated result)})}))))
                    (fn [error]
                      (reset! transfer-status
                              {:type :error :message error}))))))]
@@ -1118,7 +1143,7 @@
                         :flex-wrap "wrap"}}
           [:button {:type "button"
                     :on-click (fn [_] (download-presets!)) :class "ui-button"}
-           "Download presets"]
+           (tr :synth.presets.download)]
           [:label {:style {:display "inline-block"
                            :cursor "pointer"
                            :padding "2px 6px"
@@ -1126,7 +1151,7 @@
                            :border-radius 2
                            :background "var(--color-surface-muted)"
                            :font-size "var(--text-xs)"}}
-           "Upload presets"
+           (tr :synth.presets.upload)
            [:input {:type "file"
                     :accept ".edn"
                     :style {:display "none"}
@@ -1142,14 +1167,13 @@
 (defn preset-management
   []
   [:div
-   [:h3 "Save current synth"]
+   [:h3 (tr :synth.presets.save-current)]
    [preset-details-form
     {:default-name (default-preset-name)
-     :submit-label "Save preset"
      :on-submit (fn [{:keys [name tags]}]
                   (save-preset! name tags))}]
    [:p {:style {:font-size "var(--text-xs)" :color "var(--color-ink-muted)"}}
-    "Presets are stored as plain data in this browser's local storage. No data leaves the app."]
+    (tr :synth.presets.description)]
    [preset-transfer-controls]
-   [:h3 "Saved presets"]
+   [:h3 (tr :synth.presets.saved)]
    [preset-browser]])

@@ -28,6 +28,14 @@ test('Spanish override applies, persists, and is removed from the query string',
     name: 'Activar MIDI',
     exact: true,
   })).toBeVisible();
+  await expect(modal.getByRole('heading', {
+    name: 'Filtro',
+    exact: true,
+  })).toBeVisible();
+  await expect(modal.getByRole('button', {
+    name: 'Guardar preajuste',
+    exact: true,
+  })).toBeVisible();
   await modal.getByRole('button', {
     name: 'Cerrar diálogo',
     exact: true,
