@@ -5,7 +5,7 @@
    [erv.utils.exact :as exact]
    [wilson-tunings.editor.model :as model]
    [wilson-tunings.editor.transform :as transform]
-   [wilson-tunings.utils :refer [format]]))
+   [wilson-tunings.i18n :refer [tr]]))
 
 (defn has-period-note?
   [scale-data]
@@ -99,12 +99,12 @@
   [scale-data format]
   (cond
     (not (has-period-note? scale-data))
-    "This scale has no 1/1 (period) note. Normalize the scale first."
+    (tr :editor.export.warning.no-period)
 
     (and (= format :scl-kbm)
          (not (has-period-note?
                (export-target-scale-data scale-data format))))
-    "The supertuning has no 1/1 (period) note. Normalize the scale first."
+    (tr :editor.export.warning.no-supertuning-period)
 
     :else nil))
 
@@ -115,12 +115,12 @@
         degrees (model/parse-degree-list (:kbm-degrees export-data))
         supertuning-size (count (transform/supertuning-notes scale-data))]
     (cond
-      (nil? middle-note) "Enter a MIDI note number from 0 to 127."
-      (> middle-note 127) "Enter a MIDI note number from 0 to 127."
-      (nil? frequency) "Enter a positive reference frequency in Hz."
-      (nil? degrees) "Enter one or more mapping degrees."
+      (nil? middle-note) (tr :editor.export.error.midi-note)
+      (> middle-note 127) (tr :editor.export.error.midi-note)
+      (nil? frequency) (tr :editor.export.error.frequency)
+      (nil? degrees) (tr :editor.export.error.mapping-degrees)
       (some #(>= % supertuning-size) degrees)
-      (format "Mapping degrees must be less than %d." supertuning-size)
+      (tr :editor.export.error.degree-out-of-range {:size supertuning-size})
       :else {:middle-note middle-note
              :frequency frequency
              :degrees degrees})))

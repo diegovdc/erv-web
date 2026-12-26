@@ -351,3 +351,71 @@ editor.generator.generate-cps,Generate CPS,Generar CPS
 editor.generator.cps-hint,"Enter factors, a set size, and a period, then press Generate CPS.","Introduce factores, un tamaño de conjunto y un periodo; después pulsa Generar CPS."
 editor.generator.edo-preview,{divisions}-EDO · {period}c preview,{divisions}-EDO · {period}c vista previa
 editor.generator.ratio-set,Ratio set {index},Conjunto de razones {index}
+editor.error.edo-invalid,"Enter a whole number of divisions, 2 or greater, and a period in cents greater than 0.","Introduce un número entero de divisiones, 2 o más, y un periodo en cents mayor que 0."
+editor.error.ratio-mos-none,No ratio MOS scales found for those inputs.,No se encontraron escalas Ratio MOS para esos datos.
+editor.error.ratio-mos-generate,Could not generate ratio MOS scales: {error},No se pudieron generar las escalas Ratio MOS: {error}
+editor.error.ratio-mos-invalid,Enter a generator ratio greater than 1 and a period greater than 1.,Introduce una razón de generador mayor que 1 y un periodo mayor que 1.
+editor.error.ratios-invalid,"Enter one or more positive ratios, separated by commas or spaces.","Introduce una o más razones positivas, separadas por comas o espacios."
+editor.error.period-invalid,Enter a period greater than 1.,Introduce un periodo mayor que 1.
+editor.error.custom-generate,Could not generate custom ratios: {error},No se pudieron generar las razones personalizadas: {error}
+editor.error.triad-invalid,"Enter three positive triad ratios, separated by commas or spaces.","Introduce tres razones de tríada positivas, separadas por comas o espacios."
+editor.error.triad-count,Enter exactly three triad ratios.,Introduce exactamente tres razones de tríada.
+editor.error.tritriadic-generate,Could not generate a tritriadic scale: {error},No se pudo generar una escala tritriádica: {error}
+editor.error.cross-set-invalid,Enter one or more positive ratios for each ratio set.,Introduce una o más razones positivas para cada conjunto de razones.
+editor.error.cross-set-generate,Could not generate a cross-set scale: {error},No se pudo generar una escala de conjuntos cruzados: {error}
+editor.error.factors-invalid,"Enter one or more positive factors, separated by commas or spaces.","Introduce uno o más factores positivos, separados por comas o espacios."
+editor.error.diamond-generate,Could not generate a diamond scale: {error},No se pudo generar una escala Diamante: {error}
+editor.error.cps-invalid,"Enter factors, a positive set size, and a period greater than 1.","Introduce factores, un tamaño de conjunto positivo y un periodo mayor que 1."
+editor.error.select-pattern,Select a pattern for the chosen workflow.,Selecciona un patrón para el flujo de trabajo elegido.
+editor.error.add-notes-invalid,Enter one or more positive notes as ratios/floats or cents like 700c.,"Introduce una o más notas positivas como razones, decimales o cents, por ejemplo 700c."
+editor.error.degrees-invalid,"Enter one or more degree numbers, separated by commas or spaces.","Introduce uno o más números de grado, separados por comas o espacios."
+editor.error.degree-out-of-range,Degree numbers must be less than {size}.,Los números de grado deben ser menores que {size}.
+editor.error.select-degrees-empty,The selected degrees leave no notes.,Los grados seleccionados no dejan notas.
+editor.error.remove-degrees-empty,Removing those degrees leaves no notes.,Eliminar esos grados no deja notas.
+editor.error.normalize-invalid,Select a note or enter a positive custom ratio or cents value.,Selecciona una nota o introduce una razón personalizada positiva o un valor en cents.
+editor.error.unknown-transform,Unknown transformation type.,Tipo de transformación desconocido.
+editor.error.transformation-not-found,Transformation step not found.,No se encontró el paso de transformación.
+editor.error.previous-no-scale,The previous step has no scale.,El paso anterior no tiene escala.
+editor.error.previous-no-notes,The previous step has no notes.,El paso anterior no tiene notas.
+editor.error.transformation-failed,Transformation failed.,La transformación falló.
+editor.error.transformation-failed-detail,Transformation failed: {error},La transformación falló: {error}
+editor.confirm.apply-step.one,Applying this step changes the scale size and will remove 1 downstream transformation step. Continue?,Aplicar este paso cambia el tamaño de la escala y eliminará 1 paso de transformación posterior. ¿Continuar?
+editor.confirm.apply-step.many,Applying this step changes the scale size and will remove {count} downstream transformation steps. Continue?,Aplicar este paso cambia el tamaño de la escala y eliminará {count} pasos de transformación posteriores. ¿Continuar?
+editor.confirm.remove-step.one,Removing this transformation will also remove 1 downstream transformation step. Continue?,Quitar esta transformación también eliminará 1 paso de transformación posterior. ¿Continuar?
+editor.confirm.remove-step.many,Removing this transformation will also remove {count} downstream transformation steps. Continue?,Quitar esta transformación también eliminará {count} pasos de transformación posteriores. ¿Continuar?
+editor.confirm.generator.one,Changing the tuning generator to a different scale size will remove 1 transformation step. Continue?,Cambiar el generador de afinación a un tamaño de escala diferente eliminará 1 paso de transformación. ¿Continuar?
+editor.confirm.generator.many,Changing the tuning generator to a different scale size will remove {count} transformation steps. Continue?,Cambiar el generador de afinación a un tamaño de escala diferente eliminará {count} pasos de transformación. ¿Continuar?
+editor.export.warning.no-period,This scale has no 1/1 (period) note. Normalize the scale first.,Esta escala no tiene una nota 1/1 (periodo). Normaliza la escala primero.
+editor.export.warning.no-supertuning-period,The supertuning has no 1/1 (period) note. Normalize the scale first.,La superafinación no tiene una nota 1/1 (periodo). Normaliza la escala primero.
+editor.export.error.midi-note,Enter a MIDI note number from 0 to 127.,Introduce un número de nota MIDI del 0 al 127.
+editor.export.error.frequency,Enter a positive reference frequency in Hz.,Introduce una frecuencia de referencia positiva en Hz.
+editor.export.error.mapping-degrees,Enter one or more mapping degrees.,Introduce uno o más grados de mapeo.
+editor.export.error.degree-out-of-range,Mapping degrees must be less than {size}.,Los grados de mapeo deben ser menores que {size}.
+editor.export.failed,Export failed: {error},La exportación falló: {error}
+editor.summary.edo,EDO {divisions} · period {period}c · {count} notes,EDO {divisions} · periodo {period}c · {count} notas
+editor.summary.ratio-mos,Ratio MOS {generator} · period {period} · {label},Ratio MOS {generator} · periodo {period} · {label}
+editor.summary.custom-ratios,Custom (ratios->scale) {ratios} · period {period} · {count} notes,Personalizado (ratios->scale) {ratios} · periodo {period} · {count} notas
+editor.summary.tritriadic,Tritriadic {ratios} · period {period} · {count} notes,Tritriádico {ratios} · periodo {period} · {count} notas
+editor.summary.cross-set,Cross-set {sets} sets · period {period} · {count} notes,Conjuntos cruzados: {sets} conjuntos · periodo {period} · {count} notas
+editor.summary.diamond,Diamond {factors} · period {period} · {count} notes,Diamante {factors} · periodo {period} · {count} notas
+editor.summary.meru,Meru {formula} · ring {ring} · {count} notes,Meru {formula} · anillo {ring} · {count} notas
+editor.summary.meru-seed,Meru {formula} · ring {ring} · seed [{seed}] index {seed-index} · {count} notes,Meru {formula} · anillo {ring} · semilla [{seed}] índice {seed-index} · {count} notas
+editor.library.export.status.empty,No saved scales were exported.,No se exportó ninguna escala.
+editor.library.export.status.edn.one,Exported 1 scale as EDN.,Se exportó 1 escala como EDN.
+editor.library.export.status.edn.many,Exported {count} scales as EDN.,Se exportaron {count} escalas como EDN.
+editor.library.export.status.json.one,Exported 1 scale as JSON.,Se exportó 1 escala como JSON.
+editor.library.export.status.json.many,Exported {count} scales as JSON.,Se exportaron {count} escalas como JSON.
+editor.library.export.status.zip-none,No saved scales could be exported as .scl + .kbm. Include a 1/1 note and mapping degrees.,No se pudieron exportar las escalas guardadas como .scl + .kbm. Incluye una nota 1/1 y grados de mapeo.
+editor.library.export.status.zip.one,Exported 1 scale as .scl + .kbm.,Se exportó 1 escala como .scl + .kbm.
+editor.library.export.status.zip.many,Exported {count} scales as .scl + .kbm.,Se exportaron {count} escalas como .scl + .kbm.
+editor.library.export.status.zip.one-skipped-one,Exported 1 scale as .scl + .kbm. Skipped 1 scale.,Se exportó 1 escala como .scl + .kbm. Se omitió 1 escala.
+editor.library.export.status.zip.one-skipped-many,Exported 1 scale as .scl + .kbm. Skipped {skipped} scales.,Se exportó 1 escala como .scl + .kbm. Se omitieron {skipped} escalas.
+editor.library.export.status.zip.many-skipped-one,Exported {count} scales as .scl + .kbm. Skipped 1 scale.,Se exportaron {count} escalas como .scl + .kbm. Se omitió 1 escala.
+editor.library.export.status.zip.many-skipped-many,Exported {count} scales as .scl + .kbm. Skipped {skipped} scales.,Se exportaron {count} escalas como .scl + .kbm. Se omitieron {skipped} escalas.
+editor.error.scale-name-required,Enter a scale name before saving.,Introduce un nombre de escala antes de guardar.
+editor.error.session-name-required,Enter a session name before saving.,Introduce un nombre de sesión antes de guardar.
+editor.error.add-normalization-after-step,Apply the current transformation step before adding normalization.,Aplica el paso de transformación actual antes de añadir una normalización.
+editor.error.scale-name-share,Enter a scale name before sharing.,Introduce un nombre de escala antes de compartir.
+editor.error.session-or-scale-name-share,Enter a session or scale name before sharing.,Introduce un nombre de sesión o de escala antes de compartir.
+editor.share.error.no-shortcode,The share service did not return a shortcode.,El servicio para compartir no devolvió un código corto.
+editor.share.error.generate,Could not generate a share link.,No se pudo generar un enlace para compartir.

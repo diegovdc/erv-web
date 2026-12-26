@@ -13,10 +13,10 @@
    [erv.utils.scale :as scale-utils]
    [wilson-tunings.cps-inputs :as cps-inputs]
    [wilson-tunings.editor.transform :as transform]
+   [wilson-tunings.i18n :refer [tr]]
    [wilson-tunings.intervals :as intervals]
    [wilson-tunings.marwa :as marwa]
-   [wilson-tunings.mos-inputs :as mos-inputs]
-   [wilson-tunings.utils :refer [format]]))
+   [wilson-tunings.mos-inputs :as mos-inputs]))
 
 (def generator-state-keys
   [:cps :edo :ratio-mos :custom-ratios :tritriadic :cross-set :diamond])
@@ -153,7 +153,7 @@
                     (assoc-in [:meta :edo/period-cents] period-cents)))
        :error nil}
       {:result nil
-       :error "Enter a whole number of divisions, 2 or greater, and a period in cents greater than 0."})))
+       :error (tr :editor.error.edo-invalid)})))
 
 (defn generate-ratio-mos
   [state]
@@ -170,15 +170,14 @@
              :error nil}
             {:results []
              :selected-index nil
-             :error "No ratio MOS scales found for those inputs."}))
+             :error (tr :editor.error.ratio-mos-none)}))
         (catch :default error
           {:results []
            :selected-index nil
-           :error (str "Could not generate ratio MOS scales: "
-                       (or (.-message error) error))}))
+           :error (tr :editor.error.ratio-mos-generate {:error (or (.-message error) error)})}))
       {:results []
        :selected-index nil
-       :error "Enter a generator ratio greater than 1 and a period greater than 1."})))
+       :error (tr :editor.error.ratio-mos-invalid)})))
 
 (defn generate-custom-ratios
   [state]
@@ -188,10 +187,10 @@
     (cond
       (nil? ratios*)
       {:result nil
-       :error "Enter one or more positive ratios, separated by commas or spaces."}
+       :error (tr :editor.error.ratios-invalid)}
 
       (not (positive-rational-greater-than-one? period*))
-      {:result nil :error "Enter a period greater than 1."}
+      {:result nil :error (tr :editor.error.period-invalid)}
 
       :else
       (try
@@ -204,8 +203,7 @@
            :error nil})
         (catch :default error
           {:result nil
-           :error (str "Could not generate custom ratios: "
-                       (or (.-message error) error))})))))
+           :error (tr :editor.error.custom-generate {:error (or (.-message error) error)})})))))
 
 (defn generate-tritriadic
   [state]
@@ -215,13 +213,13 @@
     (cond
       (nil? triad*)
       {:result nil
-       :error "Enter three positive triad ratios, separated by commas or spaces."}
+       :error (tr :editor.error.triad-invalid)}
 
       (not= 3 (count triad*))
-      {:result nil :error "Enter exactly three triad ratios."}
+      {:result nil :error (tr :editor.error.triad-count)}
 
       (not (positive-rational-greater-than-one? period*))
-      {:result nil :error "Enter a period greater than 1."}
+      {:result nil :error (tr :editor.error.period-invalid)}
 
       :else
       (try
@@ -235,8 +233,7 @@
           {:result result :error nil})
         (catch :default error
           {:result nil
-           :error (str "Could not generate a tritriadic scale: "
-                       (or (.-message error) error))})))))
+           :error (tr :editor.error.tritriadic-generate {:error (or (.-message error) error)})})))))
 
 (defn generate-cross-set
   [state]
@@ -246,10 +243,10 @@
     (cond
       (or (empty? parsed-sets) (some nil? parsed-sets))
       {:result nil
-       :error "Enter one or more positive ratios for each ratio set."}
+       :error (tr :editor.error.cross-set-invalid)}
 
       (not (positive-rational-greater-than-one? period*))
-      {:result nil :error "Enter a period greater than 1."}
+      {:result nil :error (tr :editor.error.period-invalid)}
 
       :else
       (try
@@ -259,8 +256,7 @@
           {:result result :error nil})
         (catch :default error
           {:result nil
-           :error (str "Could not generate a cross-set scale: "
-                       (or (.-message error) error))})))))
+           :error (tr :editor.error.cross-set-generate {:error (or (.-message error) error)})})))))
 
 (defn generate-diamond
   [state]
@@ -270,10 +266,10 @@
     (cond
       (nil? factors*)
       {:result nil
-       :error "Enter one or more positive factors, separated by commas or spaces."}
+       :error (tr :editor.error.factors-invalid)}
 
       (not (positive-rational-greater-than-one? period*))
-      {:result nil :error "Enter a period greater than 1."}
+      {:result nil :error (tr :editor.error.period-invalid)}
 
       :else
       (try
@@ -283,8 +279,7 @@
           {:result result :error nil})
         (catch :default error
           {:result nil
-           :error (str "Could not generate a diamond scale: "
-                       (or (.-message error) error))})))))
+           :error (tr :editor.error.diamond-generate {:error (or (.-message error) error)})})))))
 
 (defn generate-cps
   [state]
@@ -293,7 +288,7 @@
       {:result (cps-inputs/generate set-size factors period)
        :error nil}
       {:result nil
-       :error "Enter factors, a positive set size, and a period greater than 1."})))
+       :error (tr :editor.error.cps-invalid)})))
 
 (defn entry-by-name
   [entries name]
@@ -698,7 +693,7 @@
                         :mos-pattern pattern
                         :rotation (:rotation step)
                         :degrees-rotation (:degrees-rotation step))})
-      {:error "Select a pattern for the chosen workflow."})
+      {:error (tr :editor.error.select-pattern)})
 
     :add-notes
     (if-let [notes* (intervals/parse-interval-list (:notes step))]
@@ -707,17 +702,17 @@
                   :notes (:notes step)
                   :ratios notes*
                   :scale-data (:scale-data result)}})
-      {:error "Enter one or more positive notes as ratios/floats or cents like 700c."})
+      {:error (tr :editor.error.add-notes-invalid)})
 
     :select-degrees
     (let [degrees* (parse-degree-list (:degrees step))
           scale-size (count (:scale input-scale))]
       (cond
         (nil? degrees*)
-        {:error "Enter one or more degree numbers, separated by commas or spaces."}
+        {:error (tr :editor.error.degrees-invalid)}
 
         (some #(>= % scale-size) degrees*)
-        {:error (format "Degree numbers must be less than %d." scale-size)}
+        {:error (tr :editor.error.degree-out-of-range {:size scale-size})}
 
         :else
         (let [result (transform/select-degrees input-scale degrees*)
@@ -727,17 +722,17 @@
                       :degrees (:degrees step)
                       :degree-indices degrees*
                       :scale-data scale-data}}
-            {:error "The selected degrees leave no notes."}))))
+            {:error (tr :editor.error.select-degrees-empty)}))))
 
     :remove-degrees
     (let [degrees* (parse-degree-list (:degrees step))
           scale-size (count (:scale input-scale))]
       (cond
         (nil? degrees*)
-        {:error "Enter one or more degree numbers, separated by commas or spaces."}
+        {:error (tr :editor.error.degrees-invalid)}
 
         (some #(>= % scale-size) degrees*)
-        {:error (format "Degree numbers must be less than %d." scale-size)}
+        {:error (tr :editor.error.degree-out-of-range {:size scale-size})}
 
         :else
         (let [result (transform/remove-degrees input-scale degrees*)
@@ -747,7 +742,7 @@
                       :degrees (:degrees step)
                       :degree-indices degrees*
                       :scale-data scale-data}}
-            {:error "Removing those degrees leaves no notes."}))))
+            {:error (tr :editor.error.remove-degrees-empty)}))))
 
     :invert-scale
     (let [result (transform/invert-scale input-scale)]
@@ -763,9 +758,9 @@
                   :normalize-custom (:normalize-custom step)
                   :normalize-ratio reference
                   :scale-data (:scale-data result)}})
-      {:error "Select a note or enter a positive custom ratio or cents value."})
+      {:error (tr :editor.error.normalize-invalid)})
 
-    {:error "Unknown transformation type."}))
+    {:error (tr :editor.error.unknown-transform)}))
 
 (defn normalize-reference-from-result
   [result input-scale]
@@ -857,14 +852,13 @@
                        (try
                          (step-transform step input-scale-data)
                          (catch :default error
-                           {:error (str "Transformation failed: "
-                                        (or (.-message error) error))})))
+                           {:error (tr :editor.error.transformation-failed-detail {:error (or (.-message error) error)})})))
          error (cond
-                 (nil? step) "Transformation step not found."
-                 (nil? input-scale-data) "The previous step has no scale."
-                 (not (seq (:scale input-scale-data))) "The previous step has no notes."
+                 (nil? step) (tr :editor.error.transformation-not-found)
+                 (nil? input-scale-data) (tr :editor.error.previous-no-scale)
+                 (not (seq (:scale input-scale-data))) (tr :editor.error.previous-no-notes)
                  (:error transformed) (:error transformed)
-                 (nil? (:result transformed)) "Transformation failed."
+                 (nil? (:result transformed)) (tr :editor.error.transformation-failed)
                  :else nil)]
      (if error
        {:error error
@@ -876,11 +870,10 @@
              size-changed? (not= old-count new-count)
              downstream (subvec steps (inc index))
              message (when (and (seq downstream) size-changed?)
-                       (str "Applying this step changes the scale size and will remove "
-                            (count downstream)
-                            " downstream transformation step"
-                            (when (not= 1 (count downstream)) "s")
-                            ". Continue?"))]
+                       (tr (if (= 1 (count downstream))
+                             :editor.confirm.apply-step.one
+                             :editor.confirm.apply-step.many)
+                           {:count (count downstream)}))]
          (if (and message (not confirmed?))
            {:needs-confirm? true
             :message message}
@@ -915,11 +908,10 @@
      (when (some? index)
        (let [downstream-count (- (count steps) (inc index))
              message (when (pos? downstream-count)
-                       (str "Removing this transformation will also remove "
-                            downstream-count
-                            " downstream transformation step"
-                            (when (not= 1 downstream-count) "s")
-                            ". Continue?"))]
+                       (tr (if (= 1 downstream-count)
+                             :editor.confirm.remove-step.one
+                             :editor.confirm.remove-step.many)
+                           {:count downstream-count}))]
          (if (and message (not confirmed?))
            {:needs-confirm? true
             :message message}
@@ -987,9 +979,8 @@
          step-count (count (:steps state))]
      (if (and clear-steps? (not confirmed?))
        {:needs-confirm? true
-        :message (str "Changing the tuning generator to a different scale size will remove "
-                      step-count
-                      " transformation step"
-                      (when (not= 1 step-count) "s")
-                      ". Continue?")}
+        :message (tr (if (= 1 step-count)
+                       :editor.confirm.generator.one
+                       :editor.confirm.generator.many)
+                     {:count step-count})}
        (assoc application :needs-confirm? false)))))

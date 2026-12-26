@@ -5,7 +5,8 @@
    [wilson-tunings.editor.model :as model]
    [wilson-tunings.editor.session :as session]
    [wilson-tunings.editor.tabs :as tabs]
-   [wilson-tunings.editor.ui :as ui]))
+   [wilson-tunings.editor.ui :as ui]
+   [wilson-tunings.i18n :refer [tr]]))
 
 (defn- current-document
   [db]
@@ -119,7 +120,7 @@
        {:db (ui/assoc-active-ui-in
              db
              [:export :error]
-             "Apply the current transformation step before adding normalization.")}))))
+             (tr :editor.error.add-normalization-after-step))}))))
 
 (rf/reg-event-db
  :editor/set-name
@@ -923,8 +924,8 @@
                        kind
                        nil
                        (if (= kind :scale)
-                         "Enter a scale name before sharing."
-                         "Enter a session or scale name before sharing."))}
+                         (tr :editor.error.scale-name-share)
+                         (tr :editor.error.session-or-scale-name-share)))}
        (let [payload (case kind
                        :scale (session/encode-data
                                (model/snapshot-tab-state document))

@@ -4,7 +4,8 @@
    [re-frame.core :as rf]
    [reagent.core :as r]
    [wilson-tunings.editor.storage :as storage]
-   [wilson-tunings.runtime :as runtime]))
+   [wilson-tunings.runtime :as runtime]
+   [wilson-tunings.i18n :refer [tr]]))
 
 (rf/reg-fx
  :editor/read-libraries
@@ -144,7 +145,7 @@
                                     [:editor/share-request-failed
                                      kind
                                      token
-                                     "The share service did not return a shortcode."])
+                                     (tr :editor.share.error.no-shortcode)])
                                    (rf/dispatch
                                     [:editor/share-request-succeeded
                                      kind
@@ -155,10 +156,10 @@
                                  kind
                                  token
                                  (or (aget body "error")
-                                     "Could not generate a share link.")])))))))
+                                     (tr :editor.share.error.generate))])))))))
        (.catch (fn [_]
                  (rf/dispatch
                   [:editor/share-request-failed
                    kind
                    token
-                   "Could not generate a share link."]))))))
+                   (tr :editor.share.error.generate)]))))))

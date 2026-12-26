@@ -9,9 +9,10 @@
    [wilson-tunings.editor.fx :as fx]
    [wilson-tunings.editor.generators :as generators]
    [wilson-tunings.editor.model :as model]
+   [wilson-tunings.i18n :refer [tr]]
    [wilson-tunings.editor.presentation
     :refer
-    [generator-rotation cps-selected-summary scale-archive-summary export-description scale-count-label]]
+    [generator-rotation cps-selected-summary scale-archive-summary export-description]]
    [wilson-tunings.editor.subs]
    [wilson-tunings.meru-catalog.core :as meru]
    [wilson-tunings.scale-archive :as scale-archive]
@@ -344,10 +345,10 @@
   (apply-generator-scale!
    scale-data
    {:type :edo
-    :summary (format "EDO %s · period %sc · %d notes"
-                     (get-in scale-data [:meta :edo/divisions])
-                     (get-in scale-data [:meta :edo/period-cents])
-                     (count (:scale scale-data)))}))
+    :summary (tr :editor.summary.edo
+                 {:divisions (get-in scale-data [:meta :edo/divisions])
+                  :period (get-in scale-data [:meta :edo/period-cents])
+                  :count (count (:scale scale-data))})}))
 
 
 (defn use-ratio-mos-scale!
@@ -356,10 +357,10 @@
      (apply-generator-scale!
      scale-data
      {:type :ratio-mos
-      :summary (format "Ratio MOS %s · period %s · %s"
-                       (str/trim (str generator))
-                       (str/trim (str period))
-                       (generators/ratio-mos-label scale-data))})))
+      :summary (tr :editor.summary.ratio-mos
+                   {:generator (str/trim (str generator))
+                    :period (str/trim (str period))
+                    :label (generators/ratio-mos-label scale-data)})})))
 
 
 (defn use-custom-ratios-scale!
@@ -368,10 +369,10 @@
     (apply-generator-scale!
      scale-data
      {:type :custom-ratios
-      :summary (format "Custom (ratios->scale) %s · period %s · %d notes"
-                       (str/trim (str ratios))
-                       (str/trim (str period))
-                       (count (:scale scale-data)))})))
+      :summary (tr :editor.summary.custom-ratios
+                   {:ratios (str/trim (str ratios))
+                    :period (str/trim (str period))
+                    :count (count (:scale scale-data))})})))
 
 
 (defn use-tritriadic-scale!
@@ -380,10 +381,10 @@
     (apply-generator-scale!
      scale-data
      {:type :tritriadic
-      :summary (format "Tritriadic %s · period %s · %d notes"
-                       (str/trim (str triad-ratios))
-                       (str/trim (str period))
-                       (count (:scale scale-data)))})))
+      :summary (tr :editor.summary.tritriadic
+                   {:ratios (str/trim (str triad-ratios))
+                    :period (str/trim (str period))
+                    :count (count (:scale scale-data))})})))
 
 
 (defn use-cross-set-scale!
@@ -392,10 +393,10 @@
     (apply-generator-scale!
      scale-data
      {:type :cross-set
-      :summary (format "Cross-set %d sets · period %s · %d notes"
-                       (count sets)
-                       (str/trim (str period))
-                       (count (:scale scale-data)))})))
+      :summary (tr :editor.summary.cross-set
+                   {:sets (count sets)
+                    :period (str/trim (str period))
+                    :count (count (:scale scale-data))})})))
 
 
 (defn use-diamond-scale!
@@ -404,10 +405,10 @@
     (apply-generator-scale!
      scale-data
      {:type :diamond
-      :summary (format "Diamond %s · period %s · %d notes"
-                       (str/trim (str factors))
-                       (str/trim (str period))
-                       (count (:scale scale-data)))})))
+      :summary (tr :editor.summary.diamond
+                   {:factors (str/trim (str factors))
+                    :period (str/trim (str period))
+                    :count (count (:scale scale-data))})})))
 
 
 (defn use-meru-ring!
@@ -417,15 +418,17 @@
         seed (get-in series [:recurrent-series :seed])
         seed-index (get-in series [:recurrent-series :index])
         scale-data (meru/ring-scale-data scale [coefs g] ring-index)
-        summary (format "Meru %s · ring %d%s · %d notes"
-                        formula
-                        (inc ring-index)
-                        (if seed
-                          (format " · seed [%s] index %d"
-                                  (meru/seed->text seed)
-                                  seed-index)
-                          "")
-                        ring-size)]
+        summary (if seed
+                  (tr :editor.summary.meru-seed
+                      {:formula formula
+                       :ring (inc ring-index)
+                       :seed (meru/seed->text seed)
+                       :seed-index seed-index
+                       :count ring-size})
+                  (tr :editor.summary.meru
+                      {:formula formula
+                       :ring (inc ring-index)
+                       :count ring-size}))]
     (apply-generator-scale!
      scale-data
      {:type :meru
@@ -540,8 +543,8 @@
             (catch :default error
               (rf/dispatch
                [:editor/set-export-error
-                (str "Export failed: "
-                     (or (.-message error) error))]))))))))
+                (tr :editor.export.failed
+                    {:error (or (.-message error) error)})]))))))))
 
 
 (defn export-collection-edn!
@@ -556,8 +559,11 @@
     (rf/dispatch
      [:editor/set-collection-export-status
       (if (zero? count)
-        "No saved scales were exported."
-        (str "Exported " (scale-count-label count) " as EDN."))])))
+        (tr :editor.library.export.status.empty)
+        (tr (if (= 1 count)
+              :editor.library.export.status.edn.one
+              :editor.library.export.status.edn.many)
+            {:count count}))])))
 
 
 (defn export-collection-json!
@@ -572,8 +578,11 @@
     (rf/dispatch
      [:editor/set-collection-export-status
       (if (zero? count)
-        "No saved scales were exported."
-        (str "Exported " (scale-count-label count) " as JSON."))])))
+        (tr :editor.library.export.status.empty)
+        (tr (if (= 1 count)
+              :editor.library.export.status.json.one
+              :editor.library.export.status.json.many)
+            {:count count}))])))
 
 
 (defn export-collection-zip!
@@ -583,20 +592,31 @@
     (if (empty? files)
       (rf/dispatch
        [:editor/set-collection-export-status
-        "No saved scales could be exported as .scl + .kbm. Include a 1/1 note and mapping degrees."])
+        (tr :editor.library.export.status.zip-none)])
       (do
         (rf/dispatch
          [:editor/download-files
           [{:filename collection-export/collection-zip-filename
             :content bytes
             :content-type "application/zip"}]])
-        (rf/dispatch
-         [:editor/set-collection-export-status
-          (str "Exported "
-               (scale-count-label (quot (count files) 2))
-               " as .scl + .kbm."
-               (when (seq skipped)
-                 (str " Skipped " (scale-count-label (count skipped)) ".")))])))))
+        (let [exported (quot (count files) 2)
+              skipped-count (count skipped)
+              status-key (cond
+                           (zero? skipped-count)
+                           (if (= 1 exported)
+                             :editor.library.export.status.zip.one
+                             :editor.library.export.status.zip.many)
+                           (= 1 exported)
+                           (if (= 1 skipped-count)
+                             :editor.library.export.status.zip.one-skipped-one
+                             :editor.library.export.status.zip.one-skipped-many)
+                           :else
+                           (if (= 1 skipped-count)
+                             :editor.library.export.status.zip.many-skipped-one
+                             :editor.library.export.status.zip.many-skipped-many))]
+          (rf/dispatch
+           [:editor/set-collection-export-status
+            (tr status-key {:count exported :skipped skipped-count})]))))))
 
 
 (defn add-normalize-step!
@@ -618,7 +638,7 @@
     (cond
       (str/blank? name)
       (rf/dispatch
-       [:editor/fail-scale-save "Enter a scale name before saving."])
+       [:editor/fail-scale-save (tr :editor.error.scale-name-required)])
 
       (and (not confirm?)
            (model/entry-by-name library name))
@@ -644,7 +664,7 @@
     (cond
       (str/blank? name)
       (rf/dispatch
-       [:editor/fail-session-save "Enter a session name before saving."])
+       [:editor/fail-session-save (tr :editor.error.session-name-required)])
 
       (and (not confirm?)
            (model/entry-by-name library name))
