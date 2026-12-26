@@ -86,6 +86,10 @@
 }
 
 @layer base {
+  body {
+    background-color: #ffffff;
+  }
+
   body:has(.ui-page) {
     margin: 0;
     background-color: var(--color-canvas);

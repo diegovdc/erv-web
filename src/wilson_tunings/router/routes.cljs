@@ -38,36 +38,42 @@
        :stop  (fn [_params])}]}]
    ["/design-system"
     {:name      :routes/design-system
+     :design-system? true
      :view      #'design-system/main
      :controllers
      [{:start (fn [_params])
        :stop  (fn [_params])}]}]
    ["/design-system-tailwind"
     {:name      :routes/design-system-tailwind
+     :design-system? true
      :view      #'design-system-tailwind/main
      :controllers
      [{:start (fn [_params])
        :stop  (fn [_params])}]}]
    ["/design-system-tailwind-spectrum"
     {:name      :routes/design-system-tailwind-spectrum
+     :design-system? true
      :view      #'design-system-tailwind-themes/spectrum-main
      :controllers
      [{:start (fn [_params])
        :stop  (fn [_params])}]}]
    ["/design-system-tailwind-nocturne"
     {:name      :routes/design-system-tailwind-nocturne
+     :design-system? true
      :view      #'design-system-tailwind-themes/nocturne-main
      :controllers
      [{:start (fn [_params])
        :stop  (fn [_params])}]}]
    ["/design-system-tailwind-terrain"
     {:name      :routes/design-system-tailwind-terrain
+     :design-system? true
      :view      #'design-system-tailwind-themes/terrain-main
      :controllers
      [{:start (fn [_params])
        :stop  (fn [_params])}]}]
    ["/design-system-palettes"
     {:name      :routes/design-system-palettes
+     :design-system? true
      :view      #'design-system-palettes/main
      :controllers
      [{:start (fn [_params])

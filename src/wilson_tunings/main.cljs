@@ -14,8 +14,12 @@
 (defn root-component []
   (let [current-route @(rf/subscribe [:current-route])
         ui-theme @(rf/subscribe [:theme/ui])
-        visualizer-theme @(rf/subscribe [:theme/visualizer])]
-    [:div {:class (themes/theme-scope ui-theme)
+        visualizer-theme @(rf/subscribe [:theme/visualizer])
+        design-system? (boolean
+                        (when current-route
+                          (-> current-route :data :design-system?)))]
+    [:div {:class (cond-> [(themes/theme-scope ui-theme)]
+                    (not design-system?) (conj "ui-theme"))
            :data-ui-theme (name (or ui-theme :spectrum))
            :data-visualizer-theme (name (or visualizer-theme :spectrum))}
      (when current-route
