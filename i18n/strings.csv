@@ -190,3 +190,41 @@ editor.generator.open.meru,Open Meru favorites,Abrir favoritos de Meru
 editor.generator.open.scale-archive,Open Scale Archive,Abrir archivo de escalas
 editor.generator.open.default,Open generator,Abrir generador
 editor.generator.select-type,Select a generator type.,Selecciona un tipo de generador.
+editor.action.replace,Replace,Reemplazar
+editor.action.cancel,Cancel,Cancelar
+editor.action.save,Save,Guardar
+editor.action.load,Load,Cargar
+editor.action.delete,Delete,Eliminar
+editor.action.previous,Previous,Anterior
+editor.action.next,Next,Siguiente
+editor.field.name,Name:,Nombre:
+editor.field.description,Description,Descripción
+editor.library.replace-scale.title,Replace saved scale?,¿Reemplazar escala guardada?
+editor.library.replace-scale.body,"A scale named ""{name}"" already exists. Replace it?","Ya existe una escala llamada ""{name}"". ¿Reemplazarla?"
+editor.library.save-scale.title,Save scale to library,Guardar escala en la biblioteca
+editor.library.explorer.title,Scale explorer,Explorador de escalas
+editor.library.explorer.description,Browse your saved scales.,Explora tus escalas guardadas.
+editor.library.export.title,Export collection,Exportar colección
+editor.library.export.help,"Download all saved scales, regardless of the filters above.","Descarga todas las escalas guardadas, independientemente de los filtros anteriores."
+editor.library.export.edn,Export collection as EDN,Exportar colección como EDN
+editor.library.export.json,Export collection as JSON,Exportar colección como JSON
+editor.library.export.zip,Download collection as .scl + .kbm zip,Descargar colección como archivo .scl + .kbm zip
+editor.library.filter.size,Size,Tamaño
+editor.library.filter.name,Name or description,Nombre o descripción
+editor.library.filter.rational,Rational?,¿Racional?
+editor.library.filter.any,Any,Cualquiera
+editor.library.filter.rational-value,Rational,Racional
+editor.library.filter.non-rational,Non-rational,No racional
+editor.library.matches.one,{count} matching scale,{count} escala coincidente
+editor.library.matches.many,{count} matching scales,{count} escalas coincidentes
+editor.library.entry.rational,{count} notes · rational,{count} notas · racional
+editor.library.entry.non-rational,{count} notes · non-rational,{count} notas · no racional
+editor.library.no-filter-matches,No saved scales match these filters.,Ninguna escala guardada coincide con estos filtros.
+editor.library.page,Page {page} of {count},Página {page} de {count}
+editor.library.empty,No saved scales yet.,Aún no hay escalas guardadas.
+editor.library.replace-session.title,Replace saved session?,¿Reemplazar sesión guardada?
+editor.library.replace-session.body,"A session named ""{name}"" already exists. Replace it?","Ya existe una sesión llamada ""{name}"". ¿Reemplazarla?"
+editor.library.save-session.title,Save session to library,Guardar sesión en la biblioteca
+editor.library.session-name,Session name,Nombre de la sesión
+editor.library.session-tabs,{count} tabs,{count} pestañas
+editor.library.session-empty,No saved sessions yet.,Aún no hay sesiones guardadas.

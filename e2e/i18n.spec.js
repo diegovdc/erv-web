@@ -46,6 +46,14 @@ test('Spanish override applies, persists, and is removed from the query string',
     name: 'Biblioteca de escalas',
     exact: true,
   })).toBeVisible();
+  await page.getByRole('button', {
+    name: 'Biblioteca de escalas',
+    exact: true,
+  }).click();
+  await expect(page.getByRole('heading', {
+    name: 'Explorador de escalas',
+    exact: true,
+  })).toBeVisible();
 });
 
 test.describe('Spanish browser locale', () => {

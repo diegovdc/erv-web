@@ -8,7 +8,8 @@
    [re-frame.core :as rf]
    [wilson-tunings.modal :as modal]
    [wilson-tunings.scale-explorer :as scale-explorer]
-   [wilson-tunings.editor.subs]))
+   [wilson-tunings.editor.subs]
+   [wilson-tunings.i18n :refer [tr]]))
 
 (def ^:private editor-state (rf/subscribe [:editor/document]))
 
@@ -27,32 +28,32 @@
       (when dialog
         (if (:confirm? dialog)
           [:div
-           [:h2 {:style {:margin-top 0}} "Replace saved scale?"]
+           [:h2 {:style {:margin-top 0}} (tr :editor.library.replace-scale.title)]
            [:p
-            (str "A scale named \"" name "\" already exists. Replace it?")]
+            (tr :editor.library.replace-scale.body {:name name})]
            [:div {:style {:display "flex"
                           :gap 8
                           :justify-content "flex-end"}}
             [:button {:type "button"
                       :on-click (fn [_] (submit-scale-save-dialog!
                                           dialog library)) :class "ui-button"}
-             "Replace"]
+             (tr :editor.action.replace)]
             [:button {:type "button"
                       :on-click (fn [_] (rf/dispatch
                                          [:editor/close-scale-save-dialog])) :class "ui-button"}
-             "Cancel"]]]
+             (tr :editor.action.cancel)]]]
           [:div
-           [:h2 {:style {:margin-top 0}} "Save scale to library"]
+           [:h2 {:style {:margin-top 0}} (tr :editor.library.save-scale.title)]
            [:p
-            "Name: "
+            (str (tr :editor.field.name) " ")
             [:strong name]]
            [:label {:style {:display "flex"
                             :flex-direction "column"
                             :gap 4}}
-            [:span "Description"]
+            [:span (tr :editor.field.description)]
             [:textarea {:value (or (:description dialog) "")
                         :rows 4
-                        :aria-label "Description"
+                        :aria-label (tr :editor.field.description)
                         :on-change (fn [event]
                                      (rf/dispatch
                                       [:editor/set-scale-save-description
@@ -68,11 +69,11 @@
             [:button {:type "button"
                       :on-click (fn [_] (submit-scale-save-dialog!
                                           dialog library)) :class "ui-button"}
-             "Save"]
+             (tr :editor.action.save)]
             [:button {:type "button"
                       :on-click (fn [_] (rf/dispatch
                                          [:editor/close-scale-save-dialog])) :class "ui-button"}
-             "Cancel"]]]))})))
+             (tr :editor.action.cancel)]]]))})))
 
 
 (defn scale-library-modal
@@ -95,11 +96,11 @@
       :children
       (when open?
         [:div
-         [:h2 {:style {:margin-top 0}} "Scale explorer"]
+         [:h2 {:style {:margin-top 0}} (tr :editor.library.explorer.title)]
          [:p {:style {:margin "0 0 8px"
                       :font-size "var(--text-xs)"
                       :color "var(--color-ink-muted)"}}
-          "Browse your saved scales."]
+          (tr :editor.library.explorer.description)]
          (if (seq entries)
            [:div
             [:div {:data-testid "scale-explorer-export"
@@ -108,11 +109,11 @@
                            :border-bottom "1px solid var(--color-line-soft)"}}
              [:h3 {:style {:margin "0 0 4px"
                            :font-size "var(--text-sm)"}}
-              "Export collection"]
+              (tr :editor.library.export.title)]
              [:p {:style {:margin "0 0 8px"
                           :font-size "var(--text-xs)"
                           :color "var(--color-ink-muted)"}}
-              "Download all saved scales, regardless of the filters above."]
+              (tr :editor.library.export.help)]
              [:div {:style {:display "flex"
                             :gap 8
                             :flex-wrap "wrap"}}
@@ -120,17 +121,17 @@
                                 :data-testid "scale-explorer-export-edn"
                                 :on-click (fn [_] (export-collection-edn!
                                                    entries)) :class "ui-button"}
-               "Export collection as EDN"]
+               (tr :editor.library.export.edn)]
                       [:button {:type "button"
                                 :data-testid "scale-explorer-export-json"
                                 :on-click (fn [_] (export-collection-json!
                                                    entries)) :class "ui-button"}
-               "Export collection as JSON"]
+               (tr :editor.library.export.json)]
                       [:button {:type "button"
                                 :data-testid "scale-explorer-export-zip"
                                 :on-click (fn [_] (export-collection-zip!
                                                    entries)) :class "ui-button"}
-               "Download collection as .scl + .kbm zip"]]
+               (tr :editor.library.export.zip)]]
              (when status
                [:p {:role "status"
                     :data-testid "scale-explorer-export-status"
@@ -147,7 +148,7 @@
                               :flex-direction "column"
                               :gap 2
                               :font-size "var(--text-xs)"}}
-              [:span "Size"]
+              [:span (tr :editor.library.filter.size)]
               [:input {:type "number"
                        :min 1
                        :data-testid "scale-explorer-size"
@@ -163,7 +164,7 @@
                               :gap 2
                               :font-size "var(--text-xs)"
                               :flex "1 1 180px"}}
-              [:span "Name or description"]
+              [:span (tr :editor.library.filter.name)]
               [:input {:type "text"
                        :data-testid "scale-explorer-search"
                        :style {:width "100%"
@@ -178,7 +179,7 @@
                             :flex-direction "column"
                             :gap 2
                             :font-size "var(--text-xs)"}}
-              [:label {:for "scale-explorer-rational"} "Rational?"]
+              [:label {:for "scale-explorer-rational"} (tr :editor.library.filter.rational)]
               [:select {:id "scale-explorer-rational"
                         :data-testid "scale-explorer-rational"
                         :value (case (:rational filters)
@@ -193,16 +194,17 @@
                                          "true" true
                                          "false" false
                                          :any)])) :class "ui-select w-auto"}
-               [:option {:value "any"} "Any"]
-               [:option {:value "true"} "Rational"]
-               [:option {:value "false"} "Non-rational"]]]
+               [:option {:value "any"} (tr :editor.library.filter.any)]
+               [:option {:value "true"} (tr :editor.library.filter.rational-value)]
+               [:option {:value "false"} (tr :editor.library.filter.non-rational)]]]
              [:span {:data-testid "scale-explorer-count"
                      :style {:font-size "var(--text-xs)"
                              :color "var(--color-ink-muted)"
                              :padding-bottom 4}}
-              (str (count filtered)
-                   " matching scale"
-                   (when (not= 1 (count filtered)) "s"))]]
+              (tr (if (= 1 (count filtered))
+                   :editor.library.matches.one
+                   :editor.library.matches.many)
+                 {:count (count filtered)})]]
             (if (seq filtered)
               (for [[index entry] (map-indexed vector page-entries)]
                 ^{:key (str "scale-library-" index)}
@@ -217,22 +219,21 @@
                   [:strong (:name entry)]
                   [:span {:style {:margin-left 8
                                   :color "var(--color-ink-muted)"}}
-                   (str (scale-explorer/entry-size entry)
-                        " notes · "
-                        (if (scale-explorer/entry-rational? entry)
-                          "rational"
-                          "non-rational"))]]
+                   (tr (if (scale-explorer/entry-rational? entry)
+                        :editor.library.entry.rational
+                        :editor.library.entry.non-rational)
+                      {:count (scale-explorer/entry-size entry)})]]
                  [:p {:style {:margin "4px 0"}}
                   (or (:description entry) "")]
                  [:div {:style {:display "flex"
                                 :gap 8}}
                   [:button {:type "button"
                             :on-click (fn [_] (load-scale-entry! entry)) :class "ui-button"}
-                   "Load"]
+                   (tr :editor.action.load)]
                   [:button {:type "button"
                             :on-click (fn [_] (delete-scale-entry! entry)) :class "ui-button"}
-                   "Delete"]]])
-              [:p "No saved scales match these filters."])
+                   (tr :editor.action.delete)]]])
+              [:p (tr :editor.library.no-filter-matches)])
             (when (seq filtered)
               [:div {:style {:display "flex"
                              :gap 8
@@ -244,8 +245,8 @@
                                      (rf/dispatch
                                       [:editor/set-scale-explorer-page
                                        (max 0 (dec page))])) :class "ui-button"}
-                "Previous"]
-               [:span (str "Page " (inc page) " of " page-count)]
+                (tr :editor.action.previous)]
+               [:span (tr :editor.library.page {:page (inc page) :count page-count})]
                [:button {:type "button"
                          :disabled (>= page (dec page-count))
                          :on-click (fn [_]
@@ -253,8 +254,8 @@
                                       [:editor/set-scale-explorer-page
                                        (min (dec page-count)
                                             (inc page))])) :class "ui-button"}
-                "Next"]])]
-           [:p "No saved scales yet."])])})))
+                (tr :editor.action.next)]])]
+           [:p (tr :editor.library.empty)])])})))
 
 
 (defn session-save-modal
@@ -271,27 +272,26 @@
       (when dialog
         (if (:confirm? dialog)
           [:div
-           [:h2 {:style {:margin-top 0}} "Replace saved session?"]
+           [:h2 {:style {:margin-top 0}} (tr :editor.library.replace-session.title)]
            [:p
-            (str "A session named \"" (:name dialog)
-                 "\" already exists. Replace it?")]
+            (tr :editor.library.replace-session.body {:name (:name dialog)})]
            [:div {:style {:display "flex"
                           :gap 8
                           :justify-content "flex-end"}}
             [:button {:type "button"
                       :on-click (fn [_] (submit-session-save-dialog!
                                           dialog library)) :class "ui-button"}
-             "Replace"]
+             (tr :editor.action.replace)]
             [:button {:type "button"
                       :on-click (fn [_] (rf/dispatch
                                          [:editor/close-session-save-dialog])) :class "ui-button"}
-             "Cancel"]]]
+             (tr :editor.action.cancel)]]]
           [:div
-           [:h2 {:style {:margin-top 0}} "Save session to library"]
+           [:h2 {:style {:margin-top 0}} (tr :editor.library.save-session.title)]
            [:label {:style {:display "flex"
                             :flex-direction "column"
                             :gap 4}}
-            [:span "Session name"]
+            [:span (tr :editor.library.session-name)]
             [:input {:type "text"
                      :value (or (:name dialog) "")
                      :on-change (fn [event]
@@ -302,10 +302,10 @@
                             :flex-direction "column"
                             :gap 4
                             :margin-top 8}}
-            [:span "Description"]
+            [:span (tr :editor.field.description)]
             [:textarea {:value (or (:description dialog) "")
                         :rows 4
-                        :aria-label "Description"
+                        :aria-label (tr :editor.field.description)
                         :on-change (fn [event]
                                      (rf/dispatch
                                       [:editor/set-session-save-description
@@ -321,11 +321,11 @@
             [:button {:type "button"
                       :on-click (fn [_] (submit-session-save-dialog!
                                           dialog library)) :class "ui-button"}
-             "Save"]
+             (tr :editor.action.save)]
             [:button {:type "button"
                       :on-click (fn [_] (rf/dispatch
                                          [:editor/close-session-save-dialog])) :class "ui-button"}
-             "Cancel"]]]))})))
+             (tr :editor.action.cancel)]]]))})))
 
 
 (defn session-library-modal
@@ -341,7 +341,7 @@
       :children
       (when open?
         [:div
-         [:h2 {:style {:margin-top 0}} "Session library"]
+         [:h2 {:style {:margin-top 0}} (tr :editor.session.library)]
          (if (seq entries)
            (for [[index entry] (map-indexed vector entries)]
              ^{:key (str "session-library-" index)}
@@ -354,16 +354,16 @@
                [:strong (:name entry)]
                [:span {:style {:margin-left 8
                                :color "var(--color-ink-muted)"}}
-                (str (count (:tabs entry)) " tabs")]]
+                (tr :editor.library.session-tabs {:count (count (:tabs entry))})]]
               [:p {:style {:margin "4px 0"}}
                (or (:description entry) "")]
               [:div {:style {:display "flex"
                              :gap 8}}
                [:button {:type "button"
                          :on-click (fn [_] (load-session-entry! entry)) :class "ui-button"}
-                "Load"]
+                (tr :editor.action.load)]
                [:button {:type "button"
                          :on-click (fn [_] (delete-session-entry! entry)) :class "ui-button"}
-                "Delete"]]])
-           [:p "No saved sessions yet."])])})))
+                (tr :editor.action.delete)]]])
+           [:p (tr :editor.library.session-empty)])])})))
 
