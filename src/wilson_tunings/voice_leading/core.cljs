@@ -78,7 +78,7 @@
                                  initial-intervals
                                  target-intervals]}]
                       [:tbody {:key (concat initial-chord target-chord)}
-                       [:tr {:style {:border-bottom "1px solid black"}}
+                       [:tr {:style {:border-bottom "1px solid var(--color-line)"}}
                         [:td td-style (format-chord initial-chord)]
                         [:td td-style (format-chord target-chord)]
                         [:td td-style (str total-movement)]

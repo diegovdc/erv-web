@@ -1135,7 +1135,7 @@
          [formula-favorite-heart (coefs->formula coefs)]]
         [:div {:style {:display "flex"
                        :gap 16
-                       :border-top "1px solid grey"}}
+                       :border-top "1px solid var(--color-line)"}}
          [:div {:style {:display "flex"
                         :align-items "center"
                         :gap 8

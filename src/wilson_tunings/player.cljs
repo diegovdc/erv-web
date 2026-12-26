@@ -191,7 +191,7 @@
                        :height 11
                        :border-radius "50%"
                        :background-color "var(--color-accent)"
-                       :border "1px solid #1e001e"
+                       :border "1px solid var(--color-seed-plum)"
                        :box-sizing "border-box"
                        :pointer-events "none"}}])]))
 

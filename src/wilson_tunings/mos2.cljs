@@ -36,8 +36,8 @@
               [:span {:key i
                       :style {:display "inline-block"
                               :width (* unit interval)
-                              :border-bottom "1px solid black"}}
-               [:span {:style {:border-left "1px solid black"
+                      :border-bottom "1px solid var(--color-ink)"}}
+               [:span {:style {:border-left "1px solid var(--color-ink)"
                                :padding-left 3}}
                 interval]])
             intervals)]
