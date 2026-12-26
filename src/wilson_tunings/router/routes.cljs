@@ -6,6 +6,7 @@
    [wilson-tunings.cps-colors :as cps-colors]
    [wilson-tunings.cps.core :as cps]
    [wilson-tunings.design-system :as design-system]
+   [wilson-tunings.design-system-palettes :as design-system-palettes]
    [wilson-tunings.design-system-tailwind :as design-system-tailwind]
    [wilson-tunings.editor.core :as editor]
    [wilson-tunings.home :as home]
@@ -43,6 +44,12 @@
    ["/design-system-tailwind"
     {:name      :routes/design-system-tailwind
      :view      #'design-system-tailwind/main
+     :controllers
+     [{:start (fn [_params])
+       :stop  (fn [_params])}]}]
+   ["/design-system-palettes"
+    {:name      :routes/design-system-palettes
+     :view      #'design-system-palettes/main
      :controllers
      [{:start (fn [_params])
        :stop  (fn [_params])}]}]

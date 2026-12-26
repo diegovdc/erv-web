@@ -494,6 +494,9 @@
       [:span {:class "ui-badge"} "Tailwind candidate"]
       [:div {:class "flex flex-wrap items-center gap-4"}
        [:a {:class "ui-link text-xs" :href (href :routes/home)} "Home"]
+       [:a {:class "ui-link text-xs"
+            :href (href :routes/design-system-palettes)}
+        "Color palettes"]
        [:a {:class "ui-link text-xs" :href (href :routes/design-system)}
         "Legacy raw inventory"]]]
      [:h1 {:class "ui-title"} "Normalized UI system"]
