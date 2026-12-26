@@ -86,6 +86,11 @@
 }
 
 @layer base {
+  * {
+    box-sizing: border-box;
+    font-family: var(--font-sans);
+  }
+
   body {
     background-color: #ffffff;
   }
@@ -591,5 +596,85 @@
   .ui-theme .ui-tab--cycle.ui-tab--active:hover:not(:disabled) {
     background-color: color-mix(in srgb, var(--color-tab-accent) 34%, white);
     opacity: 1;
+  }
+
+  /* Beating Analyzer intentionally inverts its page. Keep its sticky table
+     behavior and data-specific colors as a dedicated visualizer exception. */
+  .beating-analyzer__table {
+    position: relative;
+  }
+
+  .beating-analyzer__table,
+  .beating-analyzer__table th,
+  .beating-analyzer__table td {
+    border-collapse: collapse;
+    border: 1px solid black;
+  }
+
+  .beating-analyzer__table th {
+    min-width: 70px;
+    padding: 0 4px;
+  }
+
+  .beating-analyzer__table thead th {
+    position: sticky;
+    top: 0;
+    background: var(--color-surface);
+    z-index: 1;
+  }
+
+  .beating-analyzer__table thead th:nth-child(1),
+  .beating-analyzer__table tbody td:nth-child(1) {
+    position: sticky;
+    left: 0;
+    background: var(--color-surface);
+    z-index: 11;
+    width: 100px;
+    min-width: 100px;
+  }
+
+  .beating-analyzer__table thead th:nth-child(2),
+  .beating-analyzer__table tbody td:nth-child(2) {
+    position: sticky;
+    left: 99px;
+    background: var(--color-surface);
+    z-index: 11;
+    min-width: 150px;
+  }
+
+  .beating-analyzer__table thead th:nth-child(1),
+  .beating-analyzer__table thead th:nth-child(2) {
+    z-index: 12;
+  }
+
+  .beating-analyzer__table thead th::after,
+  .beating-analyzer__table tbody td::after {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    right: 0;
+    left: 0;
+    height: 1px;
+    background: var(--color-line-soft);
+  }
+
+  .beating-analyzer__table thead th:nth-child(1)::before,
+  .beating-analyzer__table tbody td:nth-child(1)::before,
+  .beating-analyzer__table thead th:nth-child(2)::before,
+  .beating-analyzer__table tbody td:nth-child(2)::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--color-line-soft);
+    z-index: 1;
+  }
+
+  .beating-analyzer__table tr:hover,
+  .beating-analyzer__table tr:hover td:nth-child(1),
+  .beating-analyzer__table tr:hover td:nth-child(2) {
+    background-color: beige;
   }
 }
