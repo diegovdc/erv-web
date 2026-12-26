@@ -5,6 +5,7 @@
    [erv.utils.conversions :as conv]
    [erv.utils.core :refer [round2]]
    [erv.utils.exact :as exact]
+   [wilson-tunings.i18n :refer [tr]]
    [wilson-tunings.intervals :as intervals]))
 
 (defn coefs->formula
@@ -50,18 +51,18 @@
         y (parse-integer-field formula-y)
         error (cond
                 (some #{::invalid} [a x b y])
-                "Enter integer values for A, x, B, and y."
+                (tr :meru-catalog.error.formula-integers)
 
                 (or (and (integer? a) (zero? a))
                     (and (integer? b) (zero? b)))
-                "A and B cannot be zero."
+                (tr :meru-catalog.error.formula-zero)
 
                 (or (and (integer? x) (<= x 0))
                     (and (integer? y) (<= y 0)))
-                "x and y must be positive integers."
+                (tr :meru-catalog.error.formula-lag-positive)
 
                 (and (integer? x) (integer? y) (= x y))
-                "x and y must be different."
+                (tr :meru-catalog.error.formula-lags-same)
 
                 :else nil)
         full? (and (integer? a)
@@ -169,7 +170,7 @@
            generator-units]}]
   (let [units (keyword (or generator-units :cents))]
     (if-not (#{:cents :ratio} units)
-      {:error "Choose cents or ratio as the generator unit."}
+      {:error (tr :meru-catalog.error.generator-unit)}
       (let [center (parse-generator-value units generator-center)
             range (if (str/blank? (some-> generator-range str str/trim))
                     (default-generator-range units)
@@ -178,29 +179,29 @@
                      (generator-bounds center range units))]
         (cond
           (nil? center)
-          {:error "Generator center is required."}
+          {:error (tr :meru-catalog.error.generator-center-required)}
 
           (= ::invalid center)
           {:error (if (= units :ratio)
-                    "Enter a ratio like 3/2 or a decimal like 1.5."
-                    "Enter a numeric generator center.")}
+                    (tr :meru-catalog.error.generator-center-ratio)
+                    (tr :meru-catalog.error.generator-center-number))}
 
           (= ::invalid range)
           {:error (if (= units :ratio)
-                    "Enter a ratio or decimal generator range."
-                    "Enter a numeric generator range.")}
+                    (tr :meru-catalog.error.generator-range-ratio)
+                    (tr :meru-catalog.error.generator-range-number))}
 
           (and (= units :ratio) (< center 1))
-          {:error "Generator ratio must be at least 1."}
+          {:error (tr :meru-catalog.error.generator-ratio-min)}
 
           (and (= units :ratio) (< range 1))
-          {:error "Range ratio must be at least 1."}
+          {:error (tr :meru-catalog.error.range-ratio-min)}
 
           (neg? range)
-          {:error "Generator range must be non-negative."}
+          {:error (tr :meru-catalog.error.generator-range-negative)}
 
           (and bounds (neg? (:lower-cents bounds)))
-          {:error "Generator range cannot extend below 0 cents."}
+          {:error (tr :meru-catalog.error.generator-range-cents)}
 
           :else
           {:center center
@@ -252,19 +253,29 @@
         range-info (when (= units :ratio)
                      (generator-range-equivalence filter-data))]
     (case units
-      :ratio (str (when (str/includes? (or raw "") "/") (str raw " = "))
-                  (round2 4 ratio) " = " (round2 2 cents) "¢"
-                  (when range-info
-                    (let [{:keys [raw range range-cents
-                                  lower-cents upper-cents]} range-info]
-                      (str "; range " raw
-                           (when (str/includes? (or raw "") "/")
-                             (str " = " (round2 4 range)))
-                           " = " (round2 2 range-cents) "¢"
-                           "; search "
-                           (round2 2 lower-cents) "–"
-                           (round2 2 upper-cents) "¢"))))
-      :cents (str raw "¢ ≈ ratio " (round2 4 ratio))
+      :ratio
+      (let [center-display (if (str/includes? (or raw "") "/")
+                             (str raw " = " (round2 4 ratio))
+                             (round2 4 ratio))
+            center-cents (round2 2 cents)]
+        (if range-info
+          (let [{:keys [raw range range-cents lower-cents upper-cents]} range-info
+                range-display (if (str/includes? (or raw "") "/")
+                                (str raw " = " (round2 4 range))
+                                (round2 4 range))]
+            (tr :meru-catalog.generator-preview.ratio-range
+                {:center center-display
+                 :cents center-cents
+                 :range range-display
+                 :range-cents (round2 2 range-cents)
+                 :lower (round2 2 lower-cents)
+                 :upper (round2 2 upper-cents)}))
+          (tr :meru-catalog.generator-preview.ratio
+              {:center center-display
+               :cents center-cents})))
+      :cents (tr :meru-catalog.generator-preview.cents
+                 {:raw raw
+                  :ratio (round2 4 ratio)})
       nil)))
 
 (defn generator-in-range?

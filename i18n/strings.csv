@@ -495,3 +495,132 @@ cps-inputs.set-size,Set size,Tamaño del conjunto
 cps-inputs.set-size-help,determines the number of degrees in the scale,determina el número de grados de la escala
 cps-inputs.period,Period,Periodo
 cps-inputs.period-help,harmonic at which the scale repeats - use 2 for octave,armónico en el que la escala se repite; usa 2 para una octava
+meru-catalog.error.formula-integers,"Enter integer values for A, x, B, and y.","Introduce valores enteros para A, x, B e y."
+meru-catalog.error.formula-zero,A and B cannot be zero.,A y B no pueden ser cero.
+meru-catalog.error.formula-lag-positive,x and y must be positive integers.,x e y deben ser enteros positivos.
+meru-catalog.error.formula-lags-same,x and y must be different.,x e y deben ser diferentes.
+meru-catalog.error.generator-unit,Choose cents or ratio as the generator unit.,Elige cents o razón como unidad del generador.
+meru-catalog.error.generator-center-required,Generator center is required.,Se requiere el centro del generador.
+meru-catalog.error.generator-center-ratio,Enter a ratio like 3/2 or a decimal like 1.5.,Introduce una razón como 3/2 o un decimal como 1.5.
+meru-catalog.error.generator-center-number,Enter a numeric generator center.,Introduce un centro de generador numérico.
+meru-catalog.error.generator-range-ratio,Enter a ratio or decimal generator range.,Introduce un rango de generador como razón o decimal.
+meru-catalog.error.generator-range-number,Enter a numeric generator range.,Introduce un rango de generador numérico.
+meru-catalog.error.generator-ratio-min,Generator ratio must be at least 1.,La razón del generador debe ser al menos 1.
+meru-catalog.error.range-ratio-min,Range ratio must be at least 1.,La razón del rango debe ser al menos 1.
+meru-catalog.error.generator-range-negative,Generator range must be non-negative.,El rango del generador no puede ser negativo.
+meru-catalog.error.generator-range-cents,Generator range cannot extend below 0 cents.,El rango del generador no puede extenderse por debajo de 0 cents.
+meru-catalog.generator-preview.ratio-range,{center} = {cents}¢; range {range} = {range-cents}¢; search {lower}–{upper}¢,{center} = {cents}¢; rango {range} = {range-cents}¢; búsqueda {lower}–{upper}¢
+meru-catalog.generator-preview.ratio,{center} = {cents}¢,{center} = {cents}¢
+meru-catalog.generator-preview.cents,{raw}¢ ≈ ratio {ratio},{raw}¢ ≈ razón {ratio}
+meru-catalog.click-show-horogram,Click to show horogram,Haz clic para mostrar el horograma
+meru-catalog.comments.aria,Comments for this formula,Comentarios de esta fórmula
+meru-catalog.comments.placeholder,Add comments about this formula...,Añade comentarios sobre esta fórmula...
+meru-catalog.comments.storage-note,Favorites and comments are stored in this browser's local storage only. No data leaves the app.,Los favoritos y comentarios se guardan solo en el almacenamiento local de este navegador. Ningún dato sale de la aplicación.
+meru-catalog.comments.title,Comments,Comentarios
+meru-catalog.convergence.beyond-limit,Convergence was not found within index {limit}. The search is capped at {limit} for now; calculating further up can take a long time.,No se encontró la convergencia dentro del índice {limit}. La búsqueda está limitada a {limit} por ahora; calcular más hacia arriba puede tardar mucho.
+meru-catalog.convergence.computing,Finding convergence point...,Buscando el punto de convergencia...
+meru-catalog.convergence.error,Convergence: {message},Convergencia: {message}
+meru-catalog.convergence.ready,Converges at index {index}. Try around index {index} for scales that resemble the convergent one but have different colors.,Converge en el índice {index}. Prueba alrededor del índice {index} para escalas que se parecen a la convergente pero tienen colores diferentes.
+meru-catalog.convergence.ready-range,"Converges at index {index}. For scales that resemble the convergent one but have different colors, try around {start}–{index}.","Converge en el índice {index}. Para escalas que se parecen a la convergente pero tienen colores diferentes, prueba alrededor de {start}–{index}."
+meru-catalog.error.convergence,Could not calculate convergence.,No se pudo calcular la convergencia.
+meru-catalog.error.generate-series,Could not generate the recurrent series.,No se pudo generar la serie recurrente.
+meru-catalog.error.index-invalid,Start index must be a non-negative integer.,El índice inicial debe ser un entero no negativo.
+meru-catalog.error.index-too-large,Start index is too large.,El índice inicial es demasiado grande.
+meru-catalog.error.no-coefficients,This formula has no recurrence coefficients.,Esta fórmula no tiene coeficientes de recurrencia.
+meru-catalog.error.no-convergence,This formula doesn't converge: {formula}.,Esta fórmula no converge: {formula}.
+meru-catalog.error.no-ring-sizes,No MOS ring sizes are available for this series.,No hay tamaños de anillo MOS disponibles para esta serie.
+meru-catalog.error.seed-empty,Seed cannot be empty.,La semilla no puede estar vacía.
+meru-catalog.error.seed-integers,Seed must be a list of integers.,La semilla debe ser una lista de enteros.
+meru-catalog.error.seed-too-short,Seed must have at least {count} integers.,La semilla debe tener al menos {count} enteros.
+meru-catalog.error.series-positive,The recurrent series must contain only positive values.,La serie recurrente solo debe contener valores positivos.
+meru-catalog.favorite.add,Add to favorites,Añadir a favoritos
+meru-catalog.favorite.remove,Remove from favorites,Quitar de favoritos
+meru-catalog.favorites.download,Download favorites,Descargar favoritos
+meru-catalog.favorites.export-help,"Each export contains formula, generator, generator_cents, comments, and saved seeds for every favorite. EDN also includes linked synth presets.","Cada exportación contiene fórmula, generador, generator_cents, comentarios y semillas guardadas de cada favorito. EDN también incluye los preajustes de sintetizador enlazados."
+meru-catalog.favorites.format,Format,Formato
+meru-catalog.favorites.format-aria,Favorite download format,Formato de descarga de favoritos
+meru-catalog.favorites.saved.many,{count} favorites saved locally.,{count} favoritos guardados localmente.
+meru-catalog.favorites.saved.one,1 favorite saved locally.,1 favorito guardado localmente.
+meru-catalog.favorites.title,Favorites,Favoritos
+meru-catalog.filters.favorites-only,Showing favorites only.,Se muestran solo los favoritos.
+meru-catalog.filters.generator-center-aria,Generator center,Centro del generador
+meru-catalog.filters.generator-center-cents-placeholder,e.g. 700,p. ej. 700
+meru-catalog.filters.generator-center-ratio-placeholder,3/2 or 1.5,3/2 o 1.5
+meru-catalog.filters.generator-label,Generator:,Generador:
+meru-catalog.filters.generator-range-aria,Generator range,Rango del generador
+meru-catalog.filters.generator-range-cents-placeholder,e.g. 10,p. ej. 10
+meru-catalog.filters.generator-range-ratio-placeholder,16/15 or 1.0667,16/15 o 1.0667
+meru-catalog.filters.generator-units-aria,Generator units,Unidades del generador
+meru-catalog.filters.ls-pattern,Ls pattern,Patrón Ls
+meru-catalog.filters.mode.filters,Filters,Filtros
+meru-catalog.filters.mode.formula,Formula,Fórmula
+meru-catalog.filters.only-size,Only show selected size,Mostrar solo el tamaño seleccionado
+meru-catalog.filters.search,Search,Buscar
+meru-catalog.filters.size,Size,Tamaño
+meru-catalog.filters.units.cents,cents,cents
+meru-catalog.filters.units.ratio,ratio,razón
+meru-catalog.formula.a-aria,Formula coefficient A,Coeficiente A de la fórmula
+meru-catalog.formula.b-aria,Formula coefficient B,Coeficiente B de la fórmula
+meru-catalog.formula.optional,All fields are optional.,Todos los campos son opcionales.
+meru-catalog.formula.x-aria,Formula lag x,Retardo x de la fórmula
+meru-catalog.formula.y-aria,Formula lag y,Retardo y de la fórmula
+meru-catalog.horogram.help,Click a colored cell in a ring to load its scale into MIDI.,Haz clic en una celda coloreada de un anillo para cargar su escala en MIDI.
+meru-catalog.horogram.loading,Generating horogram...,Generando horograma...
+meru-catalog.horogram.no-mos-scales,No MOS scales available for this series.,No hay escalas MOS disponibles para esta serie.
+meru-catalog.horogram.ring-count,This series has {total} MOS rings.,Esta serie tiene {total} anillos MOS.
+meru-catalog.horogram.ring-count-showing,Showing the first {shown} of {total} MOS rings.,Se muestran los primeros {shown} de {total} anillos MOS.
+meru-catalog.horogram.title,Meru horogram,Horograma de Meru
+meru-catalog.loaded.in-midi,Loaded in MIDI: {ordinal} ring from center ({count} notes),Cargado en MIDI: anillo {ring} desde el centro ({count} notas)
+meru-catalog.loaded.none,Not loaded in MIDI.,No cargado en MIDI.
+meru-catalog.loaded.other,Not loaded in MIDI (another horogram is loaded).,No cargado en MIDI (hay otro horograma cargado).
+meru-catalog.loading,Loading data...,Cargando datos...
+meru-catalog.recurrent-series.all-ones,All 1s,Rellenar con 1
+meru-catalog.recurrent-series.default-colors,Default colors follow the MOS L/s pattern.,Los colores predeterminados siguen el patrón L/s del MOS.
+meru-catalog.recurrent-series.duplicates-warning,Duplicate notes and black rings are normal when the series is still far from convergence. Try a start index nearer the convergence point.,Las notas duplicadas y los anillos negros son normales cuando la serie aún está lejos de la convergencia. Prueba un índice inicial más cercano al punto de convergencia.
+meru-catalog.recurrent-series.fun-colors,Fun colors mode,Modo de colores divertidos
+meru-catalog.recurrent-series.generate,Generate horogram,Generar horograma
+meru-catalog.recurrent-series.generating,Generating...,Generando...
+meru-catalog.recurrent-series.help,Uses this formula's coefficients and MOS ring sizes. Seed needs at least {count} integers; index is 0-based.,Usa los coeficientes de esta fórmula y los tamaños de anillo MOS. La semilla necesita al menos {count} enteros; el índice empieza en 0.
+meru-catalog.recurrent-series.invalid-seed,Enter a valid seed and index to save it,Introduce una semilla e índice válidos para guardarla
+meru-catalog.recurrent-series.random,Random,Aleatorio
+meru-catalog.recurrent-series.recall,Recall,Recuperar
+meru-catalog.recurrent-series.remove,Remove,Quitar
+meru-catalog.recurrent-series.remove-seed-favorite,Remove this seed and index from favorites,Quitar esta semilla e índice de favoritos
+meru-catalog.recurrent-series.save-seed,Save this seed and index to favorites,Guardar esta semilla e índice en favoritos
+meru-catalog.recurrent-series.saved-seed,Seed [{seed}] · index {index},Semilla [{seed}] · índice {index}
+meru-catalog.recurrent-series.saved-seeds,Saved seeds + indices,Semillas e índices guardados
+meru-catalog.recurrent-series.seed-label,Seed,Semilla
+meru-catalog.recurrent-series.start-index,Start index,Índice inicial
+meru-catalog.recurrent-series.title,Recurrent series,Serie recurrente
+meru-catalog.recurrent-series.use-converged,Use converged horogram,Usar el horograma convergido
+meru-catalog.ring.duplicate-warning,"This ring contains duplicate notes, consider using another seed or increasing the start index.",Este anillo contiene notas duplicadas; considera usar otra semilla o aumentar el índice inicial.
+meru-catalog.scl.download,Download .scl,Descargar .scl
+meru-catalog.scl.download-title,Download the selected ring's scale as a Scala .scl file,Descargar la escala del anillo seleccionado como archivo Scala .scl
+meru-catalog.scl.select-first,Select a ring in the horogram first,Selecciona primero un anillo en el horograma
+meru-catalog.scl.select-ring,Select a ring to choose a scale.,Selecciona un anillo para elegir una escala.
+meru-catalog.search.no-favorites-found,No favorites found.,No se encontraron favoritos.
+meru-catalog.search.no-favorites-match,No favorites match these filters.,Ningún favorito coincide con estos filtros.
+meru-catalog.search.no-favorites-yet,No favorites yet.,Aún no hay favoritos.
+meru-catalog.search.no-results,No search results found.,No se encontraron resultados de búsqueda.
+meru-catalog.share.aria,Share this formula,Compartir esta fórmula
+meru-catalog.share.button,Share,Compartir
+meru-catalog.share.cancel,Cancel,Cancelar
+meru-catalog.share.copied,Copied!,¡Copiado!
+meru-catalog.share.copy-link,Copy link,Copiar enlace
+meru-catalog.share.copy-prompt,Copy this link:,Copia este enlace:
+meru-catalog.share.include-help,"This embeds the synth settings currently in use, even if they are not saved as a preset.","Esto incrusta la configuración del sintetizador que se está usando, aunque no esté guardada como preajuste."
+meru-catalog.share.include-label,Include current synth configuration,Incluir configuración actual del sintetizador
+meru-catalog.share.include-question,Include the current synth configuration in the copied link?,¿Incluir la configuración actual del sintetizador en el enlace copiado?
+meru-catalog.share.title,Share formula,Compartir fórmula
+meru-catalog.share.title-attr,Copy a link to this formula and series,Copia un enlace a esta fórmula y serie
+meru-catalog.show-horogram,Show horogram,Mostrar horograma
+meru-catalog.subtitle,Recurrent series data explorer,Explorador de datos de series recurrentes
+meru-catalog.synth.current-linked,Current synth is linked to this formula.,El sintetizador actual está enlazado a esta fórmula.
+meru-catalog.synth.favorite-help,Favorite this formula to link synth presets.,Marca esta fórmula como favorita para enlazar preajustes de sintetizador.
+meru-catalog.synth.link-current,Link current synth:,Enlazar sintetizador actual:
+meru-catalog.synth.link-preset,Link {name},Enlazar {name}
+meru-catalog.synth.none,No synths linked yet.,Aún no hay sintetizadores enlazados.
+meru-catalog.synth.save-and-link,Save current synth & link,Guardar sintetizador actual y enlazar
+meru-catalog.synth.save-link-submit,Save & link,Guardar y enlazar
+meru-catalog.synth.title,Synth presets for this formula,Preajustes de sintetizador para esta fórmula
+meru-catalog.title,Mount Meru Catalog,Catálogo Mount Meru

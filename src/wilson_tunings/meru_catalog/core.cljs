@@ -20,6 +20,7 @@
    [wilson-tunings.synth :as synth]
    [wilson-tunings.modal :as modal]
    [wilson-tunings.runtime :as runtime]
+   [wilson-tunings.i18n :refer [tr]]
    [wilson-tunings.themes :as themes]
    [wilson-tunings.utils :refer [format]]))
 
@@ -251,10 +252,10 @@
                    (remove str/blank?))]
     (cond
       (empty? parts)
-      {:error "Seed cannot be empty."}
+      {:error (tr :meru-catalog.error.seed-empty)}
 
       (some #(not (re-matches #"-?\d+" %)) parts)
-      {:error "Seed must be a list of integers."}
+      {:error (tr :meru-catalog.error.seed-integers)}
 
       :else
       {:seed (mapv #(js/parseInt % 10) parts)})))
@@ -266,8 +267,8 @@
       (let [index (js/parseInt text 10)]
         (if (js/Number.isSafeInteger index)
           {:index index}
-          {:error "Start index is too large."}))
-      {:error "Start index must be a non-negative integer."})))
+          {:error (tr :meru-catalog.error.index-too-large)}))
+      {:error (tr :meru-catalog.error.index-invalid)})))
 
 (defn seed-favorite-entry?
   [entry]
@@ -374,7 +375,7 @@
          (cond
            (nil? index)
            {:status :error
-            :message "Could not calculate convergence."}
+            :message (tr :meru-catalog.error.convergence)}
 
            (> index convergence-search-limit)
            {:status :beyond-limit
@@ -385,7 +386,7 @@
        (catch :default error
          {:status :error
           :message (or (.-message error)
-                       "Could not calculate convergence.")})))))
+                       (tr :meru-catalog.error.convergence))})))))
 
 (defn generate-recurrent-horogram-data
   [series seed index]
@@ -395,13 +396,13 @@
         shown-sizes (vec (take max-horogram-rings sizes))]
     (cond
       (nil? max-lag)
-      {:error "This formula has no recurrence coefficients."}
+      {:error (tr :meru-catalog.error.no-coefficients)}
 
       (< (count seed) max-lag)
-      {:error (str "Seed must have at least " max-lag " integers.")}
+      {:error (tr :meru-catalog.error.seed-too-short {:count max-lag})}
 
       (empty? shown-sizes)
-      {:error "No MOS ring sizes are available for this series."}
+      {:error (tr :meru-catalog.error.no-ring-sizes)}
 
       :else
       (let [largest-ring-size (apply max shown-sizes)
@@ -414,7 +415,7 @@
                 exact-series (mapv #(e/string->integer (str %))
                                    (take needed raw))]
             (if (some #(not (e/pos? %)) exact-series)
-              {:error "The recurrent series must contain only positive values."}
+              {:error (tr :meru-catalog.error.series-positive)}
               (let [taken (vec (drop index exact-series))
                     first-term (first taken)
                     normalized-taken (mapv #(e// % first-term) taken)]
@@ -432,7 +433,7 @@
                                     (mapv e/integer->string taken)}})))
           (catch :default error
             {:error (or (.-message error)
-                        "Could not generate the recurrent series.")}))))))
+                        (tr :meru-catalog.error.generate-series))}))))))
 
 (defonce horogram-visualizer-theme (atom :spectrum))
 
@@ -651,16 +652,18 @@
            (number? ring-index)
            (number? ring-size))
       [:span {:style {:color "var(--color-accent)"}}
-       (str "Loaded in MIDI: " (ordinal (inc ring-index))
-            " ring from center (" ring-size " notes)")]
+       (tr :meru-catalog.loaded.in-midi
+           {:ordinal (ordinal (inc ring-index))
+            :ring (inc ring-index)
+            :count ring-size})]
 
       info
       [:span {:style {:color "var(--color-ink-muted)"}}
-       "Not loaded in MIDI (another horogram is loaded)."]
+       (tr :meru-catalog.loaded.other)]
 
       :else
       [:span {:style {:color "var(--color-ink-muted)"}}
-       "Not loaded in MIDI."])))
+       (tr :meru-catalog.loaded.none)])))
 
 (defn horogram-source-id
   [series]
@@ -915,8 +918,8 @@
         include-synth? (r/atom false)]
     (fn [series]
       (let [label (case @status
-                    "copied" "Copied!"
-                    "Share")
+                    "copied" (tr :meru-catalog.share.copied)
+                    (tr :meru-catalog.share.button))
             copy-url! (fn [include-synth?]
                         (let [url (formula-share-url series
                                                      {:include-synth? include-synth?})
@@ -925,7 +928,7 @@
                               fallback (fn []
                                          (reset! share-open? false)
                                          (reset! status nil)
-                                         (js/prompt "Copy this link:" url))]
+                                         (js/prompt (tr :meru-catalog.share.copy-prompt) url))]
                           (if clipboard
                             (-> (.writeText clipboard url)
                                 (.then (fn [_]
@@ -939,8 +942,8 @@
         [:span {:style {:display "inline-flex"
                         :align-items "center"}}
          [:button {:type "button"
-                   :aria-label "Share this formula"
-                   :title "Copy a link to this formula and series"
+                   :aria-label (tr :meru-catalog.share.aria)
+                   :title (tr :meru-catalog.share.title-attr)
                    :style {:font-size "var(--text-xs)"}
                    :on-click (fn [event]
                                (.stopPropagation event)
@@ -957,8 +960,8 @@
            :children
            (when @share-open?
              [:div
-              [:h3 {:style {:margin-top 0}} "Share formula"]
-              [:p "Include the current synth configuration in the copied link?"]
+              [:h3 {:style {:margin-top 0}} (tr :meru-catalog.share.title)]
+              [:p (tr :meru-catalog.share.include-question)]
               [:label {:style {:display "flex"
                                :align-items "center"
                                :gap 8
@@ -968,11 +971,11 @@
                         :on-change (fn [event]
                                      (reset! include-synth?
                                              (.. event -target -checked))) :class "ui-check"}]
-               "Include current synth configuration"]
+               (tr :meru-catalog.share.include-label)]
               [:p {:style {:margin "0 0 12px"
                            :font-size "var(--text-xs)"
                            :color "var(--color-ink-muted)"}}
-               "This embeds the synth settings currently in use, even if they are not saved as a preset."]
+               (tr :meru-catalog.share.include-help)]
               [:div {:style {:display "flex"
                              :justify-content "flex-end"
                              :gap 8}}
@@ -980,23 +983,23 @@
                          :on-click (fn [event]
                                      (.stopPropagation event)
                                      (copy-url! @include-synth?)) :class "ui-button"}
-                "Copy link"]
+                (tr :meru-catalog.share.copy-link)]
                [:button {:type "button"
                          :on-click (fn [event]
                                      (.stopPropagation event)
                                      (reset! share-open? false)) :class "ui-button"}
-                "Cancel"]]])}]]))))
+                (tr :meru-catalog.share.cancel)]]])}]]))))
 
 (defn favorite-toggle-button
   [formula]
   (let [is-favorite? (favorite? formula)]
     [:button {:type "button"
               :aria-label (if is-favorite?
-                            "Remove from favorites"
-                            "Add to favorites")
+                            (tr :meru-catalog.favorite.remove)
+                            (tr :meru-catalog.favorite.add))
               :title (if is-favorite?
-                       "Remove from favorites"
-                       "Add to favorites")
+                       (tr :meru-catalog.favorite.remove)
+                       (tr :meru-catalog.favorite.add))
               :on-click (fn [event]
                           (.stopPropagation event)
                           (toggle-favorite! formula))
@@ -1027,11 +1030,11 @@
     [:div {:style {:margin-top 16
                    :border-top "1px solid var(--color-line-soft)"
                    :padding-top 12}}
-     [:h4 {:style {:margin "0 0 6px"}} "Comments"]
+     [:h4 {:style {:margin "0 0 6px"}} (tr :meru-catalog.comments.title)]
      [:textarea {:value text
                  :rows 3
-                 :placeholder "Add comments about this formula..."
-                 :aria-label "Comments for this formula"
+                 :placeholder (tr :meru-catalog.comments.placeholder)
+                 :aria-label (tr :meru-catalog.comments.aria)
                  :style {:width "100%"
                          :box-sizing "border-box"
                          :font-family "inherit"
@@ -1043,7 +1046,7 @@
      [:div {:style {:margin-top 6
                     :font-size "var(--text-xs)"
                     :color "var(--color-ink-muted)"}}
-      "Favorites and comments are stored in this browser's local storage only. No data leaves the app."]]))
+      (tr :meru-catalog.comments.storage-note)]]))
 
 (defn formula-synth-links
   [formula]
@@ -1060,7 +1063,7 @@
                          :padding-bottom 12
                          :border-bottom "1px solid var(--color-line-soft)"}}
            [:h4 {:style {:margin "0 0 4px" :font-size "var(--text-sm)"}}
-            "Synth presets for this formula"]
+            (tr :meru-catalog.synth.title)]
            (if (seq linked)
              [:div
               (for [preset linked]
@@ -1072,13 +1075,13 @@
              [:p {:style {:margin "0 0 6px"
                           :font-size "var(--text-xs)"
                           :color "var(--color-ink-muted)"}}
-              "No synths linked yet."])
+              (tr :meru-catalog.synth.none)])
            (if is-favorite?
              (cond
                (seq unlinked-matches)
                [:div
                 [:div {:style {:margin "0 0 4px" :font-size "var(--text-xs)"}}
-                 "Link current synth:"]
+                 (tr :meru-catalog.synth.link-current)]
                 (for [preset unlinked-matches]
                   ^{:key (:id preset)}
                   [:button {:type "button"
@@ -1087,13 +1090,13 @@
                                         (.stopPropagation event)
                                         (synth/link-preset-to-formula!
                                          (:id preset) formula)) :class "ui-button"}
-                   (str "Link " (:name preset))])]
+                   (tr :meru-catalog.synth.link-preset {:name (:name preset)})])]
 
                (seq matches)
                [:p {:style {:margin "0 0 6px"
                             :font-size "var(--text-xs)"
                             :color "var(--color-ink-muted)"}}
-                "Current synth is linked to this formula."]
+                (tr :meru-catalog.synth.current-linked)]
 
                :else
                [:div
@@ -1102,11 +1105,11 @@
                             :on-click (fn [event]
                                         (.stopPropagation event)
                                         (reset! saving? true)) :class "ui-button"}
-                   "Save current synth & link"])
+                   (tr :meru-catalog.synth.save-and-link)])
                 (when @saving?
                   [synth/preset-details-form
                    {:default-name (synth/default-preset-name)
-                    :submit-label "Save & link"
+                    :submit-label (tr :meru-catalog.synth.save-link-submit)
                     :on-submit (fn [{:keys [name tags]}]
                                  (let [preset (synth/save-preset! name tags)]
                                    (synth/link-preset-to-formula!
@@ -1118,7 +1121,7 @@
              [:p {:style {:margin "0 0 6px"
                           :font-size "var(--text-xs)"
                           :color "var(--color-ink-muted)"}}
-              "Favorite this formula to link synth presets."])])))))
+              (tr :meru-catalog.synth.favorite-help)])])))))
 
 (defn data-view [data]
   (let [fd @filter-data
@@ -1142,8 +1145,8 @@
                         :gap 8
                         :flex-shrink 0}}
           [:button {:type "button"
-                    :title "Show horogram"
-                    :aria-label "Show horogram"
+                    :title (tr :meru-catalog.show-horogram)
+                    :aria-label (tr :meru-catalog.show-horogram)
                     :style {:background "none"
                             :border "none"
                             :padding 0
@@ -1154,7 +1157,7 @@
            [horogram-icon]]
           [:span {:class "ui-link"
                   :style {:cursor "pointer"}
-                  :title "Click to show horogram"
+                  :title (tr :meru-catalog.click-show-horogram)
                   :on-click (fn [_] (open-horogram! series))}
            (str (round2 4 g) "...") [:br]
            (str (round2 2 (conv/ratio->cents g)) "c")]]
@@ -1219,13 +1222,13 @@
               (update-search-results! [created] nil))
             (update-search-results!
              []
-             (str "This formula doesn't converge: " formula-text ".")))))
+             (tr :meru-catalog.error.no-convergence {:formula formula-text})))))
 
       :else
       (let [results (search/search-formula @meru-data parsed)]
         (update-search-results!
          results
-         (when (empty? results) "No search results found."))))))
+         (when (empty? results) (tr :meru-catalog.search.no-results)))))))
 
 (defn search-by-filters!
   []
@@ -1239,7 +1242,7 @@
                       :size (:size @filter-data)})]
         (update-search-results!
          results
-         (when (empty? results) "No search results found."))))))
+         (when (empty? results) (tr :meru-catalog.search.no-results)))))))
 
 (defn search-by-favorites!
   []
@@ -1248,8 +1251,8 @@
      results
      (when (empty? results)
        (if (empty? @favorites)
-         "No favorites yet."
-         "No favorites found.")))))
+         (tr :meru-catalog.search.no-favorites-yet)
+         (tr :meru-catalog.search.no-favorites-found))))))
 
 (defn- favorite-series-data
   []
@@ -1277,7 +1280,7 @@
         (update-search-results!
          results
          (when (empty? results)
-           "No favorites match these filters."))))))
+           (tr :meru-catalog.search.no-favorites-match)))))))
 
 (defn run-search!
   []
@@ -1298,8 +1301,8 @@
         filters-mode? (= :filters mode)
         units (or (:generator-units fd) :cents)
         ratio-units? (= units :ratio)
-        generator-placeholder (if ratio-units? "3/2 or 1.5" "e.g. 700")
-        range-placeholder (if ratio-units? "16/15 or 1.0667" "e.g. 10")
+        generator-placeholder (if ratio-units? (tr :meru-catalog.filters.generator-center-ratio-placeholder) (tr :meru-catalog.filters.generator-center-cents-placeholder))
+        range-placeholder (if ratio-units? (tr :meru-catalog.filters.generator-range-ratio-placeholder) (tr :meru-catalog.filters.generator-range-cents-placeholder))
         default-range (search/default-generator-range units)
         range-value (or (:generator-range fd) default-range)
         input-style {:width 100}
@@ -1314,7 +1317,7 @@
        [:p {:style {:margin "0 0 8px"
                     :font-size "var(--text-xs)"
                     :color "var(--color-ink-muted)"}}
-        "Showing favorites only."])
+        (tr :meru-catalog.filters.favorites-only)])
      (when-not hide-search-mode?
        [:div {:style {:display "flex"
                     :gap 12
@@ -1326,7 +1329,7 @@
                 :on-change (fn [_]
                              (swap! filter-data assoc :search-mode :filters)
                              (reset! search-message nil)) :class "ui-check"}]
-       " Filters"]
+       (str " " (tr :meru-catalog.filters.mode.filters))]
       [:label {:style {:text-wrap "nowrap"}}
        [:input {:type "radio"
                 :name "meru-search-mode"
@@ -1334,7 +1337,7 @@
                 :on-change (fn [_]
                              (swap! filter-data assoc :search-mode :favorites)
                              (reset! search-message nil)) :class "ui-check"}]
-       " Favorites"]
+       (str " " (tr :meru-catalog.favorites.title))]
       [:label {:style {:text-wrap "nowrap"}}
        [:input {:type "radio"
                 :name "meru-search-mode"
@@ -1342,7 +1345,7 @@
                 :on-change (fn [_]
                              (swap! filter-data assoc :search-mode :formula)
                              (reset! search-message nil)) :class "ui-check"}]
-       " Formula"]])
+       (str " " (tr :meru-catalog.filters.mode.formula))]])
 
      (when-not hide-search-mode?
        [:div {:style {:display "flex"
@@ -1356,7 +1359,7 @@
        [:input {:style formula-input-style
                 :type "number"
                 :step 1
-                :aria-label "Formula coefficient A"
+                :aria-label (tr :meru-catalog.formula.a-aria)
                 :value (or (:formula-a fd) "")
                 :disabled (not formula-mode?)
                 :on-change (fn [e]
@@ -1368,7 +1371,7 @@
                 :type "number"
                 :step 1
                 :min 1
-                :aria-label "Formula lag x"
+                :aria-label (tr :meru-catalog.formula.x-aria)
                 :value (or (:formula-x fd) "")
                 :disabled (not formula-mode?)
                 :on-change (fn [e]
@@ -1379,7 +1382,7 @@
        [:input {:style formula-input-style
                 :type "number"
                 :step 1
-                :aria-label "Formula coefficient B"
+                :aria-label (tr :meru-catalog.formula.b-aria)
                 :value (or (:formula-b fd) "")
                 :disabled (not formula-mode?)
                 :on-change (fn [e]
@@ -1391,7 +1394,7 @@
                 :type "number"
                 :step 1
                 :min 1
-                :aria-label "Formula lag y"
+                :aria-label (tr :meru-catalog.formula.y-aria)
                 :value (or (:formula-y fd) "")
                 :disabled (not formula-mode?)
                 :on-change (fn [e]
@@ -1399,7 +1402,7 @@
                                           (some-> e .-target .-value))) :class "ui-input w-auto"}]]
       [:span {:style {:font-size "var(--text-xs)"
                       :color "var(--color-ink-muted)"}}
-       "All fields are optional."]])
+       (tr :meru-catalog.formula.optional)]])
 
      [:div {:style {:display "flex"
                     :align-items "center"
@@ -1407,13 +1410,13 @@
                     :flex-wrap "wrap"
                     :margin-bottom 8
                     :opacity (if filters-mode? 1 0.55)}}
-      [:span "Generator:"]
+      [:span (tr :meru-catalog.filters.generator-label)]
       [:input {:style number-style
                :type (if ratio-units? "text" "number")
                :step (when-not ratio-units? "any")
                :inputMode (if ratio-units? "text" "decimal")
                :placeholder generator-placeholder
-               :aria-label "Generator center"
+               :aria-label (tr :meru-catalog.filters.generator-center-aria)
                :value (or (:generator-center fd) "")
                :disabled (not filters-mode?)
                :on-change (fn [e]
@@ -1425,20 +1428,20 @@
                :step (when-not ratio-units? "any")
                :inputMode (if ratio-units? "text" "decimal")
                :placeholder range-placeholder
-               :aria-label "Generator range"
+               :aria-label (tr :meru-catalog.filters.generator-range-aria)
                :value range-value
                :disabled (not filters-mode?)
                :on-change (fn [e]
                             (set-filter! :generator-range
                                          (some-> e .-target .-value))) :class "ui-input w-auto"}]
-      [:select {:aria-label "Generator units"
+      [:select {:aria-label (tr :meru-catalog.filters.generator-units-aria)
                 :value (name units)
                 :disabled (not filters-mode?)
                 :on-change (fn [e]
                              (set-filter! :generator-units
                                           (keyword (some-> e .-target .-value)))) :class "ui-select w-auto"}
-       [:option {:value "cents"} "cents"]
-       [:option {:value "ratio"} "ratio"]]
+       [:option {:value "cents"} (tr :meru-catalog.filters.units.cents)]
+       [:option {:value "ratio"} (tr :meru-catalog.filters.units.ratio)]]
       (when-let [preview (search/generator-preview fd)]
         [:span {:style {:font-size "var(--text-xs)"
                         :color "var(--color-ink-muted)"
@@ -1453,8 +1456,8 @@
                     :opacity (if filters-mode? 1 0.55)}}
       [:input {:style input-style
                :type "text"
-               :placeholder "Ls pattern"
-               :aria-label "Ls pattern"
+               :placeholder (tr :meru-catalog.filters.ls-pattern)
+               :aria-label (tr :meru-catalog.filters.ls-pattern)
                :value (:Ls-pattern fd)
                :disabled (not filters-mode?)
                :on-change (fn [e]
@@ -1466,8 +1469,8 @@
                       :flex-direction "column"}}
        [:input {:style input-style
                 :type "text"
-                :placeholder "Size"
-                :aria-label "Size"
+                :placeholder (tr :meru-catalog.filters.size)
+                :aria-label (tr :meru-catalog.filters.size)
                 :value (:size fd)
                 :disabled (not filters-mode?)
                 :on-change (fn [e]
@@ -1484,11 +1487,11 @@
                  :on-change (fn [e]
                               (set-filter! :only-this-size?
                                            (some-> e .-target .-checked))) :class "ui-check"}]
-        "Only show selected size"]]]
+        (tr :meru-catalog.filters.only-size)]]]
 
      [:button {:type "button"
                :on-click (fn [_] (search-fn)) :class "ui-button"}
-      "Search"]])))
+      (tr :meru-catalog.filters.search)]])))
 
 (defn favorite-entries
   []
@@ -1609,20 +1612,21 @@
     [:div {:style {:margin-top 32
                    :padding-top 16
                    :border-top "1px solid var(--color-line-soft)"}}
-     [:h3 {:style {:margin "0 0 8px"}} "Favorites"]
+     [:h3 {:style {:margin "0 0 8px"}} (tr :meru-catalog.favorites.title)]
      [:p {:style {:margin "0 0 8px"
                   :font-size "var(--text-xs)"
                   :color "var(--color-ink-muted)"}}
-      (str favorite-count " favorite"
-           (when (not= 1 favorite-count) "s")
-           " saved locally.")]
+      (tr (if (= 1 favorite-count)
+            :meru-catalog.favorites.saved.one
+            :meru-catalog.favorites.saved.many)
+          {:count favorite-count})]
      [:div {:style {:display "flex"
                     :align-items "center"
                     :gap 8}}
       [:label {:style {:font-size "var(--text-xs)"}}
-       "Format "
+       (str (tr :meru-catalog.favorites.format) " ")
        [:select {:value format
-                 :aria-label "Favorite download format"
+                 :aria-label (tr :meru-catalog.favorites.format-aria)
                  :on-change (fn [event]
                               (reset! favorites-download-format
                                       (.. event -target -value))) :class "ui-select w-auto"}
@@ -1631,11 +1635,11 @@
         [:option {:value "csv"} "CSV"]]]
       [:button {:type "button"
                 :on-click (fn [_] (download-favorites! format)) :class "ui-button"}
-       "Download favorites"]]
+       (tr :meru-catalog.favorites.download)]]
      [:p {:style {:margin "8px 0 0"
                   :font-size "var(--text-xs)"
                   :color "var(--color-ink-muted)"}}
-      "Each export contains formula, generator, generator_cents, comments, and saved seeds for every favorite. EDN also includes linked synth presets."]]))
+      (tr :meru-catalog.favorites.export-help)]]))
 
 (defn paged-data-view
   []
@@ -1711,7 +1715,7 @@
                                                                 :bounding-period)}
                                          :scale scale})
                                       scales)
-                    :title "Meru horogram"
+                    :title (tr :meru-catalog.horogram.title)
                     :width size
                     :height size
                     :frame-rate 24
@@ -1796,7 +1800,7 @@
                   :animation "meru-horogram-spin 1s linear infinite"}}]
    [:p {:style {:margin-top 12
                 :color "var(--color-ink-muted)"}}
-    "Generating horogram..."]])
+    (tr :meru-catalog.horogram.loading)]])
 
 (defn horogram-area
   [{:keys [scales source-id color-mode ls-patterns size]
@@ -1818,19 +1822,16 @@
 (defn convergence-note
   [{:keys [status index limit message]}]
   (case status
-    :computing "Finding convergence point..."
+    :computing (tr :meru-catalog.convergence.computing)
     :ready (let [start (max 0 (- index 10))]
              (if (< start index)
-               (str "Converges at index " index ". "
-                    "For scales that resemble the convergent one but have "
-                    "different colors, try around " start "–" index ".")
-               (str "Converges at index " index ". "
-                    "Try around index " index " for scales that resemble the "
-                    "convergent one but have different colors.")))
-    :beyond-limit (str "Convergence was not found within index " limit ". "
-                       "The search is capped at " limit " for now; calculating "
-                       "further up can take a long time.")
-    :error (str "Convergence: " message)
+               (tr :meru-catalog.convergence.ready-range
+                   {:index index :start start})
+               (tr :meru-catalog.convergence.ready
+                   {:index index})))
+    :beyond-limit (tr :meru-catalog.convergence.beyond-limit
+                      {:limit limit})
+    :error (tr :meru-catalog.convergence.error {:message message})
     nil))
 
 (defn recurrent-series-controls
@@ -1903,9 +1904,9 @@
                             (seed-favorites-for-formula formula))
             favorite-label (if current-valid?
                              (if current-favorite?
-                               "Remove this seed and index from favorites"
-                               "Save this seed and index to favorites")
-                             "Enter a valid seed and index to save it")
+                               (tr :meru-catalog.recurrent-series.remove-seed-favorite)
+                               (tr :meru-catalog.recurrent-series.save-seed))
+                             (tr :meru-catalog.recurrent-series.invalid-seed))
             generate!
             (fn [_]
               (when-not busy?
@@ -1919,11 +1920,11 @@
                     (reset! error (:error index-result))
 
                     (nil? max-lag)
-                    (reset! error "This formula has no recurrence coefficients.")
+                    (reset! error (tr :meru-catalog.error.no-coefficients))
 
                     (< (count seed) max-lag)
                     (reset! error
-                            (str "Seed must have at least " max-lag " integers."))
+                            (tr :meru-catalog.error.seed-too-short {:count max-lag}))
 
                     :else
                     (do
@@ -1952,19 +1953,18 @@
                        :padding-bottom 12
                        :border-bottom "1px solid var(--color-line-soft)"}}
          [:h4 {:style {:margin "0 0 4px" :font-size "var(--text-sm)"}}
-          "Recurrent series"]
+          (tr :meru-catalog.recurrent-series.title)]
          [:p {:style {:margin "0 0 6px"
                       :font-size "var(--text-xs)"
                       :color "var(--color-ink-muted)"}}
-          (str "Uses this formula's coefficients and MOS ring sizes. "
-               "Seed needs at least " (or max-lag 0) " integers; index is 0-based.")]
+          (tr :meru-catalog.recurrent-series.help {:count (or max-lag 0)})]
          [:div {:style {:display "flex"
                         :align-items "center"
                         :gap 6
                         :margin-bottom 6}}
-          [:label {:style {:font-size "var(--text-xs)"}} "Seed"]
+          [:label {:style {:font-size "var(--text-xs)"}} (tr :meru-catalog.recurrent-series.seed-label)]
           [:input {:type "text"
-                   :aria-label "Seed"
+                   :aria-label (tr :meru-catalog.recurrent-series.seed-label)
                    :value @seed-input
                    :readOnly busy?
                    :placeholder "1, 1, 1"
@@ -1988,7 +1988,7 @@
                                   (reset! seed-input text)
                                   (reset! error nil)
                                   (compute-convergence! text))) :class "ui-button"}
-           "All 1s"]
+           (tr :meru-catalog.recurrent-series.all-ones)]
           [:button {:type "button"
                     :disabled busy?
                     :on-click (fn [_]
@@ -1996,13 +1996,13 @@
                                   (reset! seed-input text)
                                   (reset! error nil)
                                   (compute-convergence! text))) :class "ui-button"}
-           "Random"]]
+           (tr :meru-catalog.recurrent-series.random)]]
          [:div {:style {:display "flex"
                         :align-items "center"
                         :gap 6}}
-          [:label {:style {:font-size "var(--text-xs)"}} "Start index"]
+          [:label {:style {:font-size "var(--text-xs)"}} (tr :meru-catalog.recurrent-series.start-index)]
           [:input {:type "number"
-                   :aria-label "Start index"
+                   :aria-label (tr :meru-catalog.recurrent-series.start-index)
                    :min 0
                    :step 1
                    :value @index-input
@@ -2017,7 +2017,7 @@
           [:button {:type "button"
                     :disabled busy?
                     :on-click generate! :class "ui-button"}
-           (if @generating? "Generating..." "Generate horogram")]
+           (if @generating? (tr :meru-catalog.recurrent-series.generating) (tr :meru-catalog.recurrent-series.generate))]
           [:button {:type "button"
                     :aria-label favorite-label
                     :title favorite-label
@@ -2046,7 +2046,7 @@
            [:p {:style {:margin "4px 0 0"
                         :font-size "var(--text-2xs)"
                         :color "var(--color-ink-muted)"}}
-            "Duplicate notes and black rings are normal when the series is still far from convergence. Try a start index nearer the convergence point."])
+            (tr :meru-catalog.recurrent-series.duplicates-warning)])
          (when @convergence
            [:p {:style {:margin "4px 0 0"
                         :font-size "var(--text-2xs)"
@@ -2077,22 +2077,22 @@
                                           (if (.. event -target -checked)
                                             :fun
                                             :ls-pattern))) :class "ui-check"}]
-             "Fun colors mode"]
+             (tr :meru-catalog.recurrent-series.fun-colors)]
             [:span {:style {:font-size "var(--text-2xs)" :color "var(--color-ink-muted)"}}
-             "Default colors follow the MOS L/s pattern."]])
+             (tr :meru-catalog.recurrent-series.default-colors)]])
          (when (:recurrent-series series)
            [:div {:style {:margin-top 6}}
             [:button {:type "button"
                       :disabled busy?
                       :on-click (fn [_]
                                   (revert-to-converged-horogram!)) :class "ui-button"}
-             "Use converged horogram"]])
+             (tr :meru-catalog.recurrent-series.use-converged)]])
          (when (seq saved-configs)
            [:div {:style {:margin-top 8
                           :padding-top 8
                           :border-top "1px solid var(--color-surface-muted)"}}
             [:h5 {:style {:margin "0 0 4px" :font-size "var(--text-xs)"}}
-             "Saved seeds + indices"]
+             (tr :meru-catalog.recurrent-series.saved-seeds)]
             (for [{:keys [seed index]} saved-configs]
               ^{:key (str (seed->text seed) "@" index)}
               [:div {:style {:display "flex"
@@ -2104,7 +2104,9 @@
                                :font-size "var(--text-xs)"
                                :line-height 1.3
                                :word-break "break-word"}}
-                (str "Seed [" (seed->text seed) "] · index " index)]
+                (tr :meru-catalog.recurrent-series.saved-seed
+                    {:seed (seed->text seed)
+                     :index index})]
                [:button {:type "button"
                          :disabled busy?
                          :on-click (fn [event]
@@ -2115,12 +2117,12 @@
                                        (reset! error nil)
                                        (compute-convergence! text)
                                        (generate! event))) :class "ui-button"}
-                "Recall"]
+                (tr :meru-catalog.recurrent-series.recall)]
                [:button {:type "button"
                          :on-click (fn [event]
                                      (.stopPropagation event)
                                      (toggle-seed-favorite! formula seed index)) :class "ui-button"}
-                "Remove"]])])
+                (tr :meru-catalog.recurrent-series.remove)]])])
 ]))))
 
 (defn scl-formula-part
@@ -2211,17 +2213,17 @@
      [:button {:type "button"
                :disabled (nil? scale)
                :title (if scale
-                        "Download the selected ring's scale as a Scala .scl file"
-                        "Select a ring in the horogram first")
+                        (tr :meru-catalog.scl.download-title)
+                        (tr :meru-catalog.scl.select-first))
                :on-click (fn [_]
                            (when selected
                              (download-selected-scl! selected))) :class "ui-button"}
-      "Download .scl"]
+      (tr :meru-catalog.scl.download)]
      (when-not scale
        [:span {:style {:margin-left 8
                        :font-size "var(--text-xs)"
                        :color "var(--color-ink-muted)"}}
-        "Select a ring to choose a scale."])]))
+        (tr :meru-catalog.scl.select-ring)])]))
 
 (defn selected-ring-duplicate-warning
   [series]
@@ -2232,7 +2234,7 @@
                    :font-size "var(--text-xs)"
                    :font-weight "bold"
                    :color "var(--color-warning)"}}
-       "This ring contains duplicate notes, consider using another seed or increasing the start index."])))
+       (tr :meru-catalog.ring.duplicate-warning)])))
 
 (defn horogram-formula-title
   [{:keys [series show-favorite? show-share?]}]
@@ -2281,21 +2283,24 @@
      [:p {:style {:margin "0 0 8px"
                   :font-size "var(--text-xs)"
                   :color "var(--color-ink-muted)"}}
-      "Click a colored cell in a ring to load its scale into MIDI."]
+      (tr :meru-catalog.horogram.help)]
      (when (and total-rings (> total-rings horogram-notice-threshold))
        [:p {:style {:margin "0 0 8px"
                     :font-size "var(--text-xs)"
                     :color "var(--color-ink-muted)"}}
         (if (> total-rings max-horogram-rings)
-          (str "Showing the first " max-horogram-rings " of " total-rings " MOS rings.")
-          (str "This series has " total-rings " MOS rings."))])
+          (tr :meru-catalog.horogram.ring-count-showing
+              {:shown max-horogram-rings
+               :total total-rings})
+          (tr :meru-catalog.horogram.ring-count
+              {:total total-rings}))])
      [selected-ring-duplicate-warning series]
      (if (or generating? (seq scales))
        [horogram-area {:scales scales
                        :source-id source-id
                        :color-mode color-mode
                        :ls-patterns ls-patterns}]
-       [:p "No MOS scales available for this series."])
+       [:p (tr :meru-catalog.horogram.no-mos-scales)])
      [selected-ring-duplicate-warning series]
      [scl-download-control {:series series}]
      ^{:key (str source-id)} [recurrent-series-controls
@@ -2319,9 +2324,9 @@
     :reagent-render
     (fn []
       [:div
-       [:h1 "Mount Meru Catalog"]
-       [:p "Recurrent series data explorer"]
+       [:h1 (tr :meru-catalog.title)]
+       [:p (tr :meru-catalog.subtitle)]
        (if-not @ready?
-         [:p "Loading data..."]
+         [:p (tr :meru-catalog.loading)]
          (main-loaded))
        [horogram-modal]])}))
