@@ -4,10 +4,12 @@
    [erv.utils.exact :as exact.utils]
    [erv.utils.ratios :refer [ratios->scale]]
    [erv.visualizers.lattice.v1.lattice :as lattice]
+   [re-frame.core :as rf]
    [reagent.core :as r]
    [wilson-tunings.intervals :as intervals]
    [wilson-tunings.modal :as modal]
    [wilson-tunings.runtime :as runtime]
+   [wilson-tunings.themes :as themes]
    [wilson-tunings.utils :refer [set-body-scrolling!]]))
 
 (defonce scale-string (r/atom "45/44
@@ -101,12 +103,14 @@
   (when (and @lattice-scale-matched?
              @lattice-state)
     (let [state @lattice-state
-          node-index @lattice-node-index]
-      (doseq [{:keys [note ratio]} notes
+          node-index @lattice-node-index
+          theme @(rf/subscribe [:theme/visualizer])]
+      (doseq [{:keys [note ratio degree]} notes
               lattice-ratio (get node-index (ratio-key ratio))]
         (lattice/add-played-ratio state
                                   {:ratio lattice-ratio
-                                   :group-id note})))))
+                                   :group-id note
+                                   :color (themes/highlight-color theme degree)})))))
 
 (defn update-lattice-scale-match!
   []
@@ -163,15 +167,19 @@
 
 (defn draw-lattice!
   []
-  (lattice/draw-lattice
-   {:id lattice-id
-    :host "lattice-canvas"
-    :ratios @lattice-ratios
-    :period @lattice-period
-    :width (- js/window.innerWidth 16)
-    :height js/window.innerHeight
-    :text-type @text-type
-    :frame-rate 24}))
+  (let [colors (themes/visualizer-colors
+                @(rf/subscribe [:theme/visualizer]))]
+    (lattice/draw-lattice
+     {:id lattice-id
+      :host "lattice-canvas"
+      :ratios @lattice-ratios
+      :period @lattice-period
+      :width (- js/window.innerWidth 16)
+      :height js/window.innerHeight
+      :text-type @text-type
+      :background-color (:background colors)
+      :line-color (:line colors)
+      :frame-rate 24})))
 
 (def lattice-view
   (r/create-class

@@ -2,10 +2,12 @@
   (:require
    [clojure.string :as str]
    [erv.visualizers.pitch-wheel.v1.pitch-wheel :as pitch-wheel]
+   [re-frame.core :as rf]
    [reagent.core :as r]
    [wilson-tunings.modal :refer [modal]]
    [wilson-tunings.intervals :as intervals]
-   [wilson-tunings.runtime :as runtime]))
+   [wilson-tunings.runtime :as runtime]
+   [wilson-tunings.themes :as themes]))
 
 (defn remove-comments [strings]
   (remove
@@ -49,7 +51,6 @@
 
 ;; 140/99"))
 
-(def added-note-color [0 255 0])
 (def pitch-wheel-id :constant-structure-analyzer)
 (def pitch-wheel-host-id "cs-analyzer-canvas")
 (def pitch-wheel-visualizer-id ::pitch-wheel)
@@ -71,23 +72,28 @@
                 (parse-numbers @scale-ratios))})
 
 (defn pitch-wheel-added-notes
-  [period]
-  (mapv (fn [ratio]
+  [period theme]
+  (mapv (fn [index ratio]
           {:ratio ratio
            :bounded-ratio ratio
            :bounding-period period
-           :color added-note-color})
+           :color (themes/highlight-color theme index)})
+        (range)
         (parse-numbers @added-notes)))
 
 (defn draw-pitch-wheel!
   []
-  (let [period (parse-period)]
+  (let [period (parse-period)
+        theme @(rf/subscribe [:theme/visualizer])
+        colors (themes/visualizer-colors theme)]
     (reset! pitch-wheel-state
             (pitch-wheel/draw!
              {:id pitch-wheel-id
               :host pitch-wheel-host-id
               :scale-data (pitch-wheel-scale-data period)
-              :added-notes (pitch-wheel-added-notes period)
+              :added-notes (pitch-wheel-added-notes period theme)
+              :background-color (:background colors)
+              :line-color (:line colors)
               :analyze-cs? true}))))
 
 (defn active-scale-matches-pitch-wheel?
@@ -113,11 +119,13 @@
 (defn pitch-wheel-notes-added!
   [notes]
   (when (and @pitch-wheel-scale-matched? @pitch-wheel-state)
-    (let [state @pitch-wheel-state]
-      (doseq [{:keys [note ratio]} notes]
+    (let [state @pitch-wheel-state
+          theme @(rf/subscribe [:theme/visualizer])]
+      (doseq [{:keys [note ratio degree]} notes]
         (pitch-wheel/add-played-ratio state
                                      {:ratio ratio
-                                      :group-id note})))))
+                                      :group-id note
+                                      :color (themes/highlight-color theme degree)})))))
 
 (defn pitch-wheel-notes-removed!
   [notes]
@@ -196,7 +204,7 @@
 
 (defonce show-instructions? (r/atom false))
 (def instructions
-  [:div [:p "This tools allows you to visualize if a scale is a constant structure or not and figure out which notes to add to convert your scale into one. When a scale is not a constant structure red arcs will appear in the scale circle. Usually you will want to add notes to bissect some of these arcs. Added notes will appear as green radius lines. When all arcs disappear then you have a constant structure."]
+  [:div [:p "This tools allows you to visualize if a scale is a constant structure or not and figure out which notes to add to convert your scale into one. When a scale is not a constant structure red arcs will appear in the scale circle. Usually you will want to add notes to bissect some of these arcs. Added notes will appear as colored radius lines. When all arcs disappear then you have a constant structure."]
    [:p "Notes should be specified as ratios (i.e. 3/2)."]
    [:p "The period defaults to 2/1 and can be changed to any ratio."]
    [:p "All notes should be written in a new line. And you can remove a note or add a comment by prefacing a line with a \";\" symbol."]])
