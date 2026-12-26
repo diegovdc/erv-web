@@ -237,11 +237,11 @@
     [:label [:input {:type "radio"
                      :name "text"
                      :checked (= :ratios @text-type)
-                     :on-change (fn [_] (set-text-type! :ratios))}] "Ratios"]
+                     :on-change (fn [_] (set-text-type! :ratios)) :class "ui-check"}] "Ratios"]
     [:label [:input {:type "radio"
                      :name "text"
                      :checked (= :factors @text-type)
-                     :on-change (fn [_] (set-text-type! :factors))}] "Factors"]]
+                     :on-change (fn [_] (set-text-type! :factors)) :class "ui-check"}] "Factors"]]
    (modal/modal {:open? @scale-modal-open?
                  :close-fn (fn [] (reset! scale-modal-open? false))
                  :children [:div
@@ -250,13 +250,13 @@
                                      :value @period-string
                                      :on-change (fn [ev]
                                                   (reset! period-string
-                                                          (-> ev .-target .-value)))}]
+                                                          (-> ev .-target .-value))) :class "ui-input w-auto"}]
                             [:div [:label "Scale"]]
                             [:textarea {:rows 30
                                         :value @scale-string
                                         :on-change (fn [ev]
                                                      (reset! scale-string
-                                                             (-> ev .-target .-value)))}]
+                                                             (-> ev .-target .-value))) :class "ui-textarea w-auto"}]
                             [:button {:on-click (fn []
                                                   (try
                                                     (update-lattice!)

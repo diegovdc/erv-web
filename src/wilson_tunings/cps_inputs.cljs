@@ -67,7 +67,7 @@
              :value factors
              :on-change (fn [event]
                           (on-factors-change
-                           (-> event .-target .-value)))}]]
+                           (-> event .-target .-value))) :class "ui-input w-auto"}]]
    [:label [:span "Set size"
             [:small " (determines the number of degrees in the scale)"]]
     [:input {:style {:display "block"}
@@ -76,7 +76,7 @@
              :value set-size
              :on-change (fn [event]
                           (on-set-size-change
-                           (-> event .-target .-value)))}]]
+                           (-> event .-target .-value))) :class "ui-input w-auto"}]]
    [:label [:span "Period"
             [:small " (harmonic at which the scale repeats - use 2 for octave)"]]
     [:input {:style {:display "block"}
@@ -86,4 +86,4 @@
              :min "1"
              :on-change (fn [event]
                           (on-period-change
-                           (-> event .-target .-value js/Number)))}]]])
+                           (-> event .-target .-value js/Number))) :class "ui-input w-auto"}]]])

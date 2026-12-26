@@ -69,7 +69,7 @@
                                 (let [index (js/parseInt value 10)]
                                   (when-let [scale (get scales index)]
                                     (meru/load-scale-for-ring!
-                                     source-id scale index))))))}
+                                     source-id scale index)))))) :class "ui-select w-auto"}
       [:option {:value ""} "Select a ring"]
       (for [[index scale] (map-indexed vector scales)]
         ^{:key index}

@@ -30,7 +30,7 @@
                                  (rf/dispatch
                                   [:editor/set-export-format
                                    (keyword
-                                    (.. event -target -value))]))}
+                                    (.. event -target -value))])) :class "ui-select w-auto"}
            [:option {:value "scl"} "Scala .scl"]
            [:option {:value "scl-kbm"} "Scala .scl + .kbm"]]]
          [:label {:style {:display "block" :margin-top 8}}
@@ -42,7 +42,7 @@
                    :on-change (fn [event]
                                 (set-export-field!
                                  :name
-                                 (.. event -target -value)))}]]
+                                 (.. event -target -value))) :class "ui-input w-auto"}]]
          [:label {:style {:display "block" :margin-top 8}}
           [:span "Description"]
           [:textarea {:rows 4
@@ -54,7 +54,7 @@
                       :on-change (fn [event]
                                    (set-export-field!
                                     :description
-                                    (.. event -target -value)))}]]
+                                    (.. event -target -value))) :class "ui-textarea w-auto"}]]
          (when (= format :scl-kbm)
            [:div
             [:p {:style {:font-size 12
@@ -71,7 +71,7 @@
                       :on-change (fn [event]
                                    (set-export-field!
                                     :kbm-middle-note
-                                    (.. event -target -value)))}]]
+                                    (.. event -target -value))) :class "ui-input w-auto"}]]
             [:label {:style {:display "block" :margin-top 8}}
              [:span "Reference frequency (Hz)"]
              [:input {:type "number"
@@ -83,7 +83,7 @@
                       :on-change (fn [event]
                                    (set-export-field!
                                     :kbm-frequency
-                                    (.. event -target -value)))}]]
+                                    (.. event -target -value))) :class "ui-input w-auto"}]]
             [:label {:style {:display "block" :margin-top 8}}
              [:span "Mapping degrees"]
              [:input {:type "text"
@@ -93,7 +93,7 @@
                       :on-change (fn [event]
                                    (set-export-field!
                                     :kbm-degrees
-                                    (.. event -target -value)))}]]
+                                    (.. event -target -value))) :class "ui-input w-auto"}]]
             [:p {:style {:font-size 12
                          :color "var(--color-ink-muted)"
                          :margin "4px 0 0"}}

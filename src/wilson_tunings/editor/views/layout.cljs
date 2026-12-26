@@ -126,7 +126,7 @@
                                (.. event -target -value)]))
                 :style {:width "100%"
                         :box-sizing "border-box"
-                        :padding "4px 6px"}}]]
+                        :padding "4px 6px"} :class "ui-input w-auto"}]]
       [:button {:type "button"
                 :disabled (str/blank? name)
                 :title (if (str/blank? name)

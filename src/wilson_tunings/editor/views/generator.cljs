@@ -41,7 +41,7 @@
                              (set-generator-rotation!
                               (if (js/Number.isNaN value)
                                 0
-                                value))))}]]))
+                                value)))) :class "ui-input w-auto"}]]))
 
 
 (defn scale-ratios-panel
@@ -111,7 +111,7 @@
                                  (rf/dispatch
                                   [:editor/set-generator-type
                                    (keyword
-                                    (.. event -target -value))]))}
+                                    (.. event -target -value))])) :class "ui-select w-auto"}
           [:option {:value "edo"} "EDO"]
           [:option {:value "ratio-mos"} "Ratio MOS"]
           [:option {:value "cps"} "CPS"]

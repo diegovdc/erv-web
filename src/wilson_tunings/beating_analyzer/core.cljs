@@ -268,7 +268,7 @@
                          :on-change (fn [ev]
                                       (rf/dispatch [::update-filter
                                                     :beat-freqs
-                                                    {id (-> ev .-target .-checked)}]))}]
+                                                    {id (-> ev .-target .-checked)}])) :class "ui-check"}]
                 (pretty-float (:beat-freq.hz bf)) "hz - "
                 (beat-factors-hiccup  (:beat-freq.factors bf))
                 " - (" (:instances bf) ")"]))
@@ -298,7 +298,7 @@
                        :on-change (fn [ev]
                                     (rf/dispatch [::update-filter
                                                   :degrees
-                                                  {degree (-> ev .-target .-checked)}]))}]
+                                                  {degree (-> ev .-target .-checked)}])) :class "ui-check"}]
               degree])
            degrees)]]))
 
@@ -325,7 +325,7 @@
                        :on-change (fn [ev]
                                     (rf/dispatch [::update-filter
                                                   :periods
-                                                  {period (-> ev .-target .-checked)}]))}]
+                                                  {period (-> ev .-target .-checked)}])) :class "ui-check"}]
               period])
            periods)]]))
 (defn thead
@@ -707,7 +707,7 @@
      [:div [:select
             {:value ratios
              :on-change (fn [ev]
-                          (rf/dispatch [::set-ratios (.. ev -target -value)]))}
+                          (rf/dispatch [::set-ratios (.. ev -target -value)])) :class "ui-select w-auto"}
             [:option "Scale Presets"]
             (map (fn [{:keys [ratios name]}]
                    [:option {:key name :value ratios} name])
@@ -715,25 +715,25 @@
      [:div [:textarea {:rows 19
                        :value ratios
                        :on-change (fn [ev]
-                                    (rf/dispatch [::set-ratios (-> ev .-target .-value)]))}]]
+                                    (rf/dispatch [::set-ratios (-> ev .-target .-value)])) :class "ui-textarea w-auto"}]]
      [:div [:label
             [:b "Partials to consider: "]
             [:input {:type "text"
                      :defaultValue (str/join ", " partials)
                      :on-blur (fn [ev]
-                                (rf/dispatch [::set-partials (-> ev .-target .-value parse-integers)]))}]]]
+                                (rf/dispatch [::set-partials (-> ev .-target .-value parse-integers)])) :class "ui-input w-auto"}]]]
      [:div [:label "Root Frequency: " [:input {:type "number"
                                                :value root-freq
                                                :on-change (fn [ev]
                                                             (rf/dispatch
                                                              [::set-root-freq
-                                                              (-> ev .-target .-valueAsNumber int)]))}]]]
+                                                              (-> ev .-target .-valueAsNumber int)])) :class "ui-input w-auto"}]]]
      [:div [:label "Period: " [:input {:type "number"
                                        :value period
                                        :on-change (fn [ev]
                                                     (rf/dispatch
                                                      [::set-period
-                                                      (-> ev .-target .-valueAsNumber)]))}]]]
+                                                      (-> ev .-target .-valueAsNumber)])) :class "ui-input w-auto"}]]]
      [:div
       [:button {:on-click (fn []
                             (rf/dispatch [::init])
@@ -832,7 +832,7 @@
                :default-value (count partial-amps)
                :on-change (fn [ev]
                             (rf/dispatch [::update-total-partial-amps
-                                          (-> ev .-target .-valueAsNumber)]))}]
+                                          (-> ev .-target .-valueAsNumber)])) :class "ui-input w-auto"}]
       [:small " Only new instances will be affected."]]
      [:div {:style {:display "flex"}}
       (map-indexed (fn [i amp]
@@ -849,7 +849,7 @@
                                               (rf/dispatch [::set-default-partial-amp
                                                             i
                                                             (-> ev .-target .-valueAsNumber)
-                                                            synths]))}]
+                                                            synths])) :class "ui-range"}]
                         partial]))
                    partial-amps)]
      [:p "Note: the partials considered in table are " (str/join ", " partials)]
@@ -943,7 +943,7 @@
                                    (update-fn
                                     :lfo-freq
                                     synth-index
-                                    (-> ev .-target .-value js/Number)))}
+                                    (-> ev .-target .-value js/Number))) :class "ui-select w-auto"}
              (map (fn [bf]
                     (let [hz (:beat-freq.hz bf)]
                       [:option {:key hz :value hz}
@@ -1004,7 +1004,7 @@
                                           (update-fn
                                            param-key
                                            synth-index
-                                           (-> ev .-target .-valueAsNumber)))}]
+                                           (-> ev .-target .-valueAsNumber))) :class "ui-range"}]
                     [:datalist {:id list}
                      (map (fn [i] [:option {:key i :value i}])
                           (range 0 (* 10 list-intervals) list-intervals))]]))

@@ -138,7 +138,7 @@
      [:div [:label "Degrees: "
             [:input
              {:on-change #(swap! player assoc :degrees (-> % .-target .-value))
-              :value (@player :degrees)}]]]
+              :value (@player :degrees) :class "ui-input w-auto"}]]]
      [:div [:div "Set factor chord" [:small " (Select all the degrees that share the same set of factors) "] ":"]
       (factors-btns scale-data)]
      [:div [:label "Base frequency:  "
@@ -147,7 +147,7 @@
               :min "20"
               :on-change #(swap! player assoc :fundamental
                                  (-> % .-target .-value js/Number))
-              :value (@player :fundamental "200")}]
+              :value (@player :fundamental "200") :class "ui-input w-auto"}]
             [:small " Frequency of the 0th degree."]]]
      [:div [:label "Tempo: "
             [:input
@@ -155,22 +155,22 @@
               :min "33"
               :on-change #(swap! player assoc :tempo
                                  (-> % .-target .-value js/Number))
-              :value (@player :tempo "90")}]]]
+              :value (@player :tempo "90") :class "ui-input w-auto"}]]]
      [:div [:label "Durs: "
             [:input
              {:on-change #(swap! player assoc :durs (-> % .-target .-value))
-              :value (@player :durs)}]
+              :value (@player :durs) :class "ui-input w-auto"}]
             [:small " Comma separated list of numbers. 1 = quarter note, 0.5 = eighth note, etc.  This will loop."]]]
      [:div "Arpeggiation Mode: "
       [:label {:style {:margin-left 10 :margin-right 20}}
        "Sequential"
        [:input {:type "radio" :name "mode" :value :seq
                 :checked (= :seq (@player :mode))
-                :on-change #(swap! player assoc :mode :seq)}]]
+                :on-change #(swap! player assoc :mode :seq) :class "ui-check"}]]
       [:label "Random"
        [:input {:type "radio" :name "mode" :value :rand
                 :checked (= :rand (@player :mode))
-                :on-change #(swap! player assoc :mode :rand)}]]]
+                :on-change #(swap! player assoc :mode :rand) :class "ui-check"}]]]
      (when (= :rand (@player :mode))
        [:div
         [:label "Max different factors: "
@@ -178,7 +178,7 @@
                    :on-change
                    (fn [ev] (-> ev .-target .-value int
                                 (->> (- size)
-                                     (swap! player assoc :min-shared-factors))))}
+                                     (swap! player assoc :min-shared-factors)))) :class "ui-select w-auto"}
           (map (fn [val] [:option {:key val :value val} val])
                (range 1 (inc size)))]]])
      [:button {:style {:background-color "var(--color-theme-cta)" :color "var(--color-ink-inverse)"}

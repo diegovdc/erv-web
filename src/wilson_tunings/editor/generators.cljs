@@ -79,7 +79,7 @@
                 :value divisions
                 :on-change (fn [event]
                              (on-divisions-change
-                              (.. event -target -value)))}]]
+                              (.. event -target -value))) :class "ui-input w-auto"}]]
       [:label [:span "Period (cents)"]
        [:input {:type "number"
                 :step "any"
@@ -87,7 +87,7 @@
                 :value period
                 :on-change (fn [event]
                              (on-period-change
-                              (.. event -target -value)))}]]]
+                              (.. event -target -value))) :class "ui-input w-auto"}]]]
      [:button {:type "button"
                :on-click (fn [_] (on-generate)) :class "ui-button"}
       "Generate EDO"]
@@ -147,7 +147,7 @@
                 :value ratios
                 :on-change (fn [event]
                              (on-ratios-change
-                              (.. event -target -value)))}]]
+                              (.. event -target -value))) :class "ui-input w-auto"}]]
       [:label [:span "Period"]
        [:input {:type "text"
                 :placeholder "2"
@@ -155,7 +155,7 @@
                 :value period
                 :on-change (fn [event]
                              (on-period-change
-                              (.. event -target -value)))}]]]
+                              (.. event -target -value))) :class "ui-input w-auto"}]]]
      [:p {:style {:margin "0 0 8px"
                   :font-size 12
                   :color "var(--color-ink-muted)"}}
@@ -191,7 +191,7 @@
                 :value triad-ratios
                 :on-change (fn [event]
                              (on-triad-ratios-change
-                              (.. event -target -value)))}]]
+                              (.. event -target -value))) :class "ui-input w-auto"}]]
       [:label [:span "Period"]
        [:input {:type "text"
                 :placeholder "2"
@@ -199,7 +199,7 @@
                 :value period
                 :on-change (fn [event]
                              (on-period-change
-                              (.. event -target -value)))}]]]
+                              (.. event -target -value))) :class "ui-input w-auto"}]]]
      [:p {:style {:margin "0 0 8px"
                   :font-size 12
                   :color "var(--color-ink-muted)"}}
@@ -230,7 +230,7 @@
                :value period
                :on-change (fn [event]
                             (on-period-change
-                             (.. event -target -value)))}]]
+                             (.. event -target -value))) :class "ui-input w-auto"}]]
      [:p {:style {:margin "8px 0"
                   :font-size 12
                   :color "var(--color-ink-muted)"}}
@@ -250,7 +250,7 @@
                     :on-change (fn [event]
                                  (on-set-ratio-change
                                   index
-                                  (.. event -target -value)))}]]
+                                  (.. event -target -value))) :class "ui-input w-auto"}]]
           [:button {:type "button"
                     :disabled (= 1 (count sets))
                     :on-click (fn [_] (on-remove-set index)) :class "ui-button"}
@@ -291,7 +291,7 @@
                 :value factors
                 :on-change (fn [event]
                              (on-factors-change
-                              (.. event -target -value)))}]]
+                              (.. event -target -value))) :class "ui-input w-auto"}]]
       [:label [:span "Period"]
        [:input {:type "text"
                 :placeholder "2"
@@ -299,7 +299,7 @@
                 :value period
                 :on-change (fn [event]
                              (on-period-change
-                              (.. event -target -value)))}]]]
+                              (.. event -target -value))) :class "ui-input w-auto"}]]]
      [:p {:style {:margin "0 0 8px"
                   :font-size 12
                   :color "var(--color-ink-muted)"}}
@@ -336,7 +336,7 @@
                 :value generator
                 :on-change (fn [event]
                              (on-generator-change
-                              (.. event -target -value)))}]]
+                              (.. event -target -value))) :class "ui-input w-auto"}]]
       [:label [:span "Period"]
        [:input {:type "text"
                 :placeholder "2"
@@ -344,7 +344,7 @@
                 :value period
                 :on-change (fn [event]
                              (on-period-change
-                              (.. event -target -value)))}]]
+                              (.. event -target -value))) :class "ui-input w-auto"}]]
       [:button {:type "button"
                 :on-click (fn [_] (on-generate)) :class "ui-button"}
        "Generate Ratio MOS"]]
@@ -362,7 +362,7 @@
                                 (let [value (.. event -target -value)]
                                   (on-selection-change
                                    (when (seq value)
-                                     (js/parseInt value 10)))))}
+                                     (js/parseInt value 10))))) :class "ui-select w-auto"}
           (for [[index scale-data] (map-indexed vector results)]
             ^{:key index}
             [:option {:value (str index)}

@@ -148,7 +148,7 @@
              [:input
               {:type "checkbox"
                :checked (@state :mos/remove-generator-1)
-               :on-click #(swap! state update :mos/remove-generator-1 not)}]
+               :on-click #(swap! state update :mos/remove-generator-1 not) :class "ui-check"}]
              [:small " (NOTE: if a secondary MOS is hidden we will let you know.)"]]]]
      [:div {:class "wt__mos-secondary-data-main"}
       [:h3 "Secondary MOS"]

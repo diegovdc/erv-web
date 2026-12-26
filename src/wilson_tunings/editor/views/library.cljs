@@ -56,7 +56,7 @@
                         :on-change (fn [event]
                                      (rf/dispatch
                                       [:editor/set-scale-save-description
-                                       (.. event -target -value)]))}]]
+                                       (.. event -target -value)])) :class "ui-textarea w-auto"}]]
            (when (:error dialog)
              [:p {:role "alert"
                   :style {:color "var(--color-danger)"}}
@@ -157,7 +157,7 @@
                                     (rf/dispatch
                                      [:editor/set-scale-explorer-filter
                                       :size
-                                      (.. event -target -value)]))}]]
+                                      (.. event -target -value)])) :class "ui-input w-auto"}]]
              [:label {:style {:display "flex"
                               :flex-direction "column"
                               :gap 2
@@ -173,7 +173,7 @@
                                     (rf/dispatch
                                      [:editor/set-scale-explorer-filter
                                       :text
-                                      (.. event -target -value)]))}]]
+                                      (.. event -target -value)])) :class "ui-input w-auto"}]]
              [:div {:style {:display "flex"
                             :flex-direction "column"
                             :gap 2
@@ -192,7 +192,7 @@
                                        (case (.. event -target -value)
                                          "true" true
                                          "false" false
-                                         :any)]))}
+                                         :any)])) :class "ui-select w-auto"}
                [:option {:value "any"} "Any"]
                [:option {:value "true"} "Rational"]
                [:option {:value "false"} "Non-rational"]]]
@@ -297,7 +297,7 @@
                      :on-change (fn [event]
                                   (rf/dispatch
                                    [:editor/set-session-save-name
-                                    (.. event -target -value)]))}]]
+                                    (.. event -target -value)])) :class "ui-input w-auto"}]]
            [:label {:style {:display "flex"
                             :flex-direction "column"
                             :gap 4
@@ -309,7 +309,7 @@
                         :on-change (fn [event]
                                      (rf/dispatch
                                       [:editor/set-session-save-description
-                                       (.. event -target -value)]))}]]
+                                       (.. event -target -value)])) :class "ui-textarea w-auto"}]]
            (when (:error dialog)
              [:p {:role "alert"
                   :style {:color "var(--color-danger)"}}

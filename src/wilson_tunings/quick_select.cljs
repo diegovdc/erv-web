@@ -76,7 +76,7 @@
                 :on-change (fn [event]
                              (let [raw (.. event -target -value)
                                    option (option-by-value raw)]
-                               (on-change (when option (:value option)))))}
+                               (on-change (when option (:value option))))) :class "ui-select w-auto"}
        (when placeholder
          [:option {:value ""} placeholder])
        (for [option options]

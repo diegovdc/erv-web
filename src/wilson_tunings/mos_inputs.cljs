@@ -9,7 +9,7 @@
          nil-on-empty-generator? false}}]
   [:div
    [:label [:span "Period" [:small period-help]]
-    [:input (cond-> {:class "wt__mos-form-input"
+    [:input (cond-> {:class "wt__mos-form-input ui-input w-auto"
                      :placeholder "12"
                      :read-only period-read-only?
                      :value period}
@@ -20,7 +20,7 @@
                                   (on-period-change
                                    (-> event .-target .-value js/Number)))))]]
    [:label [:span "Generator"]
-    [:input {:class "wt__mos-form-input"
+    [:input {:class "wt__mos-form-input ui-input w-auto"
              :placeholder "4"
              :value (or generator "")
              :on-change (fn [event]

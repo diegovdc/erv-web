@@ -109,7 +109,7 @@
               :value range*
               :on-change (fn [event]
                            (reset! velocity-range
-                                   (js/parseFloat (.. event -target -value))))}]
+                                   (js/parseFloat (.. event -target -value)))) :class "ui-range"}]
      [:span {:style {:margin-left 8}}
       (str (.toFixed range* 2))]
      [:div {:style {:font-size 11 :color "var(--color-ink-muted)"}}

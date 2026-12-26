@@ -134,7 +134,7 @@
           :type :number
           :value (@cps-config :size)
           :on-change #(swap! cps-config assoc :size
-                             (-> % .-target .-value js/Number))}]]]
+                             (-> % .-target .-value js/Number)) :class "ui-input w-auto"}]]]
       [:div
        [:label "Number of factors "
         [:input {:min 1
@@ -142,12 +142,12 @@
                  :type :number
                  :value (@cps-config :num-factors)
                  :on-change #(swap! cps-config assoc :num-factors
-                                    (-> % .-target .-value js/Number))}]]]
+                                    (-> % .-target .-value js/Number)) :class "ui-input w-auto"}]]]
 
       [:div
        [:lable "Color blend mode"]
        [:select {:value @selected-blend-mode
-                 :on-change (fn [v] (reset! selected-blend-mode (.. v -target -value)))}
+                 :on-change (fn [v] (reset! selected-blend-mode (.. v -target -value))) :class "ui-select w-auto"}
         (map (fn [[mode]]
                [:option {:key mode :value mode} mode])
              blend-modes)]]

@@ -31,7 +31,7 @@
                   :value url
                   :style {:width "100%"
                           :box-sizing "border-box"
-                          :margin-top 4}}]]
+                          :margin-top 4} :class "ui-input w-auto"}]]
         [:button {:type "button"
                   :on-click (fn [_]
                               (rf/dispatch [:editor/copy-text url])) :class "ui-button"}

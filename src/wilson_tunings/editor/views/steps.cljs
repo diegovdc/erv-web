@@ -48,7 +48,7 @@
                              (set-step-workflow!
                               id
                               (keyword
-                               (.. event -target -value))))}
+                               (.. event -target -value)))) :class "ui-select w-auto"}
        [:option {:value "mos"} "MOS"]
        [:option {:value "submos"} "SubMOS"]
        [:option {:value "marwa"} "Marwa"]]]
@@ -64,7 +64,7 @@
                                (set-step-pattern!
                                 id
                                 (when (seq value)
-                                  (js/parseInt value 10)))))}
+                                  (js/parseInt value 10))))) :class "ui-select w-auto"}
        [:option {:value ""}
         (if (empty? patterns)
           "No MOS patterns. Check the generator."
@@ -84,7 +84,7 @@
                                   (set-step-submos-type!
                                    id
                                    (keyword
-                                    (.. event -target -value))))}
+                                    (.. event -target -value)))) :class "ui-select w-auto"}
             (for [type submos-types]
               ^{:key type}
               [:option {:value (name type)}
@@ -107,7 +107,7 @@
                                     (set-step-submos-index!
                                      id
                                      (when (seq value)
-                                       (js/parseInt value 10)))))}
+                                       (js/parseInt value 10))))) :class "ui-select w-auto"}
             [:option {:value ""} "Select a subMOS"]
             (for [[index option] (map-indexed vector submos-options)]
               ^{:key index}
@@ -129,7 +129,7 @@
                                   (set-step-marwa-sequence-index!
                                    id
                                    (when (seq value)
-                                     (js/parseInt value 10)))))}
+                                     (js/parseInt value 10))))) :class "ui-select w-auto"}
           [:option {:value ""}
            (if (empty? sequences)
              "No generator sequences"
@@ -152,7 +152,7 @@
                                   (set-step-marwa-permutation-index!
                                    id
                                    (when (seq value)
-                                     (js/parseInt value 10)))))}
+                                     (js/parseInt value 10))))) :class "ui-select w-auto"}
           [:option {:value ""}
            (if (empty? permutations)
              "Select a generator sequence first"
@@ -172,7 +172,7 @@
                   :on-change (fn [event]
                                (set-step-remove-unisons!
                                 id
-                                (.. event -target -checked)))}]]])]))
+                                (.. event -target -checked))) :class "ui-check"}]]])]))
 
 
 (defn mos-step-controls
@@ -203,7 +203,7 @@
                                id
                                (if (js/Number.isNaN rotation)
                                 0
-                                rotation))))}]]
+                                rotation)))) :class "ui-input w-auto"}]]
      [:label {:style {:display "block" :margin-top 8}}
       [:span "Rotate degrees"]
       [:input {:type "number"
@@ -219,7 +219,7 @@
                                id
                                (if (js/Number.isNaN rotation)
                                 0
-                                rotation))))}]]]))
+                                rotation)))) :class "ui-input w-auto"}]]]))
 
 
 (defn add-notes-step-controls
@@ -237,7 +237,7 @@
                   :on-change (fn [event]
                                (set-step-notes!
                                 id
-                                (.. event -target -value)))}]]
+                                (.. event -target -value))) :class "ui-textarea w-auto"}]]
      [:p {:style {:margin "4px 0 0"
                   :font-size 12
                   :color "var(--color-ink-muted)"}}
@@ -257,7 +257,7 @@
                :on-change (fn [event]
                             (set-step-degrees!
                              id
-                             (.. event -target -value)))}]]
+                             (.. event -target -value))) :class "ui-input w-auto"}]]
      [:p {:style {:margin "4px 0 0"
                   :font-size 12
                   :color "var(--color-ink-muted)"}}
@@ -290,7 +290,7 @@
                                   (js/parseInt selected 10))
 
                                  :else
-                                 (set-step-normalize-degree! id nil))))}
+                                 (set-step-normalize-degree! id nil)))) :class "ui-select w-auto"}
        [:option {:value ""} "Select a note"]
        (for [[index note] (map-indexed vector (:scale input-scale))]
          ^{:key index}
@@ -308,7 +308,7 @@
                  :on-change (fn [event]
                               (set-step-normalize-custom!
                                id
-                               (.. event -target -value)))}]])]))
+                               (.. event -target -value))) :class "ui-input w-auto"}]])]))
 
 
 (defn step-controls

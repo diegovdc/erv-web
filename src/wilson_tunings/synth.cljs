@@ -880,11 +880,12 @@
                         :max max
                         :step step
                         :value value
-                        :on-change on-change}]
+                        :on-change on-change :class "ui-range"}]
                [:span {:style {:margin-left 8}}
                 (str value unit)]]
        :number [:span
-                [:input (cond-> {:type "number"
+                [:input (cond-> {:class "ui-input w-auto"
+                                 :type "number"
                                  :value value
                                  :on-change on-change}
                           min (assoc :min min)
@@ -893,13 +894,13 @@
                 [:span {:style {:margin-left 8}}
                  (str unit)]]
        :select [:select {:value value
-                         :on-change on-change}
+                         :on-change on-change :class "ui-select w-auto"}
                 (for [option options]
                   ^{:key (str option)}
                   [:option {:value option} (str option)])]
        :numbers [:input {:type "text"
                          :value (str/join ", " value)
-                         :on-change on-change}])]))
+                         :on-change on-change :class "ui-input w-auto"}])]))
 
 (defn parameter-section
   [{:keys [title controls]}]
@@ -949,7 +950,7 @@
       [:input {:type "checkbox"
                :checked (contains? selected tag)
                :on-change (fn [event]
-                            (on-change tag (.. event -target -checked)))}]
+                            (on-change tag (.. event -target -checked))) :class "ui-check"}]
       (preset-tag-label tag)])])
 
 (defn preset-details-form
@@ -970,7 +971,7 @@
                    :style {:width "100%"
                            :box-sizing "border-box"}
                    :on-change (fn [event]
-                                (reset! name (.. event -target -value)))}]]
+                                (reset! name (.. event -target -value))) :class "ui-input w-auto"}]]
          [:div {:style {:font-size 12}} "Tags:"]
          [preset-tag-input
           {:selected @tags

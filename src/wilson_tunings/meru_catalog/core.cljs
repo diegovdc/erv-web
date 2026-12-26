@@ -966,7 +966,7 @@
                         :checked @include-synth?
                         :on-change (fn [event]
                                      (reset! include-synth?
-                                             (.. event -target -checked)))}]
+                                             (.. event -target -checked))) :class "ui-check"}]
                "Include current synth configuration"]
               [:p {:style {:margin "0 0 12px"
                            :font-size 12
@@ -1038,7 +1038,7 @@
                  :on-change (fn [event]
                               (set-comment!
                                formula
-                               (.. event -target -value)))}]
+                               (.. event -target -value))) :class "ui-textarea w-auto"}]
      [:div {:style {:margin-top 6
                     :font-size 12
                     :color "var(--color-ink-muted)"}}
@@ -1323,7 +1323,7 @@
                 :checked filters-mode?
                 :on-change (fn [_]
                              (swap! filter-data assoc :search-mode :filters)
-                             (reset! search-message nil))}]
+                             (reset! search-message nil)) :class "ui-check"}]
        " Filters"]
       [:label {:style {:text-wrap "nowrap"}}
        [:input {:type "radio"
@@ -1331,7 +1331,7 @@
                 :checked (= :favorites mode)
                 :on-change (fn [_]
                              (swap! filter-data assoc :search-mode :favorites)
-                             (reset! search-message nil))}]
+                             (reset! search-message nil)) :class "ui-check"}]
        " Favorites"]
       [:label {:style {:text-wrap "nowrap"}}
        [:input {:type "radio"
@@ -1339,7 +1339,7 @@
                 :checked formula-mode?
                 :on-change (fn [_]
                              (swap! filter-data assoc :search-mode :formula)
-                             (reset! search-message nil))}]
+                             (reset! search-message nil)) :class "ui-check"}]
        " Formula"]])
 
      (when-not hide-search-mode?
@@ -1359,7 +1359,7 @@
                 :disabled (not formula-mode?)
                 :on-change (fn [e]
                              (set-filter! :formula-a
-                                          (some-> e .-target .-value)))}]]
+                                          (some-> e .-target .-value))) :class "ui-input w-auto"}]]
       [:span "Hn-"]
       [:label "x "
        [:input {:style formula-input-style
@@ -1371,7 +1371,7 @@
                 :disabled (not formula-mode?)
                 :on-change (fn [e]
                              (set-filter! :formula-x
-                                          (some-> e .-target .-value)))}]]
+                                          (some-> e .-target .-value))) :class "ui-input w-auto"}]]
       [:span "+"]
       [:label "B "
        [:input {:style formula-input-style
@@ -1382,7 +1382,7 @@
                 :disabled (not formula-mode?)
                 :on-change (fn [e]
                              (set-filter! :formula-b
-                                          (some-> e .-target .-value)))}]]
+                                          (some-> e .-target .-value))) :class "ui-input w-auto"}]]
       [:span "Hn-"]
       [:label "y "
        [:input {:style formula-input-style
@@ -1394,7 +1394,7 @@
                 :disabled (not formula-mode?)
                 :on-change (fn [e]
                              (set-filter! :formula-y
-                                          (some-> e .-target .-value)))}]]
+                                          (some-> e .-target .-value))) :class "ui-input w-auto"}]]
       [:span {:style {:font-size 12
                       :color "var(--color-ink-muted)"}}
        "All fields are optional."]])
@@ -1416,7 +1416,7 @@
                :disabled (not filters-mode?)
                :on-change (fn [e]
                             (set-filter! :generator-center
-                                         (some-> e .-target .-value)))}]
+                                         (some-> e .-target .-value))) :class "ui-input w-auto"}]
       [:span "±"]
       [:input {:style number-style
                :type (if ratio-units? "text" "number")
@@ -1428,13 +1428,13 @@
                :disabled (not filters-mode?)
                :on-change (fn [e]
                             (set-filter! :generator-range
-                                         (some-> e .-target .-value)))}]
+                                         (some-> e .-target .-value))) :class "ui-input w-auto"}]
       [:select {:aria-label "Generator units"
                 :value (name units)
                 :disabled (not filters-mode?)
                 :on-change (fn [e]
                              (set-filter! :generator-units
-                                          (keyword (some-> e .-target .-value))))}
+                                          (keyword (some-> e .-target .-value)))) :class "ui-select w-auto"}
        [:option {:value "cents"} "cents"]
        [:option {:value "ratio"} "ratio"]]
       (when-let [preview (search/generator-preview fd)]
@@ -1458,7 +1458,7 @@
                :on-change (fn [e]
                             (let [val (some-> e .-target .-value)]
                               (set-filter! :Ls-pattern
-                                           (if-not (empty? val) val nil))))}]
+                                           (if-not (empty? val) val nil)))) :class "ui-input w-auto"}]
 
       [:span {:style {:display "inline-flex"
                       :flex-direction "column"}}
@@ -1473,7 +1473,7 @@
                                (set-filter! :size
                                             (if-not (empty? val)
                                               (js/Number val)
-                                              nil))))}]
+                                              nil)))) :class "ui-input w-auto"}]
        [:label {:style {:width 100
                         :text-wrap "nowrap"}}
         [:input {:type "checkbox"
@@ -1481,7 +1481,7 @@
                  :disabled (not filters-mode?)
                  :on-change (fn [e]
                               (set-filter! :only-this-size?
-                                           (some-> e .-target .-checked)))}]
+                                           (some-> e .-target .-checked))) :class "ui-check"}]
         "Only show selected size"]]]
 
      [:button {:type "button"
@@ -1623,7 +1623,7 @@
                  :aria-label "Favorite download format"
                  :on-change (fn [event]
                               (reset! favorites-download-format
-                                      (.. event -target -value)))}
+                                      (.. event -target -value))) :class "ui-select w-auto"}
         [:option {:value "edn"} "EDN"]
         [:option {:value "json"} "JSON"]
         [:option {:value "csv"} "CSV"]]]
@@ -1977,7 +1977,7 @@
                    :on-key-down (fn [event]
                                   (when (= "Enter" (.-key event))
                                     (.preventDefault event)
-                                    (generate! event)))}]
+                                    (generate! event))) :class "ui-input w-auto"}]
           [:button {:type "button"
                     :disabled busy?
                     :on-click (fn [_]
@@ -2011,7 +2011,7 @@
                    :on-key-down (fn [event]
                                   (when (= "Enter" (.-key event))
                                     (.preventDefault event)
-                                    (generate! event)))}]
+                                    (generate! event))) :class "ui-input w-auto"}]
           [:button {:type "button"
                     :disabled busy?
                     :on-click generate! :class "ui-button"}
@@ -2074,7 +2074,7 @@
                                           :color-mode
                                           (if (.. event -target -checked)
                                             :fun
-                                            :ls-pattern)))}]
+                                            :ls-pattern))) :class "ui-check"}]
              "Fun colors mode"]
             [:span {:style {:font-size 11 :color "var(--color-ink-muted)"}}
              "Default colors follow the MOS L/s pattern."]])

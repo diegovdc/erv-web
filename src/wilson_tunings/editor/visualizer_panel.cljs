@@ -96,7 +96,7 @@
                     :value (name visualizer)
                     :on-change (fn [event]
                                  (on-visualizer-change
-                                  (keyword (.. event -target -value))))}
+                                  (keyword (.. event -target -value)))) :class "ui-select w-auto"}
            [:option {:value "pitch-wheel"} "Pitch wheel"]
            [:option {:value "lattice"
                      :disabled (not ratio-based?)}
@@ -123,7 +123,7 @@
                      :checked (boolean source-tuning?)
                      :on-change (fn [event]
                                   (on-source-tuning-change
-                                   (.. event -target -checked)))}]
+                                   (.. event -target -checked))) :class "ui-check"}]
             "Source tuning"])]
         (when lattice-visible?
           [:div {:style {:margin-top 8}}
@@ -132,7 +132,7 @@
                       :value (name coords-mode)
                       :on-change (fn [event]
                                    (on-coords-mode-change
-                                    (keyword (.. event -target -value))))}
+                                    (keyword (.. event -target -value)))) :class "ui-select w-auto"}
              [:option {:value "default"} "Default"]
              [:option {:value "limitless"} "Limitless"]]]
            [:label {:style {:display "flex"
@@ -145,7 +145,7 @@
                      :checked (boolean hide-virtual-node-labels?)
                      :on-change (fn [event]
                                   (on-hide-virtual-node-labels-change
-                                   (.. event -target -checked)))}]
+                                   (.. event -target -checked))) :class "ui-check"}]
             "Hide virtual node labels"]
            (when coords-error
              [:p {:style {:color "var(--color-danger)"
@@ -170,7 +170,7 @@
                            :on-change (fn [event]
                                         (on-toggle-custom-edge
                                          interval
-                                         (.. event -target -checked)))}]
+                                         (.. event -target -checked))) :class "ui-check"}]
                   " "
                   (format "%s · %sc"
                           (ratio-display interval)

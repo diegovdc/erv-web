@@ -66,7 +66,7 @@
      [:input {:id scale-input-id
               :value (:marwa/mos-str @state)
               :on-change (fn [ev] (set-marwa-mos-pattern-str! (-> ev .-target .-value)))
-              :placeholder "scale i.e. 2,2,1,2,2,2,1"}]]
+              :placeholder "scale i.e. 2,2,1,2,2,2,1" :class "ui-input w-auto"}]]
     [:button
      {:on-click
       (fn [_]
@@ -137,7 +137,7 @@
                        :checked (@state :marwa/remove-unisons?)
                        :on-change #(swap! state assoc
                                           :marwa/remove-unisons?
-                                          (-> % .-target .-checked))}]]]
+                                          (-> % .-target .-checked)) :class "ui-check"}]]]
        (when rotated?
          [:div "Warning: The scale has been rotated to "
           (str scale-rotation)])

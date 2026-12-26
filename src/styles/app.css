@@ -208,7 +208,8 @@
   .ui-tab:focus-visible,
   .ui-icon-button:focus-visible,
   .ui-link:focus-visible,
-  .ui-check:focus-visible {
+  .ui-check:focus-visible,
+  .ui-range:focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
@@ -244,7 +245,8 @@
     @apply cursor-not-allowed opacity-50;
   }
 
-  .ui-check {
+  .ui-check,
+  .ui-range {
     accent-color: var(--color-accent);
   }
 
@@ -449,7 +451,8 @@
     border-color: var(--color-theme-strong);
   }
 
-  .ui-theme .ui-check {
+  .ui-theme .ui-check,
+  .ui-theme .ui-range {
     accent-color: var(--color-theme-selection);
   }
 

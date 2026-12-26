@@ -21,18 +21,18 @@
     [:label "Scale Size"
      [:input {:type "number"
               :defaultValue 12
-              :on-change #(swap! local-state assoc :scale-size (-> % .-target .-value js/Number))}]]]
+              :on-change #(swap! local-state assoc :scale-size (-> % .-target .-value js/Number)) :class "ui-input w-auto"}]]]
    [:div [:label "Initial Chord"
           [:input {:type "text"
                    :defaultValue "0 4 7"
-                   :on-change #(swap! local-state assoc :chord (-> % .-target .-value parse-integers))}]]]
+                   :on-change #(swap! local-state assoc :chord (-> % .-target .-value parse-integers)) :class "ui-input w-auto"}]]]
    [:div
     {:style {:margin-bottom 16}}
     [:label "Target Chord"
 
      [:input {:type "text"
               :defaultValue "0 3 7"
-              :on-change #(swap! local-state assoc :target-chord (-> % .-target .-value parse-integers))}]]
+              :on-change #(swap! local-state assoc :target-chord (-> % .-target .-value parse-integers)) :class "ui-input w-auto"}]]
     [:small {:style {:margin-left  8}} "IMPORTANT: Make sure that the target chord has the same amount of tones."]
     [:small {:style {:margin-left  8}} "If the target chord is of the same type as the initial chord this can be left empty."]]
    [:button {:on-click (fn []

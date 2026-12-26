@@ -145,7 +145,7 @@
                                (reset! factors-filter-set))
                           (reset! main-page 0)
                           (reset! supersets-page 0)
-                          (reset! subsets-page 0))}]]])
+                          (reset! subsets-page 0)) :class "ui-input w-auto"}]]])
 
 (defn- degrees-filters-input
   []
@@ -162,7 +162,7 @@
                                (reset! degrees-filter-set))
                           (reset! main-page 0)
                           (reset! supersets-page 0)
-                          (reset! subsets-page 0))}]]])
+                          (reset! subsets-page 0)) :class "ui-input w-auto"}]]])
 
 (def ^:private supersets-data
   (memoize (fn [cps subcps-name subcps]

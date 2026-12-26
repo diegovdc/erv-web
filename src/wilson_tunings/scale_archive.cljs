@@ -417,7 +417,7 @@
                :data-testid "scale-archive-filter-size"
                :style {:width 90}
                :on-change (fn [event]
-                            (set-filter! :size (.. event -target -value)))}]]
+                            (set-filter! :size (.. event -target -value))) :class "ui-input w-auto"}]]
      [:label {:style {:display "flex"
                       :flex-direction "column"
                       :gap 2
@@ -430,7 +430,7 @@
                :data-testid "scale-archive-filter-description"
                :on-change (fn [event]
                             (set-filter! :description
-                                         (.. event -target -value)))}]]
+                                         (.. event -target -value))) :class "ui-input w-auto"}]]
      [:label {:style {:display "flex"
                       :flex-direction "column"
                       :gap 2
@@ -443,7 +443,7 @@
                :data-testid "scale-archive-filter-filename"
                :on-change (fn [event]
                             (set-filter! :filename
-                                         (.. event -target -value)))}]]
+                                         (.. event -target -value))) :class "ui-input w-auto"}]]
      [:label {:style {:display "flex"
                       :flex-direction "column"
                       :gap 2
@@ -459,7 +459,7 @@
                                           (case (.. event -target -value)
                                             "true" true
                                             "false" false
-                                            :any)))}
+                                            :any))) :class "ui-select w-auto"}
        [:option {:value "any"} "Any"]
        [:option {:value "true"} "Rational"]
        [:option {:value "false"} "Non-rational"]]]
@@ -721,7 +721,7 @@
                 :style {:width "100%"
                         :box-sizing "border-box"}
                 :on-change (fn [event]
-                             (set-mini-size! (.. event -target -value)))}]]
+                             (set-mini-size! (.. event -target -value))) :class "ui-input w-auto"}]]
       [:label {:style {:display "flex"
                        :flex-direction "column"
                        :gap 2
@@ -739,7 +739,7 @@
                                (case (.. event -target -value)
                                  "true" true
                                  "false" false
-                                 :any)))}
+                                 :any))) :class "ui-select w-auto"}
         [:option {:value "any"} "Any"]
         [:option {:value "true"} "Rational"]
         [:option {:value "false"} "Non-rational"]]]]
@@ -786,7 +786,7 @@
                  :on-change (fn [event]
                               (set-mini-rotation-input!
                                (.. event -target -value)
-                               on-commit))}]])]))
+                               on-commit)) :class "ui-input w-auto"}]])]))
 
 (defn- mini-browser-component
   []

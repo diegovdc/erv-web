@@ -219,14 +219,14 @@
       [:input {:type "text"
                :value @period-string
                :on-change (fn [ev]
-                            (reset! period-string (-> ev .-target .-value)))}]]
+                            (reset! period-string (-> ev .-target .-value))) :class "ui-input w-auto"}]]
      [:label "Scale Ratios"]
      [:div
       [:textarea {:style {:width 200}
                   :rows 24
                   :value @scale-ratios
                   :on-change (fn [ev]
-                               (reset! scale-ratios (-> ev .-target .-value)))}]]
+                               (reset! scale-ratios (-> ev .-target .-value))) :class "ui-textarea w-auto"}]]
      [:button {:on-click regenerate-sketch :class "ui-button"} "Regenerate Graph"]
      [:button {:type "button"
                :on-click load-scale-to-midi! :class "ui-button"}
@@ -238,5 +238,5 @@
                   :rows 12
                   :value @added-notes
                   :on-change (fn [ev]
-                               (reset! added-notes (-> ev .-target .-value)))}]]]
+                               (reset! added-notes (-> ev .-target .-value))) :class "ui-textarea w-auto"}]]]
     [canvas]]])
