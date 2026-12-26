@@ -62,7 +62,7 @@
    {:name "Spectrum teal"
     :value "#1ebea0"
     :swatch "bg-spectrum-teal"
-    :usage "Table rules and table-header tint."}
+    :usage "CTA buttons, table rules, and table-header tint."}
    {:name "Spectrum orange"
     :value "#e1871e"
     :swatch "bg-spectrum-orange"
@@ -70,7 +70,7 @@
    {:name "Spectrum deep"
     :value "#003241"
     :swatch "bg-spectrum-deep"
-    :usage "Primary buttons, active tabs, links, and text on tints."}
+    :usage "Active tabs, links, and text on tints."}
    {:name "Spectrum magenta"
     :value "#ff05c3"
     :swatch "bg-spectrum-magenta"
@@ -78,7 +78,7 @@
    {:name "Spectrum rose"
     :value "#ff3782"
     :swatch "bg-spectrum-rose"
-    :usage "Danger buttons, danger alerts, and error accents."}])
+    :usage "Danger buttons with white text, danger alerts, and error accents."}])
 
 (def seed-color-tokens
   [{:name "seed/plum"
@@ -375,7 +375,7 @@
   []
   (section "buttons"
            "Buttons & tabs"
-           "Primary buttons use Spectrum deep, default outlines use Spectrum blue, danger uses Spectrum rose, and active tabs use deep. Hover, focus, and disabled behavior is defined once."
+           "CTA buttons use Spectrum teal with white text, default outlines use Spectrum blue, danger uses Spectrum rose with white text, and active tabs use deep. Hover, focus, and disabled behavior is defined once."
            (specimen "Button hierarchy"
                      "ui-button · ui-button--primary · ui-button--ghost · ui-button--danger"
                      [:div {:class "flex flex-wrap items-center gap-2"}

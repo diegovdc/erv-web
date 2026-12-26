@@ -311,14 +311,23 @@
     background-color: color-mix(in srgb, var(--color-spectrum-blue) 10%, white);
   }
 
-  .ui-spectrum .ui-button--primary,
+  .ui-spectrum .ui-button--primary {
+    border-color: var(--color-spectrum-teal);
+    background-color: var(--color-spectrum-teal);
+    color: #ffffff;
+  }
+
+  .ui-spectrum .ui-button--primary:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--color-spectrum-teal) 82%, var(--color-spectrum-deep));
+    opacity: 1;
+  }
+
   .ui-spectrum .ui-tab--active {
     border-color: var(--color-spectrum-deep);
     background-color: var(--color-spectrum-deep);
     color: #ffffff;
   }
 
-  .ui-spectrum .ui-button--primary:hover:not(:disabled),
   .ui-spectrum .ui-tab--active:hover:not(:disabled) {
     background-color: color-mix(in srgb, var(--color-spectrum-deep) 85%, var(--color-spectrum-blue));
     opacity: 1;
@@ -327,11 +336,11 @@
   .ui-spectrum .ui-button--danger {
     border-color: var(--color-spectrum-rose);
     background-color: var(--color-spectrum-rose);
-    color: #000000;
+    color: #ffffff;
   }
 
   .ui-spectrum .ui-button--danger:hover:not(:disabled) {
-    background-color: color-mix(in srgb, var(--color-spectrum-rose) 88%, white);
+    background-color: color-mix(in srgb, var(--color-spectrum-rose) 85%, black);
     opacity: 1;
   }
 
