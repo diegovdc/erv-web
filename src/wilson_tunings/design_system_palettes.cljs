@@ -260,6 +260,9 @@
        [:a {:class "ui-link text-xs"
             :href (href :routes/design-system-tailwind)}
         "Normalized design system"]
+       [:a {:class "ui-link text-xs"
+            :href (href :routes/design-system-tailwind-spectrum)}
+        "Spectrum UI"]
        [:a {:class "ui-link text-xs" :href (href :routes/design-system)}
         "Legacy inventory"]]]
      [:h1 {:class "ui-title"} "Hexany color explorations"]

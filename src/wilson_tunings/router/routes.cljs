@@ -8,6 +8,7 @@
    [wilson-tunings.design-system :as design-system]
    [wilson-tunings.design-system-palettes :as design-system-palettes]
    [wilson-tunings.design-system-tailwind :as design-system-tailwind]
+   [wilson-tunings.design-system-tailwind-spectrum :as design-system-tailwind-spectrum]
    [wilson-tunings.editor.core :as editor]
    [wilson-tunings.home :as home]
    [wilson-tunings.lattice-maker.core :as lattice-maker]
@@ -44,6 +45,12 @@
    ["/design-system-tailwind"
     {:name      :routes/design-system-tailwind
      :view      #'design-system-tailwind/main
+     :controllers
+     [{:start (fn [_params])
+       :stop  (fn [_params])}]}]
+   ["/design-system-tailwind-spectrum"
+    {:name      :routes/design-system-tailwind-spectrum
+     :view      #'design-system-tailwind-spectrum/main
      :controllers
      [{:start (fn [_params])
        :stop  (fn [_params])}]}]
