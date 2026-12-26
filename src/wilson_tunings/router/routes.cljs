@@ -5,7 +5,6 @@
    [wilson-tunings.constant-structure-analyzer.core :as cs-analyzer]
    [wilson-tunings.cps-colors :as cps-colors]
    [wilson-tunings.cps.core :as cps]
-   [wilson-tunings.design-system :as design-system]
    [wilson-tunings.design-system-palettes :as design-system-palettes]
    [wilson-tunings.design-system-tailwind :as design-system-tailwind]
    [wilson-tunings.design-system-tailwind-themes :as design-system-tailwind-themes]
@@ -33,13 +32,6 @@
    ["/editor"
     {:name      :routes/editor
      :view      #'editor/main
-     :controllers
-     [{:start (fn [_params])
-       :stop  (fn [_params])}]}]
-   ["/design-system"
-    {:name      :routes/design-system
-     :design-system? true
-     :view      #'design-system/main
      :controllers
      [{:start (fn [_params])
        :stop  (fn [_params])}]}]

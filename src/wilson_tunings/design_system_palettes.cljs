@@ -268,9 +268,7 @@
         "Nocturne UI"]
        [:a {:class "ui-link text-xs"
             :href (href :routes/design-system-tailwind-terrain)}
-        "Terrain UI"]
-       [:a {:class "ui-link text-xs" :href (href :routes/design-system)}
-        "Legacy inventory"]]]
+        "Terrain UI"]]]
      [:h1 {:class "ui-title"} "Hexany color explorations"]
      [:p {:class "ui-lead"}
       "Five hexany proposals from the horogram seed palette, plus one using the exact piano-icon and favorite-heart seeds."]

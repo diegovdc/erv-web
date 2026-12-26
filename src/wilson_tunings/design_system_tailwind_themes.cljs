@@ -278,7 +278,7 @@
             (for [metric overview-metrics]
               ^{:key (:label metric)} [metric-card metric])]
            [:div {:class "ui-alert"}
-            "Switch themes above to compare. Application routes choose their themes independently, while this page remains a manual theme preview. The neutral normalized page and legacy inventory remain available."]))
+            "Switch themes above to compare. Application routes choose their themes independently, while this page remains a manual theme preview. The neutral normalized page remains available."]))
 
 (defn- foundations
   [theme]
@@ -527,7 +527,7 @@
            [:div {:class "ui-panel space-y-3"}
             (bullet-list exceptions)]
            [:p {:class "ui-copy"}
-            "The application views now use the shared controls, type scale, and visualizer colors in place without changing page structure. The raw legacy inventory remains available for comparison."]))
+            "The application views now use the shared controls, type scale, and visualizer colors in place without changing page structure."]))
 
 (defn- theme-switcher
   [current-theme]
@@ -557,9 +557,7 @@
         "Normalized neutral"]
        [:a {:class "ui-link text-xs"
             :href (href :routes/design-system-palettes)}
-        "Color palettes"]
-       [:a {:class "ui-link text-xs" :href (href :routes/design-system)}
-        "Legacy raw inventory"]]]
+        "Color palettes"]]]
      [:h1 {:class "ui-title"} (str (:label theme) " UI system")]
      [:p {:class "ui-lead"}
       (str "The " (:label theme) " UI preview of the normalized Tailwind vocabulary. The page and components are shared; only the theme role tokens change. The visualizer specimens use the fixed seed palette.")]

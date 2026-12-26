@@ -1,8 +1,7 @@
 (ns wilson-tunings.design-system-tailwind
   "The normalized Tailwind design-system reference.
 
-  Application views use this shared vocabulary. The legacy raw inventory
-  remains available for comparison."
+  Application views use this shared vocabulary."
   (:require
    [wilson-tunings.utils :refer [href]]))
 
@@ -274,7 +273,7 @@
             (for [metric overview-metrics]
               ^{:key (:label metric)} [metric-card metric])]
            [:div {:class "ui-alert"}
-            "Application views share these controls, tokens, and type styles in place while keeping their existing page structures. The raw inventory remains available for comparison."]))
+            "Application views share these controls, tokens, and type styles in place while keeping their existing page structures."]))
 
 (defn- foundations
   []
@@ -283,7 +282,7 @@
            "A small shared vocabulary replaces the current mix of ad-hoc colors, sizes, spacing, radii, and shadows."
            (subsection "Colors"
                        [:p {:class "ui-copy"}
-                        "Fifteen semantic colors cover chrome, states, and alerts. The raw legacy inventory used 63 inline text-color declarations across many near-duplicate values."]
+                        "Fifteen semantic colors cover chrome, states, and alerts. Legacy views used 63 inline text-color declarations across many near-duplicate values."]
                        [color-grid])
            (subsection "Type scale"
                        [:p {:class "ui-copy"}
@@ -482,7 +481,7 @@
            [:div {:class "ui-panel space-y-3"}
             (bullet-list exceptions)]
            [:p {:class "ui-copy"}
-            "The application views now use the shared controls, type scale, and visualizer colors in place without changing page structure. The raw legacy inventory remains available for comparison."]))
+            "The application views now use the shared controls, type scale, and visualizer colors in place without changing page structure."]))
 
 (defn screen
   []
@@ -504,9 +503,7 @@
         "Terrain UI"]
        [:a {:class "ui-link text-xs"
             :href (href :routes/design-system-palettes)}
-        "Color palettes"]
-       [:a {:class "ui-link text-xs" :href (href :routes/design-system)}
-        "Legacy raw inventory"]]]
+        "Color palettes"]]]
      [:h1 {:class "ui-title"} "Normalized UI system"]
      [:p {:class "ui-lead"}
       "A Tailwind-based vocabulary for making the editor and tool pages visually coherent, DRY, and predictable."]
@@ -525,7 +522,7 @@
     [rules]
     [exceptions-section]
     [:footer {:class "ui-meta border-t border-line-soft pt-4"}
-     "Application views now use this vocabulary in place. The raw legacy inventory remains available for comparison."]]])
+     "Application views now use this vocabulary in place."]]])
 
 (defn main
   []
