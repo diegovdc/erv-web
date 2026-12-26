@@ -8,6 +8,7 @@
    [re-frame.core :as rf]
    [reagent.core :as r]
    [wilson-tunings.cps.common :refer [scale-table]]
+   [wilson-tunings.i18n :refer [tr]]
    [wilson-tunings.modal :refer [modal]]))
 
 (defonce modal-data (r/atom nil))
@@ -64,7 +65,7 @@
                                  (reset! modal-data {:cps cps
                                                      :subcps-name subcps-name
                                                      :subcps subcps})) :class "ui-button"}
-                      "Show Details"]]]))
+                      (tr :cps-analysis.show-details)]]]))
 
 (defn filter-factors
   "Remove sets from a `subcps-list` if they do not contain the required factors"
@@ -116,10 +117,10 @@
      [:table {:class "ui-table"}
       [:thead
        [:tr
-        [:th "Set Name"]
-        [:th "Degrees"]
+        [:th (tr :cps-analysis.set-name)]
+        [:th (tr :cps-analysis.degrees)]
         (when show-tidal-names?
-          [:th "Tidal Name"])
+          [:th (tr :cps-analysis.tidal-name)])
         [:th ""]]]
       [:tbody paged-subset-rows]]]))
 
@@ -132,8 +133,8 @@
 (defn- factor-filters-input
   []
   [:div
-   [:label "Filter by containing factors "
-    [:input {:placeholder "e.g. 1,7"
+   [:label (str (tr :cps-analysis.filter-factors) " ")
+    [:input {:placeholder (tr :cps-analysis.placeholder-factors)
              :on-change (fn [ev]
                           (->> ev
                                .-target
@@ -149,8 +150,8 @@
 (defn- degrees-filters-input
   []
   [:div
-   [:label "Filter by containing degrees "
-    [:input {:placeholder "e.g. 0,2,3"
+   [:label (str (tr :cps-analysis.filter-degrees) " ")
+    [:input {:placeholder (tr :cps-analysis.placeholder-degrees)
              :on-change (fn [ev]
                           (->> ev
                                .-target
@@ -197,14 +198,14 @@
      (factor-filters-input)
      (degrees-filters-input)
      [:div
-      [:h3 "Supersets (sets that contain this set)"]
+      [:h3 (tr :cps-analysis.supersets)]
       (if-not (seq supersets)
-        [:p "This set is not contained by any other set"]
+        [:p (tr :cps-analysis.no-supersets)]
         [:div (cps-table cps supersets supersets-page)])]
      [:div
-      [:h3 "Subsets (sets contained by this set)"]
+      [:h3 (tr :cps-analysis.subsets)]
       (if-not (seq subsets)
-        [:p "This set does not contain any other set"]
+        [:p (tr :cps-analysis.no-subsets)]
         [:div (cps-table cps subsets subsets-page)])]]))
 
 (defn main
@@ -213,7 +214,7 @@
 
     (let [cps (+all-subcps cps*)]
       [:div
-       [:h1 "Analysis"]
+       [:h1 (tr :cps-analysis.title)]
        (modal {:open? @modal-data
                :close-fn (fn []
                            (reset! modal-data nil)
@@ -222,5 +223,5 @@
                :children (make-subcps-details @modal-data)})
        (factor-filters-input)
        (degrees-filters-input)
-       [:h2 "Subsets"]
+       [:h2 (tr :cps-analysis.subsets-heading)]
        (cps-table cps (main-subset-rows cps) main-page)])))

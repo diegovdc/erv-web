@@ -700,3 +700,58 @@ voice-leading.theory-heading,Purpose and theory,Propósito y teoría
 voice-leading.theory.p1,"The followig algorithm will provide the 15 closest target chords to any chord. The closeness of one chord to another is judged by the sum of the movements of each individual voice (positive if the voice moves to a higher pitch, and negative if it moves to a lower pitch). According to Tymozcko balanced chord progressions, where the voice movement is near 0 leads to smooth voice leading, which is often a desired characteristic in common practice music styles (obviously this is a matter of taste).","El algoritmo siguiente proporciona los 15 acordes objetivo más cercanos a cualquier acorde. La cercanía entre un acorde y otro se juzga por la suma de los movimientos de cada voz individual (positiva si la voz se mueve a una altura mayor, y negativa si se mueve a una altura menor). Según Tymozcko, las progresiones de acordes equilibradas, donde el movimiento de las voces se acerca a 0, conducen a una conducción de voces suave, que a menudo es una característica deseable en los estilos de música de práctica común (obviamente, esto es cuestión de gustos)."
 voice-leading.theory.p2,"For Tymozcko, a particular type of chord progression that is of interest is one where a chord leads to another chord of the same type. To facilitate finding such progressions one can leave the ""target chord"" field empty. Another chord progression of interest according to Tymozcko would be one where the intervals of a target chord are a permutation of the initial chord (i.e. in 12EDO a major chord (4 3 5) leading to a minor chord (3 4 5)). So the user of this tool may find it interesting to try out such chords.","Para Tymozcko, un tipo particular de progresión de acordes que resulta interesante es aquel en el que un acorde lleva a otro acorde del mismo tipo. Para facilitar encontrar esas progresiones, se puede dejar vacío el campo «acorde objetivo». Otra progresión de acordes interesante según Tymozcko sería aquella en la que los intervalos de un acorde objetivo son una permutación del acorde inicial (es decir, en 12EDO un acorde mayor (4 3 5) que lleva a un acorde menor (3 4 5)). Así que a quien use esta herramienta puede parecerle interesante probar tales acordes."
 voice-leading.theory.p3,"Lastly for Tymozcko the best progressions for a given EDO usually revolve around chords whose intervals are almost an equal division of such EDO. So for example, in 12EDO (4 4 4) divides the scale in three equal parts, thus chords like (4 3 5) and (3 4 5) which are near the symmetrical division will work very well at producing balanced voice leading. This of course poses a problem of what to do with prime EDOs, and as Tymozcko only deals with 12EDO, then the question remains open. Regardless of this, the tool will provide the most balanced options for any give chord pair.","Por último, para Tymozcko las mejores progresiones para un EDO dado suelen girar en torno a acordes cuyos intervalos son casi una división igual de dicho EDO. Por ejemplo, en 12EDO (4 4 4) divide la escala en tres partes iguales, así que acordes como (4 3 5) y (3 4 5), que están cerca de la división simétrica, funcionarán muy bien para producir una conducción de voces equilibrada. Esto plantea, por supuesto, el problema de qué hacer con los EDO primos, y como Tymozcko solo trata con 12EDO, la cuestión queda abierta. Independientemente de esto, la herramienta proporcionará las opciones más equilibradas para cualquier par de acordes dado."
+cps.title,Combination Product Sets Maker,Creador de conjuntos de productos combinados
+cps.intro,A tool for creating scales inspired by Erv Wilson's theories.,Una herramienta para crear escalas inspirada en las teorías de Erv Wilson.
+cps.wip,"This is a work in progress, currenlty focusing on creating scales for use on Tidal Cycles.","Esto es un trabajo en curso, centrado actualmente en crear escalas para usar en Tidal Cycles."
+cps.input-heading,Input:,Entrada:
+cps.generate,Generate CPS,Generar CPS
+cps.all-factors,all,todos
+cps.try-title,Try this CPS:,Prueba este CPS:
+cps.degrees,Degrees,Grados
+cps.set-factor-chord,Set factor chord,Acorde de factores del conjunto
+cps.set-factor-chord-help,Select all the degrees that share the same set of factors,Selecciona todos los grados que comparten el mismo conjunto de factores
+cps.base-frequency,Base frequency,Frecuencia base
+cps.frequency-help,Frequency of the 0th degree.,Frecuencia del grado 0.
+cps.tempo,Tempo,Tempo
+cps.durs,Durs,Duraciones
+cps.durs-help,"Comma separated list of numbers. 1 = quarter note, 0.5 = eighth note, etc.  This will loop.","Lista de números separados por comas. 1 = negra, 0.5 = corchea, etc. Esto se repetirá en bucle."
+cps.arpeggiation-mode,Arpeggiation Mode,Modo de arpegiado
+cps.sequential,Sequential,Secuencial
+cps.random,Random,Aleatorio
+cps.max-different-factors,Max different factors,Máximo de factores distintos
+cps.update,Update,Actualizar
+cps.start-playing,Start playing,Empezar a reproducir
+cps.stop,Stop,Detener
+cps.current-note,"Current note: set {notes}, degree {degree}","Nota actual: conjunto {notes}, grado {degree}"
+cps.scale-heading,Scale:,Escala:
+cps.tuning-heading,MIDI tuning (for use with SuperCollider or Tidal Cycles),Afinación MIDI (para usar con SuperCollider o Tidal Cycles)
+cps.scala-file,Scala file,Archivo Scala
+cps.download,Download: {filename},Descargar: {filename}
+cps.incomplete,"Incomplete input. Click on the ""Generate"" button or check that the input data makes sense.",Entrada incompleta. Haz clic en el botón «Generar CPS» o comprueba que los datos de entrada tengan sentido.
+cps-analysis.show-details,Show Details,Mostrar detalles
+cps-analysis.set-name,Set Name,Nombre del conjunto
+cps-analysis.degrees,Degrees,Grados
+cps-analysis.tidal-name,Tidal Name,Nombre Tidal
+cps-analysis.filter-factors,Filter by containing factors,Filtrar por factores que contenga
+cps-analysis.filter-degrees,Filter by containing degrees,Filtrar por grados que contenga
+cps-analysis.placeholder-factors,"e.g. 1,7","p. ej. 1,7"
+cps-analysis.placeholder-degrees,"e.g. 0,2,3","p. ej. 0,2,3"
+cps-analysis.supersets,Supersets (sets that contain this set),Superconjuntos (conjuntos que contienen a este)
+cps-analysis.no-supersets,This set is not contained by any other set,Este conjunto no está contenido en ningún otro conjunto
+cps-analysis.subsets,Subsets (sets contained by this set),Subconjuntos (conjuntos contenidos en este)
+cps-analysis.no-subsets,This set does not contain any other set,Este conjunto no contiene ningún otro conjunto
+cps-analysis.title,Analysis,Análisis
+cps-analysis.subsets-heading,Subsets,Subconjuntos
+cps-common.deduped-note,"Note: This scale has duplicate notes that have been removed. Some rows may contain notes with multiple sets of factors that produce the same ratio. These sets of factors have been separated by the ""&"" symbol.",Nota: esta escala tiene notas duplicadas que se han eliminado. Algunas filas pueden contener notas con varios conjuntos de factores que producen la misma razón. Estos conjuntos de factores se han separado con el símbolo «&».
+cps-common.degree,Degree,Grado
+cps-common.cents,Cents,Cents
+cps-common.ratio,Ratio,Razón
+cps-common.factors,Factors,Factores
+cps-colors.title,Combination Product Sets Color Maker,Creador de colores CPS
+cps-colors.set-size,Set size,Tamaño del conjunto
+cps-colors.num-factors,Number of factors,Número de factores
+cps-colors.blend-mode,Color blend mode,Modo de mezcla de color
+cps-colors.randomize-colors,Randomize colors,Aleatorizar colores
+cps-colors.randomize-blend,Randomize blend mode,Aleatorizar modo de mezcla
+cps-colors.hide,Hide,Ocultar
+cps-colors.change,Change,Cambiar

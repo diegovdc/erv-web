@@ -6,6 +6,7 @@
             [reagent.core :as r]
             [clojure.set :as set]
             [clojure.string :as str]
+            [wilson-tunings.i18n :refer [tr]]
             [wilson-tunings.utils :refer [format]]))
 
 (defn factor-names [total-factors]
@@ -125,10 +126,10 @@
                                 blend-colors)])
                         combos)]
     [:div
-     [:h1 "Combination Product Sets Color Maker"]
+     [:h1 (tr :cps-colors.title)]
      [:div
       [:div
-       [:label "Set size "
+       [:label (str (tr :cps-colors.set-size) " ")
         [:input
          {:min 1
           :type :number
@@ -136,7 +137,7 @@
           :on-change #(swap! cps-config assoc :size
                              (-> % .-target .-value js/Number)) :class "ui-input w-auto"}]]]
       [:div
-       [:label "Number of factors "
+       [:label (str (tr :cps-colors.num-factors) " ")
         [:input {:min 1
                  :max 26
                  :type :number
@@ -145,7 +146,7 @@
                                     (-> % .-target .-value js/Number)) :class "ui-input w-auto"}]]]
 
       [:div
-       [:lable "Color blend mode"]
+       [:lable (tr :cps-colors.blend-mode)]
        [:select {:value @selected-blend-mode
                  :on-change (fn [v] (reset! selected-blend-mode (.. v -target -value))) :class "ui-select w-auto"}
         (map (fn [[mode]]
@@ -161,11 +162,11 @@
                                                       "b" (rand-int 256)
                                                       "a" 1}])
                                                 %)))) :class "ui-button"}
-        "Randomize colors"]
+        (tr :cps-colors.randomize-colors)]
        [:button {:on-click (fn [_]
                              (reset! selected-blend-mode
                                      (-> blend-modes keys rand-nth))) :class "ui-button"}
-        "Randomize blend mode"]]]
+        (tr :cps-colors.randomize-blend)]]]
 
      [:div {:style {:display "flex"
                     :flex-wrap "wrap"}}
@@ -182,9 +183,9 @@
                (if (-> @pickers k :show?)
                  [:div (color-picker k color)
                   [:button {:on-click on-click :class "ui-button"}
-                   "Hide"]]
+                   (tr :cps-colors.hide)]]
                  [:button {:on-click on-click :class "ui-button"}
-                  "Change"])]]]))
+                  (tr :cps-colors.change)])]]]))
         (take (@cps-config :num-factors) (sort-by first (seq @color-atom)))))]
      [:div (combinations factors combos)]
      [:div (map (fn [[fs color-data]]

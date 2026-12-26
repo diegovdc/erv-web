@@ -14,6 +14,7 @@
    [wilson-tunings.cps.analysis :as cps-analysis]
    [wilson-tunings.cps.common :refer [scale-table]]
    [wilson-tunings.cps-inputs :as cps-inputs]
+   [wilson-tunings.i18n :refer [tr]]
    [wilson-tunings.state :refer [state]]
    [wilson-tunings.utils :refer [y-space]]))
 
@@ -64,7 +65,7 @@
                    (str "{" (str/join ", " factors) "}")]))
            ((fn [btns] (conj btns [:button {:key "all"
                                             :on-click #(set-degrees! (range 0 (count scale))) :class "ui-button"}
-                                   "all"]))))))
+                                   (tr :cps.all-factors)]))))))
   (factors-btns (cps/make 3 [1 3 4 5 6 7])))
 
 (defn get-rand-degree [scale selected-degrees current-deg shared-factors]
@@ -134,46 +135,48 @@
         scale (:scale scale-data)
         size (-> scale-data :meta :cps/size)]
     [:div
-     [:h2 "Try this CPS:"]
-     [:div [:label "Degrees: "
+     [:h2 (tr :cps.try-title)]
+     [:div [:label (str (tr :cps.degrees) ": ")
             [:input
              {:on-change #(swap! player assoc :degrees (-> % .-target .-value))
               :value (@player :degrees) :class "ui-input w-auto"}]]]
-     [:div [:div "Set factor chord" [:small " (Select all the degrees that share the same set of factors) "] ":"]
+     [:div [:div (tr :cps.set-factor-chord)
+            [:small (str " " (tr :cps.set-factor-chord-help) " ")]
+            ":"]
       (factors-btns scale-data)]
-     [:div [:label "Base frequency:  "
+     [:div [:label (str (tr :cps.base-frequency) ":  ")
             [:input
              {:type "number"
               :min "20"
               :on-change #(swap! player assoc :fundamental
                                  (-> % .-target .-value js/Number))
               :value (@player :fundamental "200") :class "ui-input w-auto"}]
-            [:small " Frequency of the 0th degree."]]]
-     [:div [:label "Tempo: "
+            [:small (str " " (tr :cps.frequency-help))]]]
+     [:div [:label (str (tr :cps.tempo) ": ")
             [:input
              {:type "number"
               :min "33"
               :on-change #(swap! player assoc :tempo
                                  (-> % .-target .-value js/Number))
               :value (@player :tempo "90") :class "ui-input w-auto"}]]]
-     [:div [:label "Durs: "
+     [:div [:label (str (tr :cps.durs) ": ")
             [:input
              {:on-change #(swap! player assoc :durs (-> % .-target .-value))
               :value (@player :durs) :class "ui-input w-auto"}]
-            [:small " Comma separated list of numbers. 1 = quarter note, 0.5 = eighth note, etc.  This will loop."]]]
-     [:div "Arpeggiation Mode: "
+            [:small (str " " (tr :cps.durs-help))]]]
+     [:div (str (tr :cps.arpeggiation-mode) ": ")
       [:label {:style {:margin-left 10 :margin-right 20}}
-       "Sequential"
+       (tr :cps.sequential)
        [:input {:type "radio" :name "mode" :value :seq
                 :checked (= :seq (@player :mode))
                 :on-change #(swap! player assoc :mode :seq) :class "ui-check"}]]
-      [:label "Random"
+      [:label (tr :cps.random)
        [:input {:type "radio" :name "mode" :value :rand
                 :checked (= :rand (@player :mode))
                 :on-change #(swap! player assoc :mode :rand) :class "ui-check"}]]]
      (when (= :rand (@player :mode))
        [:div
-        [:label "Max different factors: "
+        [:label (str (tr :cps.max-different-factors) ": ")
          [:select {:value (- size (@player :min-shared-factors))
                    :on-change
                    (fn [ev] (-> ev .-target .-value int
@@ -183,16 +186,16 @@
                (range 1 (inc size)))]]])
      [:button {:style {:background-color "var(--color-theme-cta)" :color "var(--color-ink-inverse)"}
                :on-click start-playing :class "ui-button"}
-      (if (@player :playing?) "Update" "Start playing")]
+      (if (@player :playing?) (tr :cps.update) (tr :cps.start-playing))]
      (when (@player :playing?)
        [:button
         {:style {:background-color "var(--color-danger)" :color "var(--color-ink-inverse)"}
          :on-click #(do (gp/stop) (swap! player assoc :playing? false)) :class "ui-button"}
-        "Stop"])
+        (tr :cps.stop)])
      (when (@player :playing?)
-       [:div "Current note: set {"
-        (str (->> @player :current-note :set (str/join ", ")))
-        "}, degree " (@player :current-degree)])]))
+       [:div (tr :cps.current-note
+                 {:notes (str "{" (str/join ", " (-> @player :current-note :set)) "}")
+                  :degree (@player :current-degree)})])]))
 (comment
   (-> @player))
 (defn show-scale-data [state]
@@ -202,27 +205,27 @@
        (let [{:keys [content filename]} (make-scala-file scale-data)]
          [:div
           [:div {:style {:display "flex" :gap 20}}
-           [:div [:h2 "Scale:"] (scale-table scale-data)]
+           [:div [:h2 (tr :cps.scale-heading)] (scale-table scale-data)]
            (demo state)]
-          [:div [:h3 "MIDI tuning (for use with SuperCollider or Tidal Cycles)"]
+          [:div [:h3 (tr :cps.tuning-heading)]
            [:pre {:style {:background-color "var(--color-surface-muted)"}}
             (make-tidal-scale scale-data)]]
           [:div
-           [:h3 "Scala file"]
+           [:h3 (tr :cps.scala-file)]
            [:a {:class "ui-link"
                 :href (str "data:text/plain;charset=utf-8," (js/encodeURIComponent content))
-                :download filename} (str "Download: " filename)]
+                :download filename} (tr :cps.download {:filename filename})]
            [:pre {:style {:background-color "var(--color-surface-muted)"}} content]]])
-       [:small "Incomplete input. Click on the \"Generate\" button or check that the input data makes sense."]))])
+       [:small (tr :cps.incomplete)]))])
 
 (defn main []
   [:div
-   [:h1 "Combination Product Sets Maker"]
-   [:p "A tool for creating scales inspired by Erv Wilson's theories. "
+   [:h1 (tr :cps.title)]
+   [:p (str (tr :cps.intro) " ")
     [:a {:class "ui-link" :href "http://anaphoria.com/wilsoncps.html"} "http://anaphoria.com/wilsoncps.html"]]
-   [:small "This is a work in progress, currenlty focusing on creating scales for use on Tidal Cycles."]
+   [:small (tr :cps.wip)]
    [:form
-    [:h2 "Input:"]
+    [:h2 (tr :cps.input-heading)]
     [cps-inputs/inputs
      {:factors (@state :factors)
       :set-size (@state :set-size)
@@ -242,7 +245,7 @@
                                                            period)]
                        (swap! state assoc :cps/cps-scale scale-data)
                        (swap! player assoc :min-shared-factors 0)))) :class "ui-button"}
-     "Generate CPS"]]
+     (tr :cps.generate)]]
    (show-scale-data state)
    (y-space)
    (cps-analysis/main state)])

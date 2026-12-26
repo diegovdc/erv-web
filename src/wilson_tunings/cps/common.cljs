@@ -5,7 +5,8 @@
    [erv.cps.core :as cps]
    [erv.utils.conversions :as conv]
    [erv.utils.core :as utils]
-   [erv.utils.ratios :refer [float->ratio]]))
+   [erv.utils.ratios :refer [float->ratio]]
+   [wilson-tunings.i18n :refer [tr]]))
 
 (def ONE (e/native->integer 1))
 
@@ -39,14 +40,14 @@
    (when (:cps/deduped? meta)
      [:p {:style {:margin-bottom 16, :max-width 400}}
       [:small
-       "Note: This scale has duplicate notes that have been removed. Some rows may contain notes with multiple sets of factors that produce the same ratio. These sets of factors have been separated by the \"&\" symbol."]])
+       (tr :cps-common.deduped-note)]])
    [:table {:class "ui-table"}
     [:thead
      [:tr
-      [:th "Degree"]
-      [:th "Cents"]
-      [:th "Ratio"]
-      [:th "Factors"]]]
+      [:th (tr :cps-common.degree)]
+      [:th (tr :cps-common.cents)]
+      [:th (tr :cps-common.ratio)]
+      [:th (tr :cps-common.factors)]]]
     [:tbody
      (map-indexed
       (fn [i {:keys [set sets bounded-ratio bounding-period]}]
