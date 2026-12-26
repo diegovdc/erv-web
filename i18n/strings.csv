@@ -802,3 +802,32 @@ marwa.permutations,Permutations,Permutaciones
 marwa.remove-unisons,Remove unisons,Eliminar unísonos
 marwa.warning-rotated,Warning: The scale has been rotated to {rotation},Advertencia: la escala se ha rotado a {rotation}
 marwa.original-rotated,Original scale (rotated),Escala original (rotada)
+intervalic-table.help,Each row is a mode; intervals are in cents. A red outline marks an interval that appears in more than one column. Played notes highlight one degree cell in every row.,Cada fila es un modo; los intervalos están en cents. Un contorno rojo marca un intervalo que aparece en más de una columna. Las notas reproducidas resaltan una celda de grado en cada fila.
+intervalic-table.mode,Mode,Modo
+intervalic-table.variety,Variety,Variedad
+intervalic-table.period,Period,Periodo
+intervalic-table.scale-degree,Scale degree {degree},Grado de escala {degree}
+intervalic-table.distinct-column,Distinct intervals in column {column},Intervalos distintos en la columna {column}
+intervalic-table.ratio,Ratio {ratio} · {cents} cents,Razón {ratio} · {cents} cents
+intervalic-table.ratio-repeated,Ratio {ratio} · {cents} cents · appears in multiple columns,Razón {ratio} · {cents} cents · aparece en varias columnas
+visualizer.lattice.error,Could not draw the lattice ({stage}): {error},No se pudo dibujar la retícula ({stage}): {error}
+player.test-page.title,MIDI Test,Prueba MIDI
+player.test-page.scale-summary,Current scale: {count} degrees. MIDI note {note} is degree 0; base frequency {frequency} Hz.,Escala actual: {count} grados. La nota MIDI {note} es el grado 0; frecuencia base {frequency} Hz.
+player.test-page.no-scale,No scale loaded.,No hay ninguna escala cargada.
+home.title,Tools for exploring some of Erv Wilson's scale concepts,Herramientas para explorar algunos de los conceptos de escala de Erv Wilson
+home.prompt,What do you want to see?,¿Qué quieres ver?
+home.tool.editor,Scale editor,Editor de escalas
+home.tool.mos,Moments of symmetry calculator,Calculadora de momentos de simetría
+home.tool.mos-v2,Moments of symmetry calculator (V2),Calculadora de momentos de simetría (V2)
+home.tool.marwa,Marwa Permutations,Permutaciones de Marwa
+home.tool.cps,CPS Calculator,Calculadora CPS
+home.tool.cps-colors,CPS Color (experiment),Color CPS (experimento)
+home.tool.constant-structure,Constant Structure Analyzer,Analizador de estructura constante
+home.tool.lattice-maker,Lattice Maker,Creador de retículas
+home.tool.beating-analyzer,Beating Analyzer,Analizador de batidos
+home.tool.meru-catalog,Mount Meru Catalog (recurrent series data explorer),Catálogo Mount Meru (explorador de datos de series recurrentes)
+home.tool.midi-test,MIDI Test,Prueba MIDI
+home.tools.non-wilsonian,Non-wilsonian tools,Herramientas no wilsonianas
+home.tool.voice-leading,Voice Leading Calculator,Calculadora de conducción de voces
+editor.visualizer.error.prime-limit,"The scale's prime limit is {limit}, above the default coordinates' 23-prime limit. Use Limitless coordinates.","El límite de primos de la escala es {limit}, superior al límite de 23 primos de las coordenadas predeterminadas. Usa las coordenadas «Sin límite»."
+editor.visualizer.error.unknown-coordinate-mode,Unknown lattice coordinate mode.,Modo de coordenadas de la retícula desconocido.

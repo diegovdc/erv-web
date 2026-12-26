@@ -6,6 +6,7 @@
    [reagent.core :as r]
    [wilson-tunings.lattice :as lattice-config]
    [wilson-tunings.runtime :as runtime]
+   [wilson-tunings.i18n :refer [tr]]
    [wilson-tunings.themes :as themes]))
 
 (def lattice-id :editor-lattice)
@@ -147,9 +148,10 @@
         (reset! lattice-node-index {})
         (reset! lattice-scale-matched? false)
         (reset! lattice-error
-                (str "Could not draw the lattice (" @stage "): "
-                     (or (some-> error .-message)
-                         (str error))))
+                (tr :visualizer.lattice.error
+                    {:stage @stage
+                     :error (or (some-> error .-message)
+                                (str error))}))
         (js/console.error
          (str "Lattice draw failed (" @stage "): "
               (or (some-> error .-message)

@@ -3,7 +3,8 @@
    [erv.lattice.v2 :as lattice-core]
    [erv.utils.exact :as exact]
    [erv.utils.ratios :as ratios]
-   [erv.utils.scale :as scale]))
+   [erv.utils.scale :as scale]
+   [wilson-tunings.i18n :refer [tr]]))
 
 (def base-coord-limit 23)
 
@@ -73,9 +74,8 @@
         {:coords lattice-core/base-coords
          :prime-limit limit}
         {:prime-limit limit
-         :error (str "The scale's prime limit is " limit
-                     ", above the default coordinates' 23-prime limit. "
-                     "Use Limitless coordinates.")})
+         :error (tr :editor.visualizer.error.prime-limit
+                    {:limit limit})})
 
       :limitless
       {:coords (lattice-core/gen-coords (period-prime scale-data)
@@ -83,7 +83,7 @@
                                         subgroup)
        :prime-limit limit}
 
-      {:error "Unknown lattice coordinate mode."})))
+      {:error (tr :editor.visualizer.error.unknown-coordinate-mode)})))
 
 (defn scale-intervals
   [scale-data]

@@ -217,10 +217,11 @@
   []
   (let [scale* @runtime/player-scale]
     [:div
-     [:h1 "MIDI Test"]
+     [:h1 (tr :player.test-page.title)]
      [:p (if (seq scale*)
-           (str "Current scale: " (count scale*) " degrees. "
-                "MIDI note " degree-zero-midi-note " is degree 0; "
-                "base frequency " (Math/round base-frequency) " Hz.")
-           "No scale loaded.")]
+           (tr :player.test-page.scale-summary
+               {:count (count scale*)
+                :note degree-zero-midi-note
+                :frequency (Math/round base-frequency)})
+           (tr :player.test-page.no-scale))]
      [settings-panel]]))

@@ -120,3 +120,37 @@ test('Meru share links omit the language query parameter', async ({ page }) => {
   expect(shareUrl.searchParams.has('lang')).toBe(false);
   expect(shareUrl.searchParams.get('formula')).toBe(formula);
 });
+
+test('Spanish home and tool-page headings render without a language query parameter', async ({ page }) => {
+  await page.goto('/?lang=es');
+  await expect(page.getByRole('heading', {
+    name: 'Herramientas para explorar algunos de los conceptos de escala de Erv Wilson',
+    exact: true,
+  })).toBeVisible();
+  await expect(page.getByRole('link', {
+    name: 'Editor de escalas',
+    exact: true,
+  })).toBeVisible();
+
+  const pages = [
+    ['/moments-of-symmetry', 'Calculadora de momentos de simetría'],
+    ['/moments-of-symmetry-v2', 'Calculadora de momentos de simetría (V2)'],
+    ['/marwa-permutations', 'Permutaciones de Marwa'],
+    ['/cps', 'Creador de conjuntos de productos combinados'],
+    ['/cps-colors', 'Creador de colores CPS'],
+    ['/constant-structure-analyzer', 'Analizador de estructura constante'],
+    ['/lattice-maker', 'Creador de retículas'],
+    ['/beating-analyzer', 'Analizador de batidos'],
+    ['/meru-catalog', 'Catálogo Mount Meru'],
+    ['/midi-test', 'Prueba MIDI'],
+    ['/voice-leading', 'Herramienta de conducción de voces'],
+  ];
+
+  for (const [path, heading] of pages) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', {
+      name: heading,
+      exact: true,
+    })).toBeVisible();
+  }
+});

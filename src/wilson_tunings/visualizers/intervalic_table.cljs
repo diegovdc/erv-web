@@ -5,6 +5,7 @@
    [erv.utils.exact :as exact]
    [erv.utils.scale :as scale]
    [reagent.core :as r]
+   [wilson-tunings.i18n :refer [tr]]
    [wilson-tunings.themes :as themes]
    [wilson-tunings.runtime :as runtime]))
 
@@ -91,10 +92,11 @@
 
 (defn- cell-title
   [{:keys [ratio repeated?]}]
-  (str "Ratio " (ratio-label ratio)
-       " · " (cents-text ratio) " cents"
-       (when repeated?
-         " · appears in multiple columns")))
+  (tr (if repeated?
+        :intervalic-table.ratio-repeated
+        :intervalic-table.ratio)
+      {:ratio (ratio-label ratio)
+       :cents (cents-text ratio)}))
 
 (defn degree-column
   "The column where scale degree `degree` appears in `mode`."
@@ -232,20 +234,20 @@
                    :flex-direction "column"}}
      [:style (table-css visualizer-theme)]
      [:div {:class "ui-meta mb-2"}
-      "Each row is a mode; intervals are in cents. A red outline marks an interval that appears in more than one column. Played notes highlight one degree cell in every row."]
+      (tr :intervalic-table.help)]
      [:div {:style {:overflow "auto"
                     :max-height 560
                     :border "1px solid var(--color-line-soft)"}}
       [:table {:id table-id
                :class "wt-intervalic-table"
-               :aria-label "Intervalic table"}
+               :aria-label (tr :editor.visualizer.intervalic-table)}
        [:thead
         [:tr
-         [:th {:class "wt-intervalic-mode"} "Mode"]
+         [:th {:class "wt-intervalic-mode"} (tr :intervalic-table.mode)]
          (for [column (range mode-count)]
            ^{:key column}
-           [:th {:title (str "Scale degree " column)} column])
-         [:th {:title "Period"} (str "(" mode-count ")")]]]
+           [:th {:title (tr :intervalic-table.scale-degree {:degree column})} column])
+         [:th {:title (tr :intervalic-table.period)} (str "(" mode-count ")")]]]
        [:tbody
         (for [{:keys [mode cells]} rows]
           ^{:key mode}
@@ -263,15 +265,15 @@
                    :title (cell-title cell)}
               (:text cell)])
            [:td {:class "wt-intervalic-period"
-                 :title "Period"} period-text]])]
+                 :title (tr :intervalic-table.period)} period-text]])]
        [:tfoot
         [:tr {:class "wt-intervalic-variety"}
-         [:th {:class "wt-intervalic-mode"} "Variety"]
+         [:th {:class "wt-intervalic-mode"} (tr :intervalic-table.variety)]
          (for [[column variety-count] (map-indexed vector variety)]
            ^{:key column}
-           [:td {:title (str "Distinct intervals in column " column)}
+           [:td {:title (tr :intervalic-table.distinct-column {:column column})}
             variety-count])
-         [:td {:title "Period"} 1]]]]]]))
+         [:td {:title (tr :intervalic-table.period)} 1]]]]]]))
 
 (def intervalic-table-view
   (r/create-class

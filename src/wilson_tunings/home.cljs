@@ -1,5 +1,6 @@
 (ns wilson-tunings.home
   (:require
+   [wilson-tunings.i18n :refer [tr]]
    [wilson-tunings.utils :refer [href]]))
 
 (defn tool-link
@@ -8,19 +9,19 @@
 
 (defn screen []
   [:div {:class "wt__main-screen"}
-   [:h1 "Tools for exploring some of Erv Wilson's scale concepts"]
-   [:p "What do you want to see?"]
-   [tool-link :routes/editor "Scale editor"]
-   [tool-link :routes/mos "Moments of symmetry calculator"]
-   [tool-link :routes/mos-v2 "Moments of symmetry calculator (V2)"]
-   [tool-link :routes/marwa "Marwa Permutations"]
-   [tool-link :routes/cps "CPS Calculator"]
-   [tool-link :routes/cps-colors "CPS Color (experiment)"]
-   [tool-link :routes/constant-structure-analyzer "Constant Structure Analyzer"]
-   [tool-link :routes/lattice-maker "Lattice Maker"]
-   [tool-link :routes/beating-analyzer "Beating Analyzer"]
-   [tool-link :routes/meru-catalog "Mount Meru Catalog (recurrent series data explorer)"]
-   [tool-link :routes/midi-test "MIDI Test"]
+   [:h1 (tr :home.title)]
+   [:p (tr :home.prompt)]
+   [tool-link :routes/editor (tr :home.tool.editor)]
+   [tool-link :routes/mos (tr :home.tool.mos)]
+   [tool-link :routes/mos-v2 (tr :home.tool.mos-v2)]
+   [tool-link :routes/marwa (tr :home.tool.marwa)]
+   [tool-link :routes/cps (tr :home.tool.cps)]
+   [tool-link :routes/cps-colors (tr :home.tool.cps-colors)]
+   [tool-link :routes/constant-structure-analyzer (tr :home.tool.constant-structure)]
+   [tool-link :routes/lattice-maker (tr :home.tool.lattice-maker)]
+   [tool-link :routes/beating-analyzer (tr :home.tool.beating-analyzer)]
+   [tool-link :routes/meru-catalog (tr :home.tool.meru-catalog)]
+   [tool-link :routes/midi-test (tr :home.tool.midi-test)]
    [:div {:class "mt-10"}
-    [:h2 "Non-wilsonian tools"]
-    [tool-link :routes/voice-leading "Voice Leading Calculator"]]])
+    [:h2 (tr :home.tools.non-wilsonian)]
+    [tool-link :routes/voice-leading (tr :home.tool.voice-leading)]]])
