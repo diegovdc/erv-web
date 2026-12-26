@@ -23,7 +23,7 @@
                    :top 0
                    :left 0
                    :z-index z-index
-                   :background-color "#000a"
+                   :background-color "var(--color-overlay)"
                    :height "100vh"
                    :width  "100vw"
                    :padding 16}
@@ -34,7 +34,7 @@
      [:div {:style {:width "100%"
                     :max-width max-width
                     :margin "0 auto"
-                    :background-color "white"
+                    :background-color "var(--color-surface)"
                     :padding 16
                     :max-height "100%"
                     :position "relative"

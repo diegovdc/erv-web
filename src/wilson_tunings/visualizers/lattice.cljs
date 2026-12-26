@@ -212,6 +212,6 @@
       [:div {:id host-id}
        (when-let [error @lattice-error]
          [:pre {:data-testid "lattice-error"
-                :style {:color "red"
+                :style {:color "var(--color-danger)"
                         :white-space "pre-wrap"}}
           error])])}))

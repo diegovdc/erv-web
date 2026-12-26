@@ -112,7 +112,7 @@
       "Use selected ring as tuning"]
      (when-not selected
        [:span {:style {:font-size 12
-                       :color "#666"}}
+                       :color "var(--color-ink-muted)"}}
         "Select a ring to preview it first."])]))
 
 (defn- favorite-series-detail
@@ -124,7 +124,7 @@
      [meru/horogram-generator-summary series]
      [:p {:style {:margin "8px 0"
                   :font-size 13
-                  :color "#666"}}
+                  :color "var(--color-ink-muted)"}}
       "Choose a ring to preview it. Clicking a colored cell in the horogram also works. Press Test note to listen."]
      (if (or generating? (seq scales))
        [:div {:style {:display "flex"
@@ -157,7 +157,7 @@
      [:h2 {:style {:margin-top 0}} "Meru favorites"]
      [:p {:style {:margin "0 0 8px"
                   :font-size 13
-                  :color "#666"}}
+                  :color "var(--color-ink-muted)"}}
       "Showing only your favorite Meru formulas."]
      (cond
        (or (not ready?) (not initialized?))
@@ -187,7 +187,7 @@
                        :on-search meru/search-favorites-with-filters!}]
         [:p {:style {:margin "8px 0"
                      :font-size 12
-                     :color "#666"}}
+                     :color "var(--color-ink-muted)"}}
          "Select a favorite's horogram icon to open its rings and seeding controls."]
         (if (empty? results)
           [:p "No favorites match these filters."]

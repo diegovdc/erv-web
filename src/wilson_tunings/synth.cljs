@@ -977,7 +977,7 @@
            :on-change (fn [tag checked?]
                         (swap! tags (if checked? conj disj) tag))}]
          [:div {:style {:font-size 11
-                        :color "#666"
+                        :color "var(--color-ink-muted)"
                         :margin-bottom 8}}
           "Tags are fixed for now."]
          [:div {:style {:display "flex"
@@ -1004,7 +1004,7 @@
                    :align-items "center"
                    :gap 8
                    :padding "6px 0"
-                   :border-top "1px solid #eee"}}
+                   :border-top "1px solid var(--color-surface-muted)"}}
      [:div
       [:div {:style {:font-weight 600}} (:name preset)]
       (when (seq tags)
@@ -1015,7 +1015,7 @@
          (for [tag tags]
            ^{:key tag}
            [:span {:style {:font-size 11
-                           :background "#eee"
+                           :background "var(--color-surface-muted)"
                            :border-radius 3
                            :padding "1px 4px"}}
             (preset-tag-label tag)])])]
@@ -1049,7 +1049,7 @@
         formulas (->> all (mapcat :formulas) distinct sort vec)
         unlinked (filterv #(empty? (:formulas %)) all)]
     (if (empty? all)
-      [:p {:style {:font-size 13 :color "#666"}}
+      [:p {:style {:font-size 13 :color "var(--color-ink-muted)"}}
        "No presets saved yet."]
       [:div
        (for [formula formulas]
@@ -1057,7 +1057,7 @@
          [:section {:style {:margin-bottom 14}}
           [:h4 {:style {:margin "0 0 4px"
                         :font-size 14
-                        :color "green"}}
+                        :color "var(--color-accent)"}}
            (str "Formula: " formula)]
           (for [preset (filterv #(some #{formula} (:formulas %)) all)]
             ^{:key (:id preset)}
@@ -1121,9 +1121,9 @@
           [:label {:style {:display "inline-block"
                            :cursor "pointer"
                            :padding "2px 6px"
-                           :border "1px solid #b5b5b5"
+                           :border "1px solid var(--color-line-soft)"
                            :border-radius 2
-                           :background "#f0f0f0"
+                           :background "var(--color-surface-muted)"
                            :font-size 13}}
            "Upload presets"
            [:input {:type "file"
@@ -1133,9 +1133,9 @@
          (when @transfer-status
            [:p {:style {:font-size 12
                         :color (case (:type @transfer-status)
-                                 :error "red"
-                                 :success "#070"
-                                 "#666")}}
+                                 :error "var(--color-danger)"
+                                 :success "var(--color-accent)"
+                                 "var(--color-ink-muted)")}}
             (:message @transfer-status)])]))))
 
 (defn preset-management
@@ -1147,7 +1147,7 @@
      :submit-label "Save preset"
      :on-submit (fn [{:keys [name tags]}]
                   (save-preset! name tags))}]
-   [:p {:style {:font-size 12 :color "#666"}}
+   [:p {:style {:font-size 12 :color "var(--color-ink-muted)"}}
     "Presets are stored as plain data in this browser's local storage. No data leaves the app."]
    [preset-transfer-controls]
    [:h3 "Saved presets"]

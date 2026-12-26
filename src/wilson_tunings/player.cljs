@@ -112,7 +112,7 @@
                                    (js/parseFloat (.. event -target -value))))}]
      [:span {:style {:margin-left 8}}
       (str (.toFixed range* 2))]
-     [:div {:style {:font-size 11 :color "#666"}}
+     [:div {:style {:font-size 11 :color "var(--color-ink-muted)"}}
       "0 = max amplitude always; 1 = full MIDI velocity range"]]))
 
 (defn settings-panel
@@ -129,7 +129,7 @@
          :enabled "Refresh MIDI inputs"
          "Enable MIDI")]]
      (when error
-       [:p {:style {:color "red"}}
+       [:p {:style {:color "var(--color-danger)"}}
         "Error: " error])
      (when (= state :enabled)
        [:div
@@ -190,7 +190,7 @@
                        :width 11
                        :height 11
                        :border-radius "50%"
-                       :background-color "lightgreen"
+                       :background-color "var(--color-accent)"
                        :border "1px solid #1e001e"
                        :box-sizing "border-box"
                        :pointer-events "none"}}])]))

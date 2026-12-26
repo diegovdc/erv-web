@@ -650,16 +650,16 @@
            (= source-id current-source-id)
            (number? ring-index)
            (number? ring-size))
-      [:span {:style {:color "#070"}}
+      [:span {:style {:color "var(--color-accent)"}}
        (str "Loaded in MIDI: " (ordinal (inc ring-index))
             " ring from center (" ring-size " notes)")]
 
       info
-      [:span {:style {:color "#666"}}
+      [:span {:style {:color "var(--color-ink-muted)"}}
        "Not loaded in MIDI (another horogram is loaded)."]
 
       :else
-      [:span {:style {:color "#666"}}
+      [:span {:style {:color "var(--color-ink-muted)"}}
        "Not loaded in MIDI."])))
 
 (defn horogram-source-id
@@ -970,7 +970,7 @@
                "Include current synth configuration"]
               [:p {:style {:margin "0 0 12px"
                            :font-size 12
-                           :color "#666"}}
+                           :color "var(--color-ink-muted)"}}
                "This embeds the synth settings currently in use, even if they are not saved as a preset."]
               [:div {:style {:display "flex"
                              :justify-content "flex-end"
@@ -1024,7 +1024,7 @@
   [formula]
   (let [text (get @comments formula "")]
     [:div {:style {:margin-top 16
-                   :border-top "1px solid #ddd"
+                   :border-top "1px solid var(--color-line-soft)"
                    :padding-top 12}}
      [:h4 {:style {:margin "0 0 6px"}} "Comments"]
      [:textarea {:value text
@@ -1041,7 +1041,7 @@
                                (.. event -target -value)))}]
      [:div {:style {:margin-top 6
                     :font-size 12
-                    :color "#666"}}
+                    :color "var(--color-ink-muted)"}}
       "Favorites and comments are stored in this browser's local storage only. No data leaves the app."]]))
 
 (defn formula-synth-links
@@ -1057,7 +1057,7 @@
         (when (or is-favorite? (seq linked))
           [:div {:style {:margin "0 0 12px"
                          :padding-bottom 12
-                         :border-bottom "1px solid #ddd"}}
+                         :border-bottom "1px solid var(--color-line-soft)"}}
            [:h4 {:style {:margin "0 0 4px" :font-size 14}}
             "Synth presets for this formula"]
            (if (seq linked)
@@ -1070,7 +1070,7 @@
                                   :allow-unlink? true}])]
              [:p {:style {:margin "0 0 6px"
                           :font-size 12
-                          :color "#666"}}
+                          :color "var(--color-ink-muted)"}}
               "No synths linked yet."])
            (if is-favorite?
              (cond
@@ -1091,7 +1091,7 @@
                (seq matches)
                [:p {:style {:margin "0 0 6px"
                             :font-size 12
-                            :color "#666"}}
+                            :color "var(--color-ink-muted)"}}
                 "Current synth is linked to this formula."]
 
                :else
@@ -1116,7 +1116,7 @@
                                  (reset! saving? false))}])])
              [:p {:style {:margin "0 0 6px"
                           :font-size 12
-                          :color "#666"}}
+                          :color "var(--color-ink-muted)"}}
               "Favorite this formula to link synth presets."])])))))
 
 (defn data-view [data]
@@ -1126,11 +1126,11 @@
      (fn [{:keys [coefs g mos/analysis] :as series}]
        [:div {:key (str coefs)
               :style {:background-color (when (= loaded-source-id [coefs g])
-                                          "#fff7d1")}}
+                                          "color-mix(in srgb, var(--color-theme-selection) 14%, white)")}}
         [:div {:style {:display "flex"
                        :align-items "center"
                        :gap 6
-                       :color "green"}}
+                       :color "var(--color-accent)"}}
          (coefs->formula coefs)
          [formula-favorite-heart (coefs->formula coefs)]]
         [:div {:style {:display "flex"
@@ -1165,9 +1165,9 @@
                  [:span
                   {:key Ls
                    :style {:flex-shrink 0
-                           :color (when (= size (fd :size)) "red")
+                           :color (when (= size (fd :size)) "var(--color-danger)")
                            :text-decoration (when (= size (fd :size)) "underline")
-                           :background-color (when (< Ls-diff 15) "lightgreen")}}
+                           :background-color (when (< Ls-diff 15) "color-mix(in srgb, var(--color-theme-control) 14%, white)")}}
                   [:span {:style {:text-wrap "nowrap"}}
                    [:span {:style {:background-color "#43A3"}} size]
                    " " Ls]
@@ -1311,7 +1311,7 @@
      (when (:favorites-only? fd)
        [:p {:style {:margin "0 0 8px"
                     :font-size 12
-                    :color "#666"}}
+                    :color "var(--color-ink-muted)"}}
         "Showing favorites only."])
      (when-not hide-search-mode?
        [:div {:style {:display "flex"
@@ -1396,7 +1396,7 @@
                              (set-filter! :formula-y
                                           (some-> e .-target .-value)))}]]
       [:span {:style {:font-size 12
-                      :color "#666"}}
+                      :color "var(--color-ink-muted)"}}
        "All fields are optional."]])
 
      [:div {:style {:display "flex"
@@ -1439,7 +1439,7 @@
        [:option {:value "ratio"} "ratio"]]
       (when-let [preview (search/generator-preview fd)]
         [:span {:style {:font-size 12
-                        :color "#666"
+                        :color "var(--color-ink-muted)"
                         :font-family "monospace"}
                 :aria-live "polite"}
          preview])]
@@ -1606,11 +1606,11 @@
         favorite-count (count @favorites)]
     [:div {:style {:margin-top 32
                    :padding-top 16
-                   :border-top "1px solid #ddd"}}
+                   :border-top "1px solid var(--color-line-soft)"}}
      [:h3 {:style {:margin "0 0 8px"}} "Favorites"]
      [:p {:style {:margin "0 0 8px"
                   :font-size 13
-                  :color "#666"}}
+                  :color "var(--color-ink-muted)"}}
       (str favorite-count " favorite"
            (when (not= 1 favorite-count) "s")
            " saved locally.")]
@@ -1632,7 +1632,7 @@
        "Download favorites"]]
      [:p {:style {:margin "8px 0 0"
                   :font-size 12
-                  :color "#666"}}
+                  :color "var(--color-ink-muted)"}}
       "Each export contains formula, generator, generator_cents, comments, and saved seeds for every favorite. EDN also includes linked synth presets."]]))
 
 (defn paged-data-view
@@ -1668,7 +1668,7 @@
    (when @search-message
      [:p {:style {:margin "0 0 8px"
                   :font-size 13
-                  :color "#b8860b"}}
+                  :color "var(--color-warning)"}}
       @search-message])
    [paged-data-view]
    [favorites-download]])
@@ -1788,12 +1788,12 @@
    [:style "@keyframes meru-horogram-spin { to { transform: rotate(360deg); } }"]
    [:div {:style {:width 32
                   :height 32
-                  :border "4px solid #ddd"
+                  :border "4px solid var(--color-line-soft)"
                   :border-top-color "#008cff"
                   :border-radius "50%"
                   :animation "meru-horogram-spin 1s linear infinite"}}]
    [:p {:style {:margin-top 12
-                :color "#666"}}
+                :color "var(--color-ink-muted)"}}
     "Generating horogram..."]])
 
 (defn horogram-area
@@ -1948,12 +1948,12 @@
                        0))))))]
         [:div {:style {:margin "0 0 12px"
                        :padding-bottom 12
-                       :border-bottom "1px solid #ddd"}}
+                       :border-bottom "1px solid var(--color-line-soft)"}}
          [:h4 {:style {:margin "0 0 4px" :font-size 14}}
           "Recurrent series"]
          [:p {:style {:margin "0 0 6px"
                       :font-size 12
-                      :color "#666"}}
+                      :color "var(--color-ink-muted)"}}
           (str "Uses this formula's coefficients and MOS ring sizes. "
                "Seed needs at least " (or max-lag 0) " integers; index is 0-based.")]
          [:div {:style {:display "flex"
@@ -2043,22 +2043,22 @@
                     (some scale-has-duplicates? (:scales series)))
            [:p {:style {:margin "4px 0 0"
                         :font-size 11
-                        :color "#666"}}
+                        :color "var(--color-ink-muted)"}}
             "Duplicate notes and black rings are normal when the series is still far from convergence. Try a start index nearer the convergence point."])
          (when @convergence
            [:p {:style {:margin "4px 0 0"
                         :font-size 11
-                        :color "#666"}}
+                        :color "var(--color-ink-muted)"}}
             (convergence-note @convergence)])
          (when @error
            [:p {:style {:margin "6px 0 0"
                         :font-size 12
-                        :color "red"}}
+                        :color "var(--color-danger)"}}
             @error])
          (when show-extra-controls?
            [:div {:style {:margin-top 10
                           :padding-top 8
-                          :border-top "1px solid #eee"
+                          :border-top "1px solid var(--color-surface-muted)"
                           :display "flex"
                           :align-items "center"
                           :gap 12
@@ -2076,7 +2076,7 @@
                                             :fun
                                             :ls-pattern)))}]
              "Fun colors mode"]
-            [:span {:style {:font-size 11 :color "#666"}}
+            [:span {:style {:font-size 11 :color "var(--color-ink-muted)"}}
              "Default colors follow the MOS L/s pattern."]])
          (when (:recurrent-series series)
            [:div {:style {:margin-top 6}}
@@ -2088,7 +2088,7 @@
          (when (seq saved-configs)
            [:div {:style {:margin-top 8
                           :padding-top 8
-                          :border-top "1px solid #eee"}}
+                          :border-top "1px solid var(--color-surface-muted)"}}
             [:h5 {:style {:margin "0 0 4px" :font-size 12}}
              "Saved seeds + indices"]
             (for [{:keys [seed index]} saved-configs]
@@ -2218,7 +2218,7 @@
      (when-not scale
        [:span {:style {:margin-left 8
                        :font-size 12
-                       :color "#666"}}
+                       :color "var(--color-ink-muted)"}}
         "Select a ring to choose a scale."])]))
 
 (defn selected-ring-duplicate-warning
@@ -2229,7 +2229,7 @@
       [:p {:style {:margin "0 0 8px"
                    :font-size 13
                    :font-weight "bold"
-                   :color "#b8860b"}}
+                   :color "var(--color-warning)"}}
        "This ring contains duplicate notes, consider using another seed or increasing the start index."])))
 
 (defn horogram-formula-title
@@ -2278,12 +2278,12 @@
      ^{:key formula} [formula-synth-links formula]
      [:p {:style {:margin "0 0 8px"
                   :font-size 13
-                  :color "#666"}}
+                  :color "var(--color-ink-muted)"}}
       "Click a colored cell in a ring to load its scale into MIDI."]
      (when (and total-rings (> total-rings horogram-notice-threshold))
        [:p {:style {:margin "0 0 8px"
                     :font-size 13
-                    :color "#666"}}
+                    :color "var(--color-ink-muted)"}}
         (if (> total-rings max-horogram-rings)
           (str "Showing the first " max-horogram-rings " of " total-rings " MOS rings.")
           (str "This series has " total-rings " MOS rings."))])

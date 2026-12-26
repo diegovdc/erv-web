@@ -92,7 +92,7 @@
                  :secondary "Secondary MOS"
                  :traverse "Traverse MOS"
                  (name type))])]]
-          [:p {:style {:font-size 12 :color "#666"}}
+          [:p {:style {:font-size 12 :color "var(--color-ink-muted)"}}
            "Choose a parent MOS and generator to search SubMOS."])
         (when (seq submos-options)
           [:label [:span "SubMOS"]
@@ -240,7 +240,7 @@
                                 (.. event -target -value)))}]]
      [:p {:style {:margin "4px 0 0"
                   :font-size 12
-                  :color "#666"}}
+                  :color "var(--color-ink-muted)"}}
       "One or more notes separated by commas, spaces, or newlines. Use ratios/floats or cents like 700c."]]))
 
 
@@ -260,7 +260,7 @@
                              (.. event -target -value)))}]]
      [:p {:style {:margin "4px 0 0"
                   :font-size 12
-                  :color "#666"}}
+                  :color "var(--color-ink-muted)"}}
       hint]]))
 
 
@@ -325,7 +325,7 @@
     :invert-scale
     [:p {:style {:margin 0
                  :font-size 12
-                 :color "#666"}}
+                 :color "var(--color-ink-muted)"}}
      "Reflects each note by its reciprocal within the scale period."]
     :normalize-scale [normalize-step-controls step input-scale]
     nil))
@@ -335,7 +335,7 @@
   [step input-scale open?]
   (let [id (:id step)]
     [:div {:id (str "editor-step-" id)
-           :style {:border "1px solid #999"
+           :style {:border "1px solid var(--color-line)"
                    :padding 8
                    :margin-top 8
                    :box-sizing "border-box"}}
@@ -360,7 +360,7 @@
         [:div {:style {:font-weight 600}}
          (transform-type-label (model/step-type step))]
         [:div {:style {:font-size 12
-                       :color "#555"
+                       :color "var(--color-ink-muted)"
                        :margin-top 4}}
          (step-header-summary step input-scale)]]
        [:span (if open? "▾" "▸")]]
@@ -369,8 +369,8 @@
                 :title "Remove this transformation"
                 :style {:flex-shrink 0
                         :padding "2px 6px"
-                        :border "1px solid #bbb"
-                        :background "#fff"
+                        :border "1px solid var(--color-line-soft)"
+                        :background "var(--color-surface)"
                         :cursor "pointer"
                         :font-size 11}}
        "Remove"]]
@@ -389,8 +389,8 @@
         (step-controls step input-scale)
         [:div {:style {:margin-top 8
                        :padding 6
-                       :border "1px solid #ddd"
-                       :background "#fafafa"
+                       :border "1px solid var(--color-line-soft)"
+                       :background "var(--color-surface-muted)"
                        :font-size 12
                        :max-height 120
                        :overflow "auto"}}
@@ -399,7 +399,7 @@
           "Summary"]
          [:div (step-summary step input-scale)]]
         (when (:error step)
-          [:p {:style {:color "red"
+          [:p {:style {:color "var(--color-danger)"
                        :font-size 12}}
            (:error step)])])]))
 
@@ -418,7 +418,7 @@
               :style {:width "100%"
                       :margin-top 8
                       :padding "6px 8px"
-                      :border "1px dashed #999"
+                      :border "1px dashed var(--color-line)"
                       :background "none"
                       :cursor (if enabled? "pointer" "default")
                       :opacity (if enabled? 1 0.5)
@@ -433,13 +433,13 @@
             :on-click (fn [_] (add-step! type))
             :style {:text-align "left"
                     :padding "8px 10px"
-                    :border "1px solid #bbb"
-                    :background "#fff"
+                    :border "1px solid var(--color-line-soft)"
+                    :background "var(--color-surface)"
                     :cursor "pointer"
                     :font-family "inherit"}}
    [:div {:style {:font-weight 600}} label]
    [:div {:style {:font-size 12
-                  :color "#666"
+                  :color "var(--color-ink-muted)"
                   :margin-top 2}}
     description]])
 
@@ -457,7 +457,7 @@
       (when (:add-step-modal-open? tab-ui)
         [:div
          [:h2 {:style {:margin-top 0}} "Add transformation step"]
-         [:p {:style {:font-size 13 :color "#555"}}
+         [:p {:style {:font-size 13 :color "var(--color-ink-muted)"}}
           "Choose the type of transformation to add."]
          [:div {:style {:display "flex"
                         :flex-direction "column"

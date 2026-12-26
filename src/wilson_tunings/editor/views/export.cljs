@@ -58,7 +58,7 @@
          (when (= format :scl-kbm)
            [:div
             [:p {:style {:font-size 12
-                         :color "#555"
+                         :color "var(--color-ink-muted)"
                          :margin "12px 0 4px"}}
              "KBM options"]
             [:label [:span "Middle/reference note (MIDI)"]
@@ -95,15 +95,15 @@
                                     :kbm-degrees
                                     (.. event -target -value)))}]]
             [:p {:style {:font-size 12
-                         :color "#555"
+                         :color "var(--color-ink-muted)"
                          :margin "4px 0 0"}}
              "Degrees are indices into the supertuning. The .kbm maps only the final scale's degrees."]])
          (when (:warning export-data)
            [:div {:role "alert"
                   :style {:margin-top 12
                           :padding 8
-                          :border "1px solid #d99"
-                          :background "#fff6f6"}}
+                          :border "1px solid var(--color-danger)"
+                          :background "var(--color-danger-soft)"}}
             [:p {:style {:margin "0 0 8px"}}
              (:warning export-data)]
             [:button {:type "button"
@@ -111,7 +111,7 @@
              "Add normalize step"]])
          (when (:error export-data)
            [:p {:role "alert"
-                :style {:color "red"}}
+                :style {:color "var(--color-danger)"}}
             (:error export-data)])
          [:div {:style {:margin-top 12}}
           [:button {:type "button"

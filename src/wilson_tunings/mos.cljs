@@ -99,7 +99,7 @@
                                    :mos)]
                           [:div {:key mos
                                  :class "wt__mos-secondary-data-main-data wt__mos-secondary-data-main-data--unique"}
-                           [:code (when-not zero-rotation {:style {:color "red"}})
+                           [:code (when-not zero-rotation {:style {:color "var(--color-danger)"}})
                             (format "[%s]"
                                     (str/join "," (or zero-rotation mos)))
                             (when-not zero-rotation
@@ -136,7 +136,7 @@
                 :on-click #(swap! state assoc
                                   :mos/submos-representation-mode :all-modes)
                 :style (when (= :all-modes (state-map :mos/submos-representation-mode))
-                         {:background-color "#ffc107"})}
+                         {:background-color "var(--color-selection)"})}
        "Show modes"]
       [:button {:class (str "wt__mos-secondary-data-button "
                             (when (= :unique-mos (state-map :mos/submos-representation-mode))
@@ -153,7 +153,7 @@
      [:div {:class "wt__mos-secondary-data-main"}
       [:h3 "Secondary MOS"]
       (when (> (count submos*) (count submos))
-        [:div [:small {:style {:color "red"}}
+        [:div [:small {:style {:color "var(--color-danger)"}}
                "A secondary MOS with generator 1 has been hidden."]])
       (if (seq submos)
         (reverse (map-indexed (partial render-submos-data* @state) submos))

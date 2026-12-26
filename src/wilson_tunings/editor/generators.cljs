@@ -55,7 +55,7 @@
      "Use this scale"]]
    [:p {:style {:margin "0 0 8px"
                 :font-size 12
-                :color "#666"}}
+                :color "var(--color-ink-muted)"}}
     (if preview?
       "Preview loaded into MIDI. Press Test note to listen, or play your MIDI controller."
       "To listen, press Preview scale, then Test note or play your MIDI controller.")]])
@@ -92,7 +92,7 @@
                :on-click (fn [_] (on-generate))}
       "Generate EDO"]
      (when error
-       [:p {:style {:color "red"}} error])
+       [:p {:style {:color "var(--color-danger)"}} error])
      (if result
        [:div
         [:h3 (format "%s-EDO · %sc preview"
@@ -107,7 +107,7 @@
           :on-preview on-preview
           :on-test-note on-test-note
           :on-use on-use}]]
-       [:p {:style {:color "#666"
+       [:p {:style {:color "var(--color-ink-muted)"
                     :font-size 12}}
         "Enter the number of equal divisions and the period in cents, then press Generate EDO."])]))
 
@@ -125,7 +125,7 @@
        :on-preview on-preview
        :on-test-note on-test-note
        :on-use on-use}]]
-    [:p {:style {:color "#666"
+    [:p {:style {:color "var(--color-ink-muted)"
                  :font-size 12}}
      hint]))
 
@@ -158,13 +158,13 @@
                               (.. event -target -value)))}]]]
      [:p {:style {:margin "0 0 8px"
                   :font-size 12
-                  :color "#666"}}
+                  :color "var(--color-ink-muted)"}}
       "Ratios may be integers or fractions; separators can be commas or spaces."]
      [:button {:type "button"
                :on-click (fn [_] (on-generate))}
       "Generate Custom"]
      (when error
-       [:p {:style {:color "red"}} error])
+       [:p {:style {:color "var(--color-danger)"}} error])
      [generated-scale-view
       {:result result
        :preview? preview?
@@ -202,13 +202,13 @@
                               (.. event -target -value)))}]]]
      [:p {:style {:margin "0 0 8px"
                   :font-size 12
-                  :color "#666"}}
+                  :color "var(--color-ink-muted)"}}
       "Enter exactly three ratios; integers and fractions are both accepted."]
      [:button {:type "button"
                :on-click (fn [_] (on-generate))}
       "Generate Tritriadic"]
      (when error
-       [:p {:style {:color "red"}} error])
+       [:p {:style {:color "var(--color-danger)"}} error])
      [generated-scale-view
       {:result result
        :preview? preview?
@@ -233,7 +233,7 @@
                              (.. event -target -value)))}]]
      [:p {:style {:margin "8px 0"
                   :font-size 12
-                  :color "#666"}}
+                  :color "var(--color-ink-muted)"}}
       "Each set is a list of ratios; every combination multiplies one ratio from each set."]
      [:div
       (map-indexed
@@ -264,7 +264,7 @@
                 :on-click (fn [_] (on-generate))}
        "Generate Cross-set"]]
      (when error
-       [:p {:style {:color "red"}} error])
+       [:p {:style {:color "var(--color-danger)"}} error])
      [generated-scale-view
       {:result result
        :preview? preview?
@@ -302,13 +302,13 @@
                               (.. event -target -value)))}]]]
      [:p {:style {:margin "0 0 8px"
                   :font-size 12
-                  :color "#666"}}
+                  :color "var(--color-ink-muted)"}}
       "Factors may be integers or fractions; separators can be commas or spaces."]
      [:button {:type "button"
                :on-click (fn [_] (on-generate))}
       "Generate Diamond"]
      (when error
-       [:p {:style {:color "red"}} error])
+       [:p {:style {:color "var(--color-danger)"}} error])
      [generated-scale-view
       {:result result
        :preview? preview?
@@ -349,7 +349,7 @@
                 :on-click (fn [_] (on-generate))}
        "Generate Ratio MOS"]]
      (when error
-       [:p {:style {:color "red"}} error])
+       [:p {:style {:color "var(--color-danger)"}} error])
      (if (seq results)
        [:div
         [:label [:span "Scale"]
@@ -379,7 +379,7 @@
              :on-preview on-preview
              :on-test-note on-test-note
              :on-use on-use}]])]
-       [:p {:style {:color "#666"
+       [:p {:style {:color "var(--color-ink-muted)"
                     :font-size 12}}
         "Enter a generator ratio and period, then press Generate Ratio MOS."])]))
 
@@ -400,7 +400,7 @@
                :on-click (fn [_] (on-generate))}
       "Generate CPS"]
      (when error
-       [:p {:style {:color "red"}} error])
+       [:p {:style {:color "var(--color-danger)"}} error])
      (if result
        [:div
         [:h3 "Preview"]
@@ -413,6 +413,6 @@
           :on-preview on-preview
           :on-test-note on-test-note
           :on-use on-use}]]
-       [:p {:style {:color "#666"
+       [:p {:style {:color "var(--color-ink-muted)"
                     :font-size 12}}
         "Enter factors, a set size, and a period, then press Generate CPS."])]))

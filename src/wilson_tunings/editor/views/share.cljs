@@ -17,10 +17,10 @@
                             [:editor/generate-share-link kind]))}
       button-label]
      (when loading?
-       [:p {:style {:color "#666"}} "Generating link..."])
+       [:p {:style {:color "var(--color-ink-muted)"}} "Generating link..."])
      (when error
        [:p {:role "alert"
-            :style {:color "red"}}
+            :style {:color "var(--color-danger)"}}
         error])
      (when url
        [:div {:style {:margin-top 8}}

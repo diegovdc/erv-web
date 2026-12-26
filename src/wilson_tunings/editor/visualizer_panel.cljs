@@ -68,7 +68,7 @@
         effective-edges (into #{} (filter interval-set selected-edges))
         lattice-element (when lattice-visible?
                           (if coords-error
-                            [:p {:style {:color "red" :max-width 420}}
+                            [:p {:style {:color "var(--color-danger)" :max-width 420}}
                              coords-error]
                             [lattice-view/lattice-view
                              {:scale-data lattice-scale-data
@@ -81,12 +81,12 @@
                    :min-width 610
                    :min-height 600
                    :box-sizing "border-box"
-                   :border "1px solid #999"
+                   :border "1px solid var(--color-line)"
                    :display "flex"
                    :flex-direction "column"}}
      (when has-scale?
        [:div {:style {:padding 8
-                      :border-bottom "1px solid #ddd"}}
+                      :border-bottom "1px solid var(--color-line-soft)"}}
         [:div {:style {:display "flex"
                        :gap 12
                        :align-items "flex-end"
@@ -108,7 +108,7 @@
             "Intervalic table"]]]
          (when lattice-visible?
            [:span {:style {:font-size 12
-                           :color "#555"}}
+                           :color "var(--color-ink-muted)"}}
             (format "Prime limit: %d"
                     (or (lattice-config/prime-limit lattice-scale-data) 0))])
          (when (and source-tuning-available?
@@ -148,7 +148,7 @@
                                    (.. event -target -checked)))}]
             "Hide virtual node labels"]
            (when coords-error
-             [:p {:style {:color "red"
+             [:p {:style {:color "var(--color-danger)"
                           :font-size 12}}
               coords-error])
            [:div {:style {:margin-top 8}}
@@ -159,7 +159,7 @@
             (if (seq intervals)
               [:div {:style {:max-height 120
                              :overflow "auto"
-                             :border "1px solid #ddd"
+                             :border "1px solid var(--color-line-soft)"
                              :padding 4}}
                (for [[index interval] (map-indexed vector intervals)]
                  ^{:key index}
@@ -175,7 +175,7 @@
                   (format "%s · %sc"
                           (ratio-display interval)
                           (.toFixed (conv/ratio->cents interval) 1))])]
-              [:span {:style {:font-size 12 :color "#666"}}
+              [:span {:style {:font-size 12 :color "var(--color-ink-muted)"}}
                "No intervals available."])]])])
      [:div {:style {:flex "1"
                     :display "flex"
@@ -185,7 +185,7 @@
       (cond
         (not has-scale?)
         [:div {:style {:text-align "center"
-                       :color "#666"}}
+                       :color "var(--color-ink-muted)"}}
          [:p "No scale loaded."]
          [:button {:type "button"
                    :on-click (fn [_] (on-open-generator))}
@@ -207,8 +207,8 @@
                         :top 8
                         :left 8
                         :z-index 2
-                        :background "#fff"
-                        :border "1px solid #999"
+                        :background "var(--color-surface)"
+                        :border "1px solid var(--color-line)"
                         :padding 4
                         :box-shadow "0 1px 4px rgba(0,0,0,0.2)"}}
           [:div {:style {:font-size 11

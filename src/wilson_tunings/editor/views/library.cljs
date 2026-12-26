@@ -59,7 +59,7 @@
                                        (.. event -target -value)]))}]]
            (when (:error dialog)
              [:p {:role "alert"
-                  :style {:color "red"}}
+                  :style {:color "var(--color-danger)"}}
               (:error dialog)])
            [:div {:style {:display "flex"
                           :gap 8
@@ -98,20 +98,20 @@
          [:h2 {:style {:margin-top 0}} "Scale explorer"]
          [:p {:style {:margin "0 0 8px"
                       :font-size 12
-                      :color "#666"}}
+                      :color "var(--color-ink-muted)"}}
           "Browse your saved scales."]
          (if (seq entries)
            [:div
             [:div {:data-testid "scale-explorer-export"
                    :style {:margin-bottom 12
                            :padding-bottom 12
-                           :border-bottom "1px solid #ddd"}}
+                           :border-bottom "1px solid var(--color-line-soft)"}}
              [:h3 {:style {:margin "0 0 4px"
                            :font-size 14}}
               "Export collection"]
              [:p {:style {:margin "0 0 8px"
                           :font-size 12
-                          :color "#666"}}
+                          :color "var(--color-ink-muted)"}}
               "Download all saved scales, regardless of the filters above."]
              [:div {:style {:display "flex"
                             :gap 8
@@ -136,7 +136,7 @@
                     :data-testid "scale-explorer-export-status"
                     :style {:margin "8px 0 0"
                             :font-size 12
-                            :color "#555"}}
+                            :color "var(--color-ink-muted)"}}
                 status])]
             [:div {:style {:display "flex"
                            :gap 8
@@ -198,7 +198,7 @@
                [:option {:value "false"} "Non-rational"]]]
              [:span {:data-testid "scale-explorer-count"
                      :style {:font-size 12
-                             :color "#666"
+                             :color "var(--color-ink-muted)"
                              :padding-bottom 4}}
               (str (count filtered)
                    " matching scale"
@@ -207,7 +207,7 @@
               (for [[index entry] (map-indexed vector page-entries)]
                 ^{:key (str "scale-library-" index)}
                 [:div {:data-testid (str "scale-library-entry-" index)
-                       :style {:border-bottom "1px solid #ddd"
+                       :style {:border-bottom "1px solid var(--color-line-soft)"
                                :padding "8px 0"}}
                  [:div
                   [:span {:style {:margin-right 8}}
@@ -216,7 +216,7 @@
                                 index)))]
                   [:strong (:name entry)]
                   [:span {:style {:margin-left 8
-                                  :color "#666"}}
+                                  :color "var(--color-ink-muted)"}}
                    (str (scale-explorer/entry-size entry)
                         " notes · "
                         (if (scale-explorer/entry-rational? entry)
@@ -312,7 +312,7 @@
                                        (.. event -target -value)]))}]]
            (when (:error dialog)
              [:p {:role "alert"
-                  :style {:color "red"}}
+                  :style {:color "var(--color-danger)"}}
               (:error dialog)])
            [:div {:style {:display "flex"
                           :gap 8
@@ -346,14 +346,14 @@
            (for [[index entry] (map-indexed vector entries)]
              ^{:key (str "session-library-" index)}
              [:div {:data-testid (str "session-library-entry-" index)
-                    :style {:border-bottom "1px solid #ddd"
+                    :style {:border-bottom "1px solid var(--color-line-soft)"
                             :padding "8px 0"}}
               [:div
                [:span {:style {:margin-right 8}}
                 (str "#" (inc index))]
                [:strong (:name entry)]
                [:span {:style {:margin-left 8
-                               :color "#666"}}
+                               :color "var(--color-ink-muted)"}}
                 (str (count (:tabs entry)) " tabs")]]
               [:p {:style {:margin "4px 0"}}
                (or (:description entry) "")]

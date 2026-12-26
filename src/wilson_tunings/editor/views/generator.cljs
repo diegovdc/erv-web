@@ -51,7 +51,7 @@
                    :flex-shrink 0
                    :min-height 600
                    :box-sizing "border-box"
-                   :border "1px solid #999"
+                   :border "1px solid var(--color-line)"
                    :padding 8}}
      [:div {:style {:font-weight 600
                     :margin-bottom 8}}
@@ -66,7 +66,7 @@
           ^{:key index}
           [:div {:data-testid "scale-ratios-entry"}
            (ratio-entry-text index note)])
-        [:span {:style {:color "#666"}} "No scale selected."])]]))
+        [:span {:style {:color "var(--color-ink-muted)"}} "No scale selected."])]]))
 
 
 (defn generator-block
@@ -74,7 +74,7 @@
   (let [state @editor-state
         tab-ui @(rf/subscribe [:editor/active-ui])
         open? (= :generator (:open-item tab-ui))]
-    [:div {:style {:border "1px solid #999"
+    [:div {:style {:border "1px solid var(--color-line)"
                    :padding 8
                    :box-sizing "border-box"}}
      [:button {:type "button"
@@ -94,7 +94,7 @@
       [:span "Tuning generator"]
       [:span (if open? "▾" "▸")]]
      [:div {:style {:font-size 12
-                    :color "#555"
+                    :color "var(--color-ink-muted)"
                     :margin "6px 0"}}
       (selected-summary (:selected state))]
      (when open?

@@ -87,5 +87,5 @@
                 (not (str/blank? selected-description)))
        [:p {:style {:margin "4px 0 0"
                     :font-size 12
-                    :color "#555"}}
+                    :color "var(--color-ink-muted)"}}
         selected-description])]))

@@ -14,7 +14,7 @@
                      :read-only period-read-only?
                      :value period}
               period-read-only?
-              (assoc :style {:background "#eee" :cursor "default"})
+              (assoc :style {:background "var(--color-surface-muted)" :cursor "default"})
               (not period-read-only?)
               (assoc :on-change (fn [event]
                                   (on-period-change

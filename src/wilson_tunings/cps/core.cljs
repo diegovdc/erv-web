@@ -181,12 +181,12 @@
                                      (swap! player assoc :min-shared-factors))))}
           (map (fn [val] [:option {:key val :value val} val])
                (range 1 (inc size)))]]])
-     [:button {:style {:background-color "#696" :color "white"}
+     [:button {:style {:background-color "var(--color-theme-cta)" :color "var(--color-ink-inverse)"}
                :on-click start-playing}
       (if (@player :playing?) "Update" "Start playing")]
      (when (@player :playing?)
        [:button
-        {:style {:background-color "#FF6666" :color "white"}
+        {:style {:background-color "var(--color-danger)" :color "var(--color-ink-inverse)"}
          :on-click #(do (gp/stop) (swap! player assoc :playing? false))}
         "Stop"])
      (when (@player :playing?)
@@ -205,13 +205,13 @@
            [:div [:h2 "Scale:"] (scale-table scale-data)]
            (demo state)]
           [:div [:h3 "MIDI tuning (for use with SuperCollider or Tidal Cycles)"]
-           [:pre {:style {:background-color "lightgray"}}
+           [:pre {:style {:background-color "var(--color-surface-muted)"}}
             (make-tidal-scale scale-data)]]
           [:div
            [:h3 "Scala file"]
            [:a {:href (str "data:text/plain;charset=utf-8," (js/encodeURIComponent content))
                 :download filename} (str "Download: " filename)]
-           [:pre {:style {:background-color "lightgray"}} content]]])
+           [:pre {:style {:background-color "var(--color-surface-muted)"}} content]]])
        [:small "Incomplete input. Click on the \"Generate\" button or check that the input data makes sense."]))])
 
 (defn main []

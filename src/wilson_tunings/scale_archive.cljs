@@ -387,7 +387,7 @@
                    :word-break "break-word"}}
      (cond
        scale (scale-label scale)
-       error [:span {:style {:color "red"}}
+       error [:span {:style {:color "var(--color-danger)"}}
               "Could not load scale."
               " "
               [:button {:type "button"
@@ -395,7 +395,7 @@
                                     (.stopPropagation event)
                                     (ensure-scale! entry))}
                "Retry"]]
-       :else [:span {:style {:color "#777"}} "Loading scale…"])]))
+       :else [:span {:style {:color "var(--color-ink-muted)"}} "Loading scale…"])]))
 
 (defn- filter-controls
   []
@@ -501,7 +501,7 @@
                  :padding "6px 8px"}}
     [:div (:filename entry)]
     [:div {:style {:font-size 11
-                   :color "#666"
+                   :color "var(--color-ink-muted)"
                    :margin-top 2}}
      (str (:size entry) " notes · "
           (if (:rational? entry) "rational" "non-rational"))]]
@@ -533,7 +533,7 @@
                     :flex-wrap "wrap"}}
       [:div {:data-testid "scale-archive-count"
              :style {:font-size 12
-                     :color "#555"}}
+                     :color "var(--color-ink-muted)"}}
        (str total " " (if (= total 1) "scale" "scales"))]
       [pagination current pages]]
      (if (empty? entries)
@@ -573,7 +573,7 @@
       "Back to results"]
      [:h3 {:style {:margin-bottom 4}} (:description entry)]
      [:div {:style {:font-size 12
-                    :color "#555"
+                    :color "var(--color-ink-muted)"
                     :margin-bottom 8}}
       (:filename entry)
       " · " (:size entry) " notes · "
@@ -581,7 +581,7 @@
      (cond
        error
        [:div
-        [:p {:style {:color "red"}} error]
+        [:p {:style {:color "var(--color-danger)"}} error]
         [:button {:type "button"
                   :on-click (fn [_] (select-entry! entry))}
          "Retry"]]
@@ -595,7 +595,7 @@
          [scale-preview/scale-table {:scale scale}]]
         [:p {:style {:margin "4px 0 8px"
                      :font-size 12
-                     :color "#555"}}
+                     :color "var(--color-ink-muted)"}}
          "Loaded for preview in MIDI. Press Test note or play your MIDI controller."]
         [:div {:style {:display "flex"
                        :gap 8
@@ -622,12 +622,12 @@
      [:h2 {:style {:margin-top 0}} "Scale Archive"]
      [:p {:style {:margin "0 0 8px"
                   :font-size 12
-                  :color "#666"}}
+                  :color "var(--color-ink-muted)"}}
       "Source: " (:label current-database)]
      (cond
        error
        [:div
-        [:p {:style {:color "red"}} error]
+        [:p {:style {:color "var(--color-danger)"}} error]
         [:button {:type "button"
                   :on-click (fn [_] (ensure-directory!))}
          "Retry"]]
@@ -697,10 +697,10 @@
     [:div {:data-testid "scale-archive-mini"
            :style {:margin-top 8
                    :padding-top 8
-                   :border-top "1px solid #ddd"}}
+                   :border-top "1px solid var(--color-line-soft)"}}
      [:p {:style {:margin "0 0 6px"
                   :font-size 11
-                  :color "#666"}}
+                  :color "var(--color-ink-muted)"}}
       "Use ↑/↓ to change scales and ←/→ to rotate; selections apply immediately."]
      [:div {:style {:display "flex"
                     :gap 8
@@ -766,7 +766,7 @@
      (when-let [error (get @scale-errors @mini-selected-filename)]
        [:p {:style {:margin "4px 0 0"
                     :font-size 11
-                    :color "red"}}
+                    :color "var(--color-danger)"}}
         error])
      (when selected
        [:label {:style {:display "flex"

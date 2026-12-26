@@ -52,7 +52,7 @@
                     :border "none"
                     :background "none"
                     :cursor "pointer"
-                    :color "#111"}}
+                    :color "var(--color-ink)"}}
    [stairs-icon]])
 
 
@@ -89,9 +89,9 @@
                      :on-click (fn [_] (switch-tab! (:id tab)))
                      :style {:min-width 28
                              :padding "4px 8px"
-                             :border "1px solid #999"
-                             :background (if active? "#333" "#fff")
-                             :color (if active? "#fff" "#333")
+                             :border "1px solid var(--color-line)"
+                             :background (if active? "var(--color-theme-strong)" "var(--color-surface)")
+                             :color (if active? "var(--color-theme-strong-ink)" "var(--color-ink)")
                              :cursor "pointer"}}
             (str (inc index))]))]
       [:button {:type "button"
@@ -217,8 +217,8 @@
                  :style {:width "100%"
                          :margin-top 8
                          :padding "6px 8px"
-                         :border "1px solid #999"
-                         :background "#fff"
+                         :border "1px solid var(--color-line)"
+                         :background "var(--color-surface)"
                          :cursor (if (seq (:scale (:scale-data state)))
                                    "pointer"
                                    "default")
