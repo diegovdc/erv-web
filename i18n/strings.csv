@@ -309,3 +309,45 @@ editor.steps.add-step,+ Add new step,+ Añadir nuevo paso
 editor.steps.add-step-heading,Add transformation step,Añadir paso de transformación
 editor.steps.add-step-help,Choose the type of transformation to add.,Elige el tipo de transformación que quieres añadir.
 editor.action.remove,Remove,Quitar
+editor.generator.preview-scale,Preview scale,Escuchar vista previa
+editor.generator.test-note,Test note,Probar nota
+editor.generator.use-scale,Use this scale,Usar esta escala
+editor.generator.preview-loaded,"Preview loaded into MIDI. Press {test-note} to listen, or play your MIDI controller.",Vista previa cargada en MIDI. Pulsa {test-note} para escuchar o toca tu controlador MIDI.
+editor.generator.preview-idle,"To listen, press {preview-scale}, then {test-note} or play your MIDI controller.","Para escuchar, pulsa {preview-scale} y luego {test-note} o toca tu controlador MIDI."
+editor.generator.heading.edo,EDO generator,Generador EDO
+editor.generator.heading.custom-ratios,Custom (ratios->scale) generator,Generador personalizado (ratios->scale)
+editor.generator.heading.tritriadic,Tritriadic generator,Generador tritriádico
+editor.generator.heading.cross-set,Cross-set generator,Generador de conjuntos cruzados
+editor.generator.heading.diamond,Diamond generator,Generador Diamante
+editor.generator.heading.ratio-mos,Ratio MOS generator,Generador Ratio MOS
+editor.generator.heading.cps,CPS generator,Generador CPS
+editor.generator.preview,Preview,Vista previa
+editor.generator.divisions,Divisions,Divisiones
+editor.generator.period-cents,Period (cents),Periodo (cents)
+editor.generator.generate-edo,Generate EDO,Generar EDO
+editor.generator.edo-hint,"Enter the number of equal divisions and the period in cents, then press Generate EDO.",Introduce el número de divisiones iguales y el periodo en cents; después pulsa Generar EDO.
+editor.generator.ratios,Ratios,Razones
+editor.generator.period,Period,Periodo
+editor.generator.ratios-help,Ratios may be integers or fractions; separators can be commas or spaces.,Las razones pueden ser enteros o fracciones; los separadores pueden ser comas o espacios.
+editor.generator.generate-custom,Generate Custom,Generar personalizado
+editor.generator.custom-hint,"Enter ratios and a period, then press Generate Custom.",Introduce razones y un periodo; después pulsa Generar personalizado.
+editor.generator.triad-ratios,Triad ratios,Razones de la tríada
+editor.generator.triad-help,Enter exactly three ratios; integers and fractions are both accepted.,Introduce exactamente tres razones; se aceptan enteros y fracciones.
+editor.generator.generate-tritriadic,Generate Tritriadic,Generar tritriádico
+editor.generator.tritriadic-hint,"Enter triad ratios and a period, then press Generate Tritriadic.",Introduce las razones de la tríada y un periodo; después pulsa Generar tritriádico.
+editor.generator.cross-set-help,Each set is a list of ratios; every combination multiplies one ratio from each set.,Cada conjunto es una lista de razones; cada combinación multiplica una razón de cada conjunto.
+editor.generator.add-ratio-set,+ Add ratio set,+ Añadir conjunto de razones
+editor.generator.generate-cross-set,Generate Cross-set,Generar conjunto cruzado
+editor.generator.cross-set-hint,"Enter one or more ratio sets and a period, then press Generate Cross-set.",Introduce uno o más conjuntos de razones y un periodo; después pulsa Generar conjunto cruzado.
+editor.generator.factors,Factors,Factores
+editor.generator.factors-help,Factors may be integers or fractions; separators can be commas or spaces.,Los factores pueden ser enteros o fracciones; los separadores pueden ser comas o espacios.
+editor.generator.generate-diamond,Generate Diamond,Generar Diamante
+editor.generator.diamond-hint,"Enter factors and a period, then press Generate Diamond.",Introduce factores y un periodo; después pulsa Generar Diamante.
+editor.generator.generator-ratio,Generator ratio,Razón del generador
+editor.generator.generate-ratio-mos,Generate Ratio MOS,Generar Ratio MOS
+editor.generator.scale,Scale,Escala
+editor.generator.ratio-mos-hint,"Enter a generator ratio and period, then press Generate Ratio MOS.",Introduce una razón de generador y un periodo; después pulsa Generar Ratio MOS.
+editor.generator.generate-cps,Generate CPS,Generar CPS
+editor.generator.cps-hint,"Enter factors, a set size, and a period, then press Generate CPS.","Introduce factores, un tamaño de conjunto y un periodo; después pulsa Generar CPS."
+editor.generator.edo-preview,{divisions}-EDO · {period}c preview,{divisions}-EDO · {period}c vista previa
+editor.generator.ratio-set,Ratio set {index},Conjunto de razones {index}

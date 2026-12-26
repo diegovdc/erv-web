@@ -5,6 +5,7 @@
    [wilson-tunings.cps-inputs :as cps-inputs]
    [wilson-tunings.cps.common :as cps-common]
    [wilson-tunings.scale-preview :as scale-preview]
+   [wilson-tunings.i18n :refer [tr]]
    [wilson-tunings.utils :refer [format]]))
 
 (defn- ls-pattern-text
@@ -45,33 +46,36 @@
                   :margin "8px 0"}}
     [:button {:type "button"
               :on-click (fn [_] (on-preview scale-data)) :class "ui-button"}
-     "Preview scale"]
+     (tr :editor.generator.preview-scale)]
     [:button {:type "button"
               :disabled (not preview?)
               :on-click (fn [_] (on-test-note)) :class "ui-button"}
-     "Test note"]
+     (tr :editor.generator.test-note)]
     [:button {:type "button"
               :on-click (fn [_] (on-use scale-data)) :class "ui-button"}
-     "Use this scale"]]
+     (tr :editor.generator.use-scale)]]
    [:p {:style {:margin "0 0 8px"
                 :font-size "var(--text-xs)"
                 :color "var(--color-ink-muted)"}}
     (if preview?
-      "Preview loaded into MIDI. Press Test note to listen, or play your MIDI controller."
-      "To listen, press Preview scale, then Test note or play your MIDI controller.")]])
+      (tr :editor.generator.preview-loaded
+          {:test-note (tr :editor.generator.test-note)})
+      (tr :editor.generator.preview-idle
+          {:preview-scale (tr :editor.generator.preview-scale)
+           :test-note (tr :editor.generator.test-note)}))]])
 
 (defn edo-generator-content
   [{:keys [state on-divisions-change on-period-change on-generate
            on-preview on-test-note on-use]}]
   (let [{:keys [divisions period result error preview?]} state]
     [:div
-     [:h2 {:style {:margin-top 0}} "EDO generator"]
+     [:h2 {:style {:margin-top 0}} (tr :editor.generator.heading.edo)]
      [:div {:style {:display "flex"
                     :gap 8
                     :flex-wrap "wrap"
                     :align-items "flex-end"
                     :margin "0 0 8px"}}
-      [:label [:span "Divisions"]
+      [:label [:span (tr :editor.generator.divisions)]
        [:input {:type "number"
                 :min 2
                 :step 1
@@ -80,7 +84,7 @@
                 :on-change (fn [event]
                              (on-divisions-change
                               (.. event -target -value))) :class "ui-input w-auto"}]]
-      [:label [:span "Period (cents)"]
+      [:label [:span (tr :editor.generator.period-cents)]
        [:input {:type "number"
                 :step "any"
                 :style {:display "block" :width 110}
@@ -90,14 +94,14 @@
                               (.. event -target -value))) :class "ui-input w-auto"}]]]
      [:button {:type "button"
                :on-click (fn [_] (on-generate)) :class "ui-button"}
-      "Generate EDO"]
+      (tr :editor.generator.generate-edo)]
      (when error
        [:p {:style {:color "var(--color-danger)"}} error])
      (if result
        [:div
-        [:h3 (format "%s-EDO · %sc preview"
-                     (get-in result [:meta :edo/divisions])
-                     (get-in result [:meta :edo/period-cents]))]
+        [:h3 (tr :editor.generator.edo-preview
+                     {:divisions (get-in result [:meta :edo/divisions])
+                      :period (get-in result [:meta :edo/period-cents])})]
         [:div {:style {:overflow "auto"
                        :max-height 480}}
          [scale-preview/scale-table result]]
@@ -109,13 +113,13 @@
           :on-use on-use}]]
        [:p {:style {:color "var(--color-ink-muted)"
                     :font-size "var(--text-xs)"}}
-        "Enter the number of equal divisions and the period in cents, then press Generate EDO."])]))
+        (tr :editor.generator.edo-hint)])]))
 
 (defn- generated-scale-view
   [{:keys [result preview? on-preview on-test-note on-use hint]}]
   (if result
     [:div
-     [:h3 "Preview"]
+     [:h3 (tr :editor.generator.preview)]
      [:div {:style {:overflow "auto"
                     :max-height 480}}
       [scale-preview/scale-table result]]
@@ -134,13 +138,13 @@
            on-preview on-test-note on-use]}]
   (let [{:keys [ratios period result error preview?]} state]
     [:div
-     [:h2 {:style {:margin-top 0}} "Custom (ratios->scale) generator"]
+     [:h2 {:style {:margin-top 0}} (tr :editor.generator.heading.custom-ratios)]
      [:div {:style {:display "flex"
                     :gap 8
                     :flex-wrap "wrap"
                     :align-items "flex-end"
                     :margin "0 0 8px"}}
-      [:label [:span "Ratios"]
+      [:label [:span (tr :editor.generator.ratios)]
        [:input {:type "text"
                 :placeholder "1, 3, 5/4"
                 :style {:display "block" :width 260}
@@ -148,7 +152,7 @@
                 :on-change (fn [event]
                              (on-ratios-change
                               (.. event -target -value))) :class "ui-input w-auto"}]]
-      [:label [:span "Period"]
+      [:label [:span (tr :editor.generator.period)]
        [:input {:type "text"
                 :placeholder "2"
                 :style {:display "block" :width 80}
@@ -159,10 +163,10 @@
      [:p {:style {:margin "0 0 8px"
                   :font-size "var(--text-xs)"
                   :color "var(--color-ink-muted)"}}
-      "Ratios may be integers or fractions; separators can be commas or spaces."]
+      (tr :editor.generator.ratios-help)]
      [:button {:type "button"
                :on-click (fn [_] (on-generate)) :class "ui-button"}
-      "Generate Custom"]
+      (tr :editor.generator.generate-custom)]
      (when error
        [:p {:style {:color "var(--color-danger)"}} error])
      [generated-scale-view
@@ -171,20 +175,20 @@
        :on-preview on-preview
        :on-test-note on-test-note
        :on-use on-use
-       :hint "Enter ratios and a period, then press Generate Custom."}]]))
+       :hint (tr :editor.generator.custom-hint)}]]))
 
 (defn tritriadic-generator-content
   [{:keys [state on-triad-ratios-change on-period-change on-generate
            on-preview on-test-note on-use]}]
   (let [{:keys [triad-ratios period result error preview?]} state]
     [:div
-     [:h2 {:style {:margin-top 0}} "Tritriadic generator"]
+     [:h2 {:style {:margin-top 0}} (tr :editor.generator.heading.tritriadic)]
      [:div {:style {:display "flex"
                     :gap 8
                     :flex-wrap "wrap"
                     :align-items "flex-end"
                     :margin "0 0 8px"}}
-      [:label [:span "Triad ratios"]
+      [:label [:span (tr :editor.generator.triad-ratios)]
        [:input {:type "text"
                 :placeholder "1, 7/6, 3/2"
                 :style {:display "block" :width 260}
@@ -192,7 +196,7 @@
                 :on-change (fn [event]
                              (on-triad-ratios-change
                               (.. event -target -value))) :class "ui-input w-auto"}]]
-      [:label [:span "Period"]
+      [:label [:span (tr :editor.generator.period)]
        [:input {:type "text"
                 :placeholder "2"
                 :style {:display "block" :width 80}
@@ -203,10 +207,10 @@
      [:p {:style {:margin "0 0 8px"
                   :font-size "var(--text-xs)"
                   :color "var(--color-ink-muted)"}}
-      "Enter exactly three ratios; integers and fractions are both accepted."]
+      (tr :editor.generator.triad-help)]
      [:button {:type "button"
                :on-click (fn [_] (on-generate)) :class "ui-button"}
-      "Generate Tritriadic"]
+      (tr :editor.generator.generate-tritriadic)]
      (when error
        [:p {:style {:color "var(--color-danger)"}} error])
      [generated-scale-view
@@ -215,15 +219,15 @@
        :on-preview on-preview
        :on-test-note on-test-note
        :on-use on-use
-       :hint "Enter triad ratios and a period, then press Generate Tritriadic."}]]))
+       :hint (tr :editor.generator.tritriadic-hint)}]]))
 
 (defn cross-set-generator-content
   [{:keys [state on-period-change on-set-ratio-change on-add-set
            on-remove-set on-generate on-preview on-test-note on-use]}]
   (let [{:keys [sets period result error preview?]} state]
     [:div
-     [:h2 {:style {:margin-top 0}} "Cross-set generator"]
-     [:label [:span "Period"]
+     [:h2 {:style {:margin-top 0}} (tr :editor.generator.heading.cross-set)]
+     [:label [:span (tr :editor.generator.period)]
       [:input {:type "text"
                :placeholder "2"
                :style {:display "block" :width 80}
@@ -234,7 +238,7 @@
      [:p {:style {:margin "8px 0"
                   :font-size "var(--text-xs)"
                   :color "var(--color-ink-muted)"}}
-      "Each set is a list of ratios; every combination multiplies one ratio from each set."]
+      (tr :editor.generator.cross-set-help)]
      [:div
       (map-indexed
        (fn [index ratio-set]
@@ -243,7 +247,7 @@
                         :gap 8
                         :align-items "flex-end"
                         :margin "0 0 6px"}}
-          [:label [:span (format "Ratio set %d" (inc index))]
+          [:label [:span (tr :editor.generator.ratio-set {:index (inc index)})]
            [:input {:type "text"
                     :style {:display "block" :width 260}
                     :value ratio-set
@@ -254,15 +258,15 @@
           [:button {:type "button"
                     :disabled (= 1 (count sets))
                     :on-click (fn [_] (on-remove-set index)) :class "ui-button"}
-           "Remove"]])
+           (tr :editor.action.remove)]])
        sets)]
      [:button {:type "button"
                :on-click (fn [_] (on-add-set)) :class "ui-button"}
-      "+ Add ratio set"]
+      (tr :editor.generator.add-ratio-set)]
      [:div {:style {:margin-top 8}}
       [:button {:type "button"
                 :on-click (fn [_] (on-generate)) :class "ui-button"}
-       "Generate Cross-set"]]
+       (tr :editor.generator.generate-cross-set)]]
      (when error
        [:p {:style {:color "var(--color-danger)"}} error])
      [generated-scale-view
@@ -271,20 +275,20 @@
        :on-preview on-preview
        :on-test-note on-test-note
        :on-use on-use
-       :hint "Enter one or more ratio sets and a period, then press Generate Cross-set."}]]))
+       :hint (tr :editor.generator.cross-set-hint)}]]))
 
 (defn diamond-generator-content
   [{:keys [state on-factors-change on-period-change on-generate
            on-preview on-test-note on-use]}]
   (let [{:keys [factors period result error preview?]} state]
     [:div
-     [:h2 {:style {:margin-top 0}} "Diamond generator"]
+     [:h2 {:style {:margin-top 0}} (tr :editor.generator.heading.diamond)]
      [:div {:style {:display "flex"
                     :gap 8
                     :flex-wrap "wrap"
                     :align-items "flex-end"
                     :margin "0 0 8px"}}
-      [:label [:span "Factors"]
+      [:label [:span (tr :editor.generator.factors)]
        [:input {:type "text"
                 :placeholder "1, 3, 5, 7, 9"
                 :style {:display "block" :width 260}
@@ -292,7 +296,7 @@
                 :on-change (fn [event]
                              (on-factors-change
                               (.. event -target -value))) :class "ui-input w-auto"}]]
-      [:label [:span "Period"]
+      [:label [:span (tr :editor.generator.period)]
        [:input {:type "text"
                 :placeholder "2"
                 :style {:display "block" :width 80}
@@ -303,10 +307,10 @@
      [:p {:style {:margin "0 0 8px"
                   :font-size "var(--text-xs)"
                   :color "var(--color-ink-muted)"}}
-      "Factors may be integers or fractions; separators can be commas or spaces."]
+      (tr :editor.generator.factors-help)]
      [:button {:type "button"
                :on-click (fn [_] (on-generate)) :class "ui-button"}
-      "Generate Diamond"]
+      (tr :editor.generator.generate-diamond)]
      (when error
        [:p {:style {:color "var(--color-danger)"}} error])
      [generated-scale-view
@@ -315,7 +319,7 @@
        :on-preview on-preview
        :on-test-note on-test-note
        :on-use on-use
-       :hint "Enter factors and a period, then press Generate Diamond."}]]))
+       :hint (tr :editor.generator.diamond-hint)}]]))
 
 (defn ratio-mos-generator-content
   [{:keys [state on-generator-change on-period-change on-selection-change
@@ -323,13 +327,13 @@
   (let [{:keys [generator period results selected-index error preview?]} state
         selected (ratio-mos-selected state)]
     [:div
-     [:h2 {:style {:margin-top 0}} "Ratio MOS generator"]
+     [:h2 {:style {:margin-top 0}} (tr :editor.generator.heading.ratio-mos)]
      [:div {:style {:display "flex"
                     :gap 8
                     :flex-wrap "wrap"
                     :align-items "flex-end"
                     :margin "0 0 8px"}}
-      [:label [:span "Generator ratio"]
+      [:label [:span (tr :editor.generator.generator-ratio)]
        [:input {:type "text"
                 :placeholder "3/2"
                 :style {:display "block" :width 120}
@@ -337,7 +341,7 @@
                 :on-change (fn [event]
                              (on-generator-change
                               (.. event -target -value))) :class "ui-input w-auto"}]]
-      [:label [:span "Period"]
+      [:label [:span (tr :editor.generator.period)]
        [:input {:type "text"
                 :placeholder "2"
                 :style {:display "block" :width 80}
@@ -347,12 +351,12 @@
                               (.. event -target -value))) :class "ui-input w-auto"}]]
       [:button {:type "button"
                 :on-click (fn [_] (on-generate)) :class "ui-button"}
-       "Generate Ratio MOS"]]
+       (tr :editor.generator.generate-ratio-mos)]]
      (when error
        [:p {:style {:color "var(--color-danger)"}} error])
      (if (seq results)
        [:div
-        [:label [:span "Scale"]
+        [:label [:span (tr :editor.generator.scale)]
          [:select {:style {:display "block"
                            :width "100%"}
                    :value (if (some? selected-index)
@@ -369,7 +373,7 @@
              (ratio-mos-label scale-data)])]]
         (when selected
           [:div
-           [:h3 "Preview"]
+           [:h3 (tr :editor.generator.preview)]
            [:div {:style {:overflow "auto"
                           :max-height 480}}
             [scale-preview/scale-table selected]]
@@ -381,14 +385,14 @@
              :on-use on-use}]])]
        [:p {:style {:color "var(--color-ink-muted)"
                     :font-size "var(--text-xs)"}}
-        "Enter a generator ratio and period, then press Generate Ratio MOS."])]))
+        (tr :editor.generator.ratio-mos-hint)])]))
 
 (defn cps-generator-content
   [{:keys [state on-factors-change on-set-size-change on-period-change
            on-generate on-preview on-test-note on-use]}]
   (let [{:keys [factors set-size period result error preview?]} state]
     [:div
-     [:h2 {:style {:margin-top 0}} "CPS generator"]
+     [:h2 {:style {:margin-top 0}} (tr :editor.generator.heading.cps)]
      [cps-inputs/inputs
       {:factors factors
        :set-size set-size
@@ -398,12 +402,12 @@
        :on-period-change on-period-change}]
      [:button {:type "button"
                :on-click (fn [_] (on-generate)) :class "ui-button"}
-      "Generate CPS"]
+      (tr :editor.generator.generate-cps)]
      (when error
        [:p {:style {:color "var(--color-danger)"}} error])
      (if result
        [:div
-        [:h3 "Preview"]
+        [:h3 (tr :editor.generator.preview)]
         [:div {:style {:overflow "auto"
                        :max-height 480}}
          [cps-common/scale-table result]]
@@ -415,4 +419,4 @@
           :on-use on-use}]]
        [:p {:style {:color "var(--color-ink-muted)"
                     :font-size "var(--text-xs)"}}
-        "Enter factors, a set size, and a period, then press Generate CPS."])]))
+        (tr :editor.generator.cps-hint)])]))
