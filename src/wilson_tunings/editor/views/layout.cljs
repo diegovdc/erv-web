@@ -27,7 +27,8 @@
    [wilson-tunings.meru-picker :as meru-picker]
    [wilson-tunings.player :as player]
    [wilson-tunings.scale-archive :as scale-archive]
-   [wilson-tunings.editor.subs]))
+   [wilson-tunings.editor.subs]
+   [wilson-tunings.i18n :refer [tr]]))
 
 (def ^:private editor-state (rf/subscribe [:editor/document]))
 
@@ -44,8 +45,8 @@
 (defn stairs-button
   []
   [:button {:type "button"
-            :aria-label "Show or hide scale ratios"
-            :title "Show/hide scale ratios"
+            :aria-label (tr :editor.layout.stairs.aria)
+            :title (tr :editor.layout.stairs.title)
             :on-click (fn [_]
                         (rf/dispatch [:editor/toggle-scale-panel]))
             :style {:padding 4
@@ -74,7 +75,7 @@
                     :align-items "center"
                     :flex "0 0 auto"}}
       [:div {:role "tablist"
-             :aria-label "Scale tabs"
+             :aria-label (tr :editor.tabs.list-aria)
              :data-testid "scale-tabs"
              :style {:display "flex"
                      :gap 4
@@ -84,7 +85,7 @@
            ^{:key (:id tab)}
            [:button {:type "button"
                      :role "tab"
-                     :title (str "Switch to tab " (inc index))
+                     :title (tr :editor.tabs.switch {:number (inc index)})
                      :aria-selected active?
                      :on-click (fn [_] (switch-tab! (:id tab)))
                      :class (str "ui-tab"
@@ -95,7 +96,7 @@
                              :padding "4px 8px"}}
             (str (inc index))]))]
       [:button {:type "button"
-                :title "Add tab"
+                :title (tr :editor.tabs.add)
                 :on-click (fn [_] (add-tab!))
                 :class "ui-button"
                 :style {:padding "4px 8px"
@@ -108,7 +109,7 @@
                 :style {:padding "4px 8px"
                         :cursor (if (<= tab-count 1) "default" "pointer")
                         :opacity (if (<= tab-count 1) 0.5 1)}}
-       "Delete tab"]]
+       (tr :editor.tabs.delete)]]
      [:div {:style {:display "flex"
                     :gap 4
                     :align-items "flex-end"
@@ -118,7 +119,7 @@
                        :display "flex"
                        :flex-direction "column"
                        :gap 2}}
-       [:span {:style {:font-size "var(--text-xs)"}} "Scale name"]
+       [:span {:style {:font-size "var(--text-xs)"}} (tr :editor.scale.name)]
        [:input {:type "text"
                  :value name
                  :data-testid "scale-name"
@@ -132,13 +133,13 @@
       [:button {:type "button"
                 :disabled (str/blank? name)
                 :title (if (str/blank? name)
-                         "Enter a scale name first"
-                         "Save this scale to the library")
+                         (tr :editor.scale.name-required-title)
+                         (tr :editor.scale.save-title))
                 :on-click (fn [_] (open-scale-save-dialog!))
                 :style {:padding "4px 6px"
                         :cursor (if (str/blank? name) "default" "pointer")
                         :opacity (if (str/blank? name) 0.5 1)} :class "ui-button"}
-       "Save to library"]]
+       (tr :editor.scale.save-to-library)]]
      [:div {:style {:display "flex"
                     :gap 4
                     :flex-wrap "wrap"
@@ -146,16 +147,16 @@
                     :flex "0 0 auto"}}
       [:button {:type "button"
                 :on-click (fn [_] (rf/dispatch [:editor/open-scale-explorer])) :class "ui-button"}
-       "Scale library"]
+       (tr :editor.scale.library)]
       [:button {:type "button"
                 :on-click (fn [_] (open-session-save-dialog! session)) :class "ui-button"}
-       "Save session"]
+       (tr :editor.session.save)]
       [:button {:type "button"
                 :on-click (fn [_] (rf/dispatch [:editor/open-session-library])) :class "ui-button"}
-       "Session library"]
+       (tr :editor.session.library)]
       [:button {:type "button"
                 :on-click (fn [_] (rf/dispatch [:editor/open-share-dialog])) :class "ui-button"}
-       "Share"]]]))
+       (tr :editor.share.title)]]]))
 
 
 (defn editor-layout
@@ -228,7 +229,7 @@
                                     1
                                     0.5)
                          :text-align "left"} :class "ui-button"}
-        "Export scale"]
+        (tr :editor.export.title)]
        [:div {:style {:margin-top "auto"
                       :align-self "flex-end"
                       :padding-top 16}}

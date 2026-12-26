@@ -16,7 +16,8 @@
    [wilson-tunings.modal :as modal]
    [wilson-tunings.player :as player]
    [wilson-tunings.scale-archive :as scale-archive]
-   [wilson-tunings.editor.subs]))
+   [wilson-tunings.editor.subs]
+   [wilson-tunings.i18n :refer [tr]]))
 
 (def ^:private editor-state (rf/subscribe [:editor/document]))
 
@@ -27,10 +28,10 @@
         rotation (generator-rotation scale-data)]
     [:label {:style {:display "block"
                      :margin-top 8}}
-     [:span "Rotation"]
+     [:span (tr :editor.generator.rotation)]
      [:input {:type "number"
               :data-testid "editor-generator-rotation"
-              :title "Rotate the current generator scale; transformations are recomputed"
+              :title (tr :editor.generator.rotation-title)
               :style {:display "block"
                       :width "100%"}
               :value rotation
@@ -55,7 +56,7 @@
                    :padding 8}}
      [:div {:style {:font-weight 600
                     :margin-bottom 8}}
-      "Scale ratios"]
+      (tr :editor.generator.scale-ratios)]
      [:div {:style {:font-family "monospace"
                     :font-size "var(--text-xs)"
                     :line-height 1.5
@@ -66,7 +67,7 @@
           ^{:key index}
           [:div {:data-testid "scale-ratios-entry"}
            (ratio-entry-text index note)])
-        [:span {:style {:color "var(--color-ink-muted)"}} "No scale selected."])]]))
+        [:span {:style {:color "var(--color-ink-muted)"}} (tr :editor.scale.none)])]]))
 
 
 (defn generator-block
@@ -91,7 +92,7 @@
                        :font-size "inherit"
                        :font-weight 600
                        :text-align "left"} :class "ui-button"}
-      [:span "Tuning generator"]
+      [:span (tr :editor.generator.title)]
       [:span (if open? "▾" "▸")]]
      [:div {:style {:font-size "var(--text-xs)"
                     :color "var(--color-ink-muted)"
@@ -104,7 +105,7 @@
                        :gap 8
                        :margin-bottom 8
                        :flex-wrap "wrap"}}
-         [:label {:for "editor-generator-type"} "Generator type"]
+         [:label {:for "editor-generator-type"} (tr :editor.generator.type)]
           [:select {:id "editor-generator-type"
                     :value (name (:generator-type state))
                     :on-change (fn [event]
@@ -112,28 +113,28 @@
                                   [:editor/set-generator-type
                                    (keyword
                                     (.. event -target -value))])) :class "ui-select w-auto"}
-          [:option {:value "edo"} "EDO"]
-          [:option {:value "ratio-mos"} "Ratio MOS"]
-          [:option {:value "cps"} "CPS"]
-          [:option {:value "custom-ratios"} "Custom (ratios->scale)"]
-          [:option {:value "tritriadic"} "Tritriadic"]
-          [:option {:value "cross-set"} "Cross-set"]
-          [:option {:value "diamond"} "Diamond"]
-          [:option {:value "meru"} "Meru"]
-          [:option {:value "scale-archive"} "Scale Archive"]]
+          [:option {:value "edo"} (tr :editor.generator.type.edo)]
+          [:option {:value "ratio-mos"} (tr :editor.generator.type.ratio-mos)]
+          [:option {:value "cps"} (tr :editor.generator.type.cps)]
+          [:option {:value "custom-ratios"} (tr :editor.generator.type.custom-ratios)]
+          [:option {:value "tritriadic"} (tr :editor.generator.type.tritriadic)]
+          [:option {:value "cross-set"} (tr :editor.generator.type.cross-set)]
+          [:option {:value "diamond"} (tr :editor.generator.type.diamond)]
+          [:option {:value "meru"} (tr :editor.generator.type.meru)]
+          [:option {:value "scale-archive"} (tr :editor.generator.type.scale-archive)]]
          [:button {:type "button"
                    :on-click (fn [_] (open-generator-picker!)) :class "ui-button"}
           (case (:generator-type state)
-            :edo "Open EDO generator"
-            :ratio-mos "Open Ratio MOS generator"
-            :cps "Open CPS generator"
-            :custom-ratios "Open Custom (ratios->scale) generator"
-            :tritriadic "Open Tritriadic generator"
-            :cross-set "Open Cross-set generator"
-            :diamond "Open Diamond generator"
-            :meru "Open Meru favorites"
-            :scale-archive "Open Scale Archive"
-            "Open generator")]]
+            :edo (tr :editor.generator.open.edo)
+            :ratio-mos (tr :editor.generator.open.ratio-mos)
+            :cps (tr :editor.generator.open.cps)
+            :custom-ratios (tr :editor.generator.open.custom-ratios)
+            :tritriadic (tr :editor.generator.open.tritriadic)
+            :cross-set (tr :editor.generator.open.cross-set)
+            :diamond (tr :editor.generator.open.diamond)
+            :meru (tr :editor.generator.open.meru)
+            :scale-archive (tr :editor.generator.open.scale-archive)
+            (tr :editor.generator.open.default))]]
         (when (and (not= :scale-archive (:generator-type state))
                    (some? (:generator-scale-data state)))
           [generator-rotation-control])
@@ -256,5 +257,4 @@
             :on-test-note player/play-test-note!
             :on-use use-diamond-scale!}]
 
-          [:p "Select a generator type."]))})))
-
+          [:p (tr :editor.generator.select-type)]))})))

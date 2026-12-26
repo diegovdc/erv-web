@@ -5,7 +5,8 @@
     [add-normalize-step! close-export-modal! export-scale! set-export-field!]]
    [re-frame.core :as rf]
    [wilson-tunings.modal :as modal]
-   [wilson-tunings.editor.subs]))
+   [wilson-tunings.editor.subs]
+   [wilson-tunings.i18n :refer [tr]]))
 
 (defn export-modal
   []
@@ -21,8 +22,8 @@
       :children
       (when (:export-modal-open? tab-ui)
         [:div
-         [:h2 {:style {:margin-top 0}} "Export scale"]
-         [:label [:span "Format"]
+         [:h2 {:style {:margin-top 0}} (tr :editor.export.title)]
+         [:label [:span (tr :editor.export.format)]
           [:select {:style {:display "block"
                             :width "100%"}
                     :value (if format (name format) "scl")
@@ -31,10 +32,10 @@
                                   [:editor/set-export-format
                                    (keyword
                                     (.. event -target -value))])) :class "ui-select w-auto"}
-           [:option {:value "scl"} "Scala .scl"]
-           [:option {:value "scl-kbm"} "Scala .scl + .kbm"]]]
+           [:option {:value "scl"} (tr :editor.export.format.scl)]
+           [:option {:value "scl-kbm"} (tr :editor.export.format.scl-kbm)]]]
          [:label {:style {:display "block" :margin-top 8}}
-          [:span "SCL name"]
+          [:span (tr :editor.export.scl-name)]
           [:input {:type "text"
                    :style {:display "block"
                            :width "100%"}
@@ -44,7 +45,7 @@
                                  :name
                                  (.. event -target -value))) :class "ui-input w-auto"}]]
          [:label {:style {:display "block" :margin-top 8}}
-          [:span "Description"]
+          [:span (tr :editor.export.description)]
           [:textarea {:rows 4
                       :style {:display "block"
                               :width "100%"
@@ -60,8 +61,8 @@
             [:p {:style {:font-size "var(--text-xs)"
                          :color "var(--color-ink-muted)"
                          :margin "12px 0 4px"}}
-             "KBM options"]
-            [:label [:span "Middle/reference note (MIDI)"]
+             (tr :editor.export.kbm-options)]
+            [:label [:span (tr :editor.export.middle-note)]
              [:input {:type "number"
                       :min 0
                       :max 127
@@ -73,7 +74,7 @@
                                     :kbm-middle-note
                                     (.. event -target -value))) :class "ui-input w-auto"}]]
             [:label {:style {:display "block" :margin-top 8}}
-             [:span "Reference frequency (Hz)"]
+             [:span (tr :editor.export.frequency)]
              [:input {:type "number"
                       :min 0
                       :step "any"
@@ -85,7 +86,7 @@
                                     :kbm-frequency
                                     (.. event -target -value))) :class "ui-input w-auto"}]]
             [:label {:style {:display "block" :margin-top 8}}
-             [:span "Mapping degrees"]
+             [:span (tr :editor.export.mapping-degrees)]
              [:input {:type "text"
                       :style {:display "block"
                               :width "100%"}
@@ -97,7 +98,7 @@
             [:p {:style {:font-size "var(--text-xs)"
                          :color "var(--color-ink-muted)"
                          :margin "4px 0 0"}}
-             "Degrees are indices into the supertuning. The .kbm maps only the final scale's degrees."]])
+             (tr :editor.export.degrees-help)]])
          (when (:warning export-data)
            [:div {:role "alert"
                   :style {:margin-top 12
@@ -108,7 +109,7 @@
              (:warning export-data)]
             [:button {:type "button"
                       :on-click (fn [_] (add-normalize-step!)) :class "ui-button"}
-             "Add normalize step"]])
+             (tr :editor.export.add-normalize)]])
          (when (:error export-data)
            [:p {:role "alert"
                 :style {:color "var(--color-danger)"}}
@@ -117,6 +118,5 @@
           [:button {:type "button"
                     :on-click (fn [_] (export-scale!)) :class "ui-button"}
            (if (= format :scl-kbm)
-             "Download .scl + .kbm"
-             "Download .scl")]]])})))
-
+             (tr :editor.export.download-scl-kbm)
+             (tr :editor.export.download-scl))]]])})))

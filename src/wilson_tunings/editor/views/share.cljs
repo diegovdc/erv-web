@@ -2,7 +2,8 @@
   (:require
    [re-frame.core :as rf]
    [wilson-tunings.modal :as modal]
-   [wilson-tunings.editor.subs]))
+   [wilson-tunings.editor.subs]
+   [wilson-tunings.i18n :refer [tr]]))
 
 (defn share-link-block
   [kind title button-label copy-label link-label]
@@ -17,7 +18,7 @@
                             [:editor/generate-share-link kind])) :class "ui-button"}
       button-label]
      (when loading?
-       [:p {:style {:color "var(--color-ink-muted)"}} "Generating link..."])
+       [:p {:style {:color "var(--color-ink-muted)"}} (tr :editor.share.generating)])
      (when error
        [:p {:role "alert"
             :style {:color "var(--color-danger)"}}
@@ -50,19 +51,18 @@
       :children
       (when open?
         [:div
-         [:h2 {:style {:margin-top 0}} "Share"]
+         [:h2 {:style {:margin-top 0}} (tr :editor.share.title)]
          [:p
-          "Share links are generated only when requested. They are stored in MongoDB and use a shortcode."]
+          (tr :editor.share.description)]
          (share-link-block
           :scale
-          "Current tab"
-          "Generate current tab link"
-          "Copy current tab link"
-          "Current tab link")
+          (tr :editor.share.current-tab)
+          (tr :editor.share.generate-current)
+          (tr :editor.share.copy-current)
+          (tr :editor.share.current-link))
          (share-link-block
           :session
-          "Whole session"
-          "Generate whole session link"
-          "Copy session link"
-          "Whole session link")])})))
-
+          (tr :editor.share.whole-session)
+          (tr :editor.share.generate-session)
+          (tr :editor.share.copy-session)
+          (tr :editor.share.session-link))])})))

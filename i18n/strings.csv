@@ -110,3 +110,83 @@ synth.presets.error.version,Unsupported preset file version. Expected :preset/ve
 synth.presets.error.collection,Preset file does not contain a :presets collection.,El archivo de preajustes no contiene una colección :presets.
 synth.presets.error.no-valid,No valid presets found.,No se encontraron preajustes válidos.
 synth.presets.error.read-file,Could not read the selected file.,No se pudo leer el archivo seleccionado.
+editor.layout.stairs.aria,Show or hide scale ratios,Mostrar u ocultar las proporciones de escala
+editor.layout.stairs.title,Show/hide scale ratios,Mostrar/ocultar proporciones de escala
+editor.tabs.list-aria,Scale tabs,Pestañas de escalas
+editor.tabs.switch,Switch to tab {number},Cambiar a la pestaña {number}
+editor.tabs.add,Add tab,Añadir pestaña
+editor.tabs.delete,Delete tab,Eliminar pestaña
+editor.scale.name,Scale name,Nombre de la escala
+editor.scale.name-required-title,Enter a scale name first,Introduce primero un nombre de escala
+editor.scale.save-title,Save this scale to the library,Guardar esta escala en la biblioteca
+editor.scale.save-to-library,Save to library,Guardar en la biblioteca
+editor.scale.library,Scale library,Biblioteca de escalas
+editor.session.save,Save session,Guardar sesión
+editor.session.library,Session library,Biblioteca de sesiones
+editor.share.title,Share,Compartir
+editor.export.title,Export scale,Exportar escala
+editor.visualizer.label,Visualizer,Visualizador
+editor.visualizer.pitch-wheel,Pitch wheel,Rueda de alturas
+editor.visualizer.lattice,Lattice,Retícula
+editor.visualizer.both,Pitch wheel + lattice,Rueda de alturas + retícula
+editor.visualizer.intervalic-table,Intervalic table,Tabla interválica
+editor.visualizer.prime-limit,Prime limit: {limit},Límite de primos: {limit}
+editor.visualizer.source-tuning.help,Show the full source tuning. Notes not in the current scale are drawn as virtual guides.,Mostrar la afinación de origen completa. Las notas que no están en la escala actual se dibujan como guías virtuales.
+editor.visualizer.source-tuning,Source tuning,Afinación de origen
+editor.visualizer.lattice-coordinates,Lattice coordinates,Coordenadas de la retícula
+editor.visualizer.lattice-coordinates.default,Default,Predeterminado
+editor.visualizer.lattice-coordinates.limitless,Limitless,Sin límite
+editor.visualizer.hide-virtual-node-labels,Hide virtual node labels,Ocultar etiquetas de nodos virtuales
+editor.visualizer.custom-edges,Custom edges,Aristas personalizadas
+editor.visualizer.no-intervals,No intervals available.,No hay intervalos disponibles.
+editor.visualizer.no-scale,No scale loaded.,No hay ninguna escala cargada.
+editor.visualizer.choose-tuning,Choose a tuning,Elegir una afinación
+editor.export.format,Format,Formato
+editor.export.format.scl,Scala .scl,Scala .scl
+editor.export.format.scl-kbm,Scala .scl + .kbm,Scala .scl + .kbm
+editor.export.scl-name,SCL name,Nombre SCL
+editor.export.description,Description,Descripción
+editor.export.kbm-options,KBM options,Opciones KBM
+editor.export.middle-note,Middle/reference note (MIDI),Nota central/de referencia (MIDI)
+editor.export.frequency,Reference frequency (Hz),Frecuencia de referencia (Hz)
+editor.export.mapping-degrees,Mapping degrees,Grados de mapeo
+editor.export.degrees-help,Degrees are indices into the supertuning. The .kbm maps only the final scale's degrees.,Los grados son índices dentro de la superafinación. El archivo .kbm solo mapea los grados de la escala final.
+editor.export.add-normalize,Add normalize step,Añadir paso de normalización
+editor.export.download-scl,Download .scl,Descargar .scl
+editor.export.download-scl-kbm,Download .scl + .kbm,Descargar .scl + .kbm
+editor.share.generating,Generating link...,Generando enlace...
+editor.share.description,Share links are generated only when requested. They are stored in MongoDB and use a shortcode.,Los enlaces para compartir se generan solo cuando se solicitan. Se guardan en MongoDB y usan un código corto.
+editor.share.current-tab,Current tab,Pestaña actual
+editor.share.generate-current,Generate current tab link,Generar enlace de la pestaña actual
+editor.share.copy-current,Copy current tab link,Copiar enlace de la pestaña actual
+editor.share.current-link,Current tab link,Enlace de la pestaña actual
+editor.share.whole-session,Whole session,Sesión completa
+editor.share.generate-session,Generate whole session link,Generar enlace de la sesión completa
+editor.share.copy-session,Copy session link,Copiar enlace de la sesión
+editor.share.session-link,Whole session link,Enlace de la sesión completa
+editor.generator.rotation,Rotation,Rotación
+editor.generator.rotation-title,Rotate the current generator scale; transformations are recomputed,Gira la escala del generador actual; las transformaciones se recalculan
+editor.generator.scale-ratios,Scale ratios,Proporciones de la escala
+editor.scale.none,No scale selected.,No hay ninguna escala seleccionada.
+editor.generator.title,Tuning generator,Generador de afinaciones
+editor.generator.type,Generator type,Tipo de generador
+editor.generator.type.edo,EDO,EDO
+editor.generator.type.ratio-mos,Ratio MOS,Ratio MOS
+editor.generator.type.cps,CPS,CPS
+editor.generator.type.custom-ratios,Custom (ratios->scale),Personalizado (ratios->scale)
+editor.generator.type.tritriadic,Tritriadic,Tritriádico
+editor.generator.type.cross-set,Cross-set,Conjunto cruzado
+editor.generator.type.diamond,Diamond,Diamante
+editor.generator.type.meru,Meru,Meru
+editor.generator.type.scale-archive,Scale Archive,Archivo de escalas
+editor.generator.open.edo,Open EDO generator,Abrir generador EDO
+editor.generator.open.ratio-mos,Open Ratio MOS generator,Abrir generador Ratio MOS
+editor.generator.open.cps,Open CPS generator,Abrir generador CPS
+editor.generator.open.custom-ratios,Open Custom (ratios->scale) generator,Abrir generador personalizado (ratios->scale)
+editor.generator.open.tritriadic,Open Tritriadic generator,Abrir generador tritriádico
+editor.generator.open.cross-set,Open Cross-set generator,Abrir generador de conjuntos cruzados
+editor.generator.open.diamond,Open Diamond generator,Abrir generador Diamante
+editor.generator.open.meru,Open Meru favorites,Abrir favoritos de Meru
+editor.generator.open.scale-archive,Open Scale Archive,Abrir archivo de escalas
+editor.generator.open.default,Open generator,Abrir generador
+editor.generator.select-type,Select a generator type.,Selecciona un tipo de generador.

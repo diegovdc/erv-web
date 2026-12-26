@@ -7,7 +7,8 @@
    [wilson-tunings.utils :refer [format ratio-display]]
    [wilson-tunings.visualizers.intervalic-table :as intervalic-table]
    [wilson-tunings.visualizers.lattice :as lattice-view]
-   [wilson-tunings.visualizers.pitch-wheel :as pitch-wheel]))
+   [wilson-tunings.visualizers.pitch-wheel :as pitch-wheel]
+   [wilson-tunings.i18n :refer [tr]]))
 
 (defn- effective-lattice-coords-mode
   [coords-mode scale-data]
@@ -91,50 +92,50 @@
                        :gap 12
                        :align-items "flex-end"
                        :flex-wrap "wrap"}}
-         [:label [:span "Visualizer"]
+         [:label [:span (tr :editor.visualizer.label)]
           [:select {:style {:display "block"}
                     :value (name visualizer)
                     :on-change (fn [event]
                                  (on-visualizer-change
                                   (keyword (.. event -target -value)))) :class "ui-select w-auto"}
-           [:option {:value "pitch-wheel"} "Pitch wheel"]
+           [:option {:value "pitch-wheel"} (tr :editor.visualizer.pitch-wheel)]
            [:option {:value "lattice"
                      :disabled (not ratio-based?)}
-            "Lattice"]
+            (tr :editor.visualizer.lattice)]
            [:option {:value "both"
                      :disabled (not ratio-based?)}
-            "Pitch wheel + lattice"]
+            (tr :editor.visualizer.both)]
            [:option {:value "intervalic-table"}
-            "Intervalic table"]]]
+            (tr :editor.visualizer.intervalic-table)]]]
          (when lattice-visible?
            [:span {:style {:font-size "var(--text-xs)"
                            :color "var(--color-ink-muted)"}}
-            (format "Prime limit: %d"
-                    (or (lattice-config/prime-limit lattice-scale-data) 0))])
+            (tr :editor.visualizer.prime-limit
+                {:limit (or (lattice-config/prime-limit lattice-scale-data) 0)})])
          (when (and source-tuning-available?
                     source-tuning-supported?)
            [:label {:style {:display "flex"
                             :align-items "center"
                             :gap 4
                             :font-size "var(--text-xs)"}
-                    :title "Show the full source tuning. Notes not in the current scale are drawn as virtual guides."}
+                    :title (tr :editor.visualizer.source-tuning.help)}
             [:input {:type "checkbox"
                      :data-testid "visualizer-source-tuning"
                      :checked (boolean source-tuning?)
                      :on-change (fn [event]
                                   (on-source-tuning-change
                                    (.. event -target -checked))) :class "ui-check"}]
-            "Source tuning"])]
+            (tr :editor.visualizer.source-tuning)])]
         (when lattice-visible?
           [:div {:style {:margin-top 8}}
-           [:label [:span "Lattice coordinates"]
+           [:label [:span (tr :editor.visualizer.lattice-coordinates)]
             [:select {:style {:display "block"}
                       :value (name coords-mode)
                       :on-change (fn [event]
                                    (on-coords-mode-change
                                     (keyword (.. event -target -value)))) :class "ui-select w-auto"}
-             [:option {:value "default"} "Default"]
-             [:option {:value "limitless"} "Limitless"]]]
+             [:option {:value "default"} (tr :editor.visualizer.lattice-coordinates.default)]
+             [:option {:value "limitless"} (tr :editor.visualizer.lattice-coordinates.limitless)]]]
            [:label {:style {:display "flex"
                             :align-items "center"
                             :gap 4
@@ -146,7 +147,7 @@
                      :on-change (fn [event]
                                   (on-hide-virtual-node-labels-change
                                    (.. event -target -checked))) :class "ui-check"}]
-            "Hide virtual node labels"]
+            (tr :editor.visualizer.hide-virtual-node-labels)]
            (when coords-error
              [:p {:style {:color "var(--color-danger)"
                           :font-size "var(--text-xs)"}}
@@ -155,7 +156,7 @@
             [:div {:style {:font-size "var(--text-xs)"
                            :font-weight 600
                            :margin-bottom 4}}
-             "Custom edges"]
+             (tr :editor.visualizer.custom-edges)]
             (if (seq intervals)
               [:div {:style {:max-height 120
                              :overflow "auto"
@@ -176,7 +177,7 @@
                           (ratio-display interval)
                           (.toFixed (conv/ratio->cents interval) 1))])]
               [:span {:style {:font-size "var(--text-xs)" :color "var(--color-ink-muted)"}}
-               "No intervals available."])]])])
+               (tr :editor.visualizer.no-intervals)])]])])
      [:div {:style {:flex "1"
                     :display "flex"
                     :align-items "center"
@@ -186,10 +187,10 @@
         (not has-scale?)
         [:div {:style {:text-align "center"
                        :color "var(--color-ink-muted)"}}
-         [:p "No scale loaded."]
+         [:p (tr :editor.visualizer.no-scale)]
          [:button {:type "button"
                    :on-click (fn [_] (on-open-generator)) :class "ui-button"}
-          "Choose a tuning"]]
+          (tr :editor.visualizer.choose-tuning)]]
 
         (= visualizer :lattice)
         lattice-element
@@ -214,7 +215,7 @@
           [:div {:style {:font-size "var(--text-2xs)"
                          :font-weight 600
                          :margin-bottom 2}}
-           "Pitch wheel"]
+           (tr :editor.visualizer.pitch-wheel)]
           [pitch-wheel/pitch-wheel-view
            {:scale-data scale-data
             :virtual-lines pitch-wheel-virtual-lines

@@ -40,6 +40,12 @@ test('Spanish override applies, persists, and is removed from the query string',
     name: 'Cerrar diálogo',
     exact: true,
   }).click();
+
+  await page.goto('/editor');
+  await expect(page.getByRole('button', {
+    name: 'Biblioteca de escalas',
+    exact: true,
+  })).toBeVisible();
 });
 
 test.describe('Spanish browser locale', () => {
