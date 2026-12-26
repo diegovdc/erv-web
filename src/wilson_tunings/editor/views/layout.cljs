@@ -88,7 +88,9 @@
                      :aria-selected active?
                      :on-click (fn [_] (switch-tab! (:id tab)))
                      :class (str "ui-tab"
-                                 (when active? " ui-tab--active"))
+                                 (when active? " ui-tab--active")
+                                 " ui-tab--cycle ui-tab--cycle-"
+                                 (inc (mod index 6)))
                      :style {:min-width 28
                              :padding "4px 8px"}}
             (str (inc index))]))]

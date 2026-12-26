@@ -185,6 +185,34 @@
     @apply border-ink bg-ink text-ink-inverse;
   }
 
+  .ui-tab--cycle {
+    --color-tab-accent: var(--color-accent);
+  }
+
+  .ui-tab--cycle-1 {
+    --color-tab-accent: var(--color-theme-tab-1);
+  }
+
+  .ui-tab--cycle-2 {
+    --color-tab-accent: var(--color-theme-tab-2);
+  }
+
+  .ui-tab--cycle-3 {
+    --color-tab-accent: var(--color-theme-tab-3);
+  }
+
+  .ui-tab--cycle-4 {
+    --color-tab-accent: var(--color-theme-tab-4);
+  }
+
+  .ui-tab--cycle-5 {
+    --color-tab-accent: var(--color-theme-tab-5);
+  }
+
+  .ui-tab--cycle-6 {
+    --color-tab-accent: var(--color-theme-tab-6);
+  }
+
   .ui-tab--active:hover:not(:disabled) {
     background-color: var(--color-ink);
     opacity: 0.9;
@@ -328,6 +356,12 @@
     --color-theme-danger-ink: #ffffff;
     --color-theme-warning: var(--color-spectrum-orange);
     --color-theme-selection: var(--color-spectrum-magenta);
+    --color-theme-tab-1: var(--color-spectrum-blue);
+    --color-theme-tab-2: var(--color-spectrum-teal);
+    --color-theme-tab-3: var(--color-spectrum-orange);
+    --color-theme-tab-4: var(--color-spectrum-deep);
+    --color-theme-tab-5: var(--color-spectrum-magenta);
+    --color-theme-tab-6: var(--color-spectrum-rose);
   }
 
   .ui-nocturne {
@@ -341,6 +375,12 @@
     --color-theme-danger-ink: #ffffff;
     --color-theme-warning: var(--color-nocturne-coral);
     --color-theme-selection: var(--color-nocturne-burgundy);
+    --color-theme-tab-1: var(--color-nocturne-blue);
+    --color-theme-tab-2: var(--color-nocturne-cyan);
+    --color-theme-tab-3: var(--color-nocturne-coral);
+    --color-theme-tab-4: var(--color-nocturne-navy);
+    --color-theme-tab-5: var(--color-nocturne-burgundy);
+    --color-theme-tab-6: var(--color-nocturne-wine);
   }
 
   .ui-terrain {
@@ -354,6 +394,12 @@
     --color-theme-danger-ink: #ffffff;
     --color-theme-warning: var(--color-terrain-orange);
     --color-theme-selection: var(--color-terrain-flame);
+    --color-theme-tab-1: var(--color-terrain-blue);
+    --color-theme-tab-2: var(--color-terrain-green);
+    --color-theme-tab-3: var(--color-terrain-leaf);
+    --color-theme-tab-4: var(--color-terrain-orange);
+    --color-theme-tab-5: var(--color-terrain-flame);
+    --color-theme-tab-6: var(--color-terrain-red);
   }
 
   .ui-theme .ui-link {
@@ -482,5 +528,29 @@
     border-color: var(--color-theme-warning);
     background-color: var(--color-warning-soft);
     color: color-mix(in srgb, var(--color-theme-warning) 55%, black);
+  }
+
+  .ui-theme .ui-tab--cycle {
+    background-color: color-mix(in srgb, var(--color-tab-accent) 10%, white);
+    border-color: color-mix(in srgb, var(--color-tab-accent) 35%, white);
+    color: var(--color-ink);
+  }
+
+  .ui-theme .ui-tab--cycle:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--color-tab-accent) 18%, white);
+    opacity: 1;
+  }
+
+  .ui-theme .ui-tab--cycle.ui-tab--active {
+    background-color: color-mix(in srgb, var(--color-tab-accent) 26%, white);
+    border-color: var(--color-tab-accent);
+    color: var(--color-ink);
+    outline: 2px solid var(--color-tab-accent);
+    outline-offset: 1px;
+  }
+
+  .ui-theme .ui-tab--cycle.ui-tab--active:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--color-tab-accent) 34%, white);
+    opacity: 1;
   }
 }
