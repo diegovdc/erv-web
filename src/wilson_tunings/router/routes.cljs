@@ -6,6 +6,7 @@
    [wilson-tunings.cps-colors :as cps-colors]
    [wilson-tunings.cps.core :as cps]
    [wilson-tunings.design-system :as design-system]
+   [wilson-tunings.design-system-tailwind :as design-system-tailwind]
    [wilson-tunings.editor.core :as editor]
    [wilson-tunings.home :as home]
    [wilson-tunings.lattice-maker.core :as lattice-maker]
@@ -36,6 +37,12 @@
    ["/design-system"
     {:name      :routes/design-system
      :view      #'design-system/main
+     :controllers
+     [{:start (fn [_params])
+       :stop  (fn [_params])}]}]
+   ["/design-system-tailwind"
+    {:name      :routes/design-system-tailwind
+     :view      #'design-system-tailwind/main
      :controllers
      [{:start (fn [_params])
        :stop  (fn [_params])}]}]

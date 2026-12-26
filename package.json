@@ -3,8 +3,11 @@
   "version": "1.2.0",
   "description": "This is the web interface for the [Erv library](https://github.com/diegovdc/erv) which allows for calculations and other algorithmic treatments of some of [Erv Wilsons'](http://anaphoria.com/wilson.html) music scale theories.",
   "scripts": {
-    "release:browser": "shadow-cljs release browser",
-    "watch:browser": "shadow-cljs watch browser",
+    "build:css": "tailwindcss -i src/styles/app.css -o build/browser/app.css --minify",
+    "release:browser": "shadow-cljs release browser && npm run build:css",
+    "watch:app": "shadow-cljs watch browser",
+    "watch:css": "tailwindcss -i src/styles/app.css -o build/browser/app.css --watch --poll=500",
+    "watch:browser": "npm-run-all --parallel watch:app watch:css",
     "start:browser": "serve -s build/browser",
     "test": "shadow-cljs --force-spawn compile node-test && node target/node-tests.js && npm run test:functions",
     "test:functions": "node --test test/share-function.test.mjs",
@@ -21,9 +24,11 @@
   "keywords": [],
   "devDependencies": {
     "@playwright/test": "^1.66.1",
+    "@tailwindcss/cli": "^4.3.5",
     "npm-run-all": "^4.1.5",
     "serve": "^14.2.8",
-    "shadow-cljs": "3.6.0"
+    "shadow-cljs": "3.6.0",
+    "tailwindcss": "^4.3.5"
   },
   "license": "MIT",
   "dependencies": {
