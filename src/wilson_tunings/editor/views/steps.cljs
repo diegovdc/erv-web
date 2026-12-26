@@ -180,7 +180,7 @@
   (let [id (:id step)
         period (some-> input-scale :scale count)]
     [:div
-     [:div {:class "wt__mos-form"}
+     [:div {:class "wt__mos-form mb-2.5"}
       [mos-inputs/inputs
        {:period period
         :generator (:generator step)
@@ -465,4 +465,3 @@
           (for [option add-step-options]
             ^{:key (:type option)}
             [add-step-option-button option])]])})))
-

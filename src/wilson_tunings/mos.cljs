@@ -33,7 +33,7 @@
         [:thead [:tr [:td] [:td]]]
         [:tbody
          [:tr
-          [:td {:class "wt__mos-table-interval"}
+          [:td {:class "bg-surface-muted"}
            (map-indexed
             (fn [i interval]
               [:span {:key i
@@ -48,10 +48,10 @@
                                :text-align "center"
                                :width 20}}
                 (count intervals)]
-           [:button {:class "wt__mos-table-generate-secondary-mos-button ui-button"
+           [:button {:class "ui-button ml-0.5"
                      :on-click #(calculate-sub-mos i state)}
             "Generate Secondary MOS"]
-           [:button {:class "wt__mos-table-generate-secondary-mos-button ui-button"
+           [:button {:class "ui-button ml-0.5"
                      :on-click (fn [_]
                                  (marwa/set-marwa-mos-pattern-str!
                                   (str/join "," intervals))
@@ -71,13 +71,13 @@
 
 (defn render-submos-data*
   [state-map i {:keys [pattern generator submos submos-by-mos period]}]
-  [:div {:key i :class "wt__mos-secondary-data-detail"}
+  [:div {:key i :class "mb-2.5"}
    [:div
     [:div [:b {:class "wt__mos-secondary-data-detail-description"}
            (str (count pattern) ")" generator "/" period)]]
-    [:small {:class "wt__mos-secondary-data-detail-explanation"}
+    [:small {:class "my-0"}
      "Generator: " generator ", "]
-    [:small {:class "wt__mos-secondary-data-detail-explanation"}
+    [:small {:class "my-0"}
      "MOS: [" (str/join ", " pattern) "]"]]
    (case (state-map :mos/submos-representation-mode)
      :all-modes (->> submos
@@ -125,22 +125,20 @@
                             (state-map :mos/remove-generator-1)
                             (remove :true-submos? submos-data))
         nothing-to-see (fn [] [:small "nil"])]
-    [:div {:class "wt__mos-secondary-data"}
-     [:h4 (str "Viewing data for: ") (count pattern) ")" (apply + pattern)]
-     [:small {:class "wt__mos-secondary-data-mos-description"}
+    [:div
+     [:h4 {:class "mb-0"} (str "Viewing data for: ") (count pattern) ")" (apply + pattern)]
+     [:small {:class "mt-0"}
       "Row: " (count pattern) ", MOS: " (str/join ", " pattern)]
      [:div
-      [:button {:class (str "wt__mos-secondary-data-button ui-button "
+      [:button {:class (str "ui-button "
                             (when (= :all-modes (state-map :mos/submos-representation-mode))
-                              "selected"))
+                              "bg-selection"))
                 :on-click #(swap! state assoc
-                                  :mos/submos-representation-mode :all-modes)
-                :style (when (= :all-modes (state-map :mos/submos-representation-mode))
-                         {:background-color "var(--color-selection)"})}
+                                  :mos/submos-representation-mode :all-modes)}
        "Show modes"]
-      [:button {:class (str "wt__mos-secondary-data-button ui-button "
+      [:button {:class (str "ui-button "
                             (when (= :unique-mos (state-map :mos/submos-representation-mode))
-                              "selected"))
+                              "bg-selection"))
                 :on-click #(swap! state assoc
                                   :mos/submos-representation-mode :unique-mos)}
        "Show unique secondary MOS" [:small " (rotated to the first degree of the MOS)"]]
@@ -150,15 +148,15 @@
                :checked (@state :mos/remove-generator-1)
                :on-click #(swap! state update :mos/remove-generator-1 not) :class "ui-check"}]
              [:small " (NOTE: if a secondary MOS is hidden we will let you know.)"]]]]
-     [:div {:class "wt__mos-secondary-data-main"}
-      [:h3 "Secondary MOS"]
+     [:div {:class "mb-5"}
+      [:h3 {:class "mb-0"} "Secondary MOS"]
       (when (> (count submos*) (count submos))
         [:div [:small {:style {:color "var(--color-danger)"}}
                "A secondary MOS with generator 1 has been hidden."]])
       (if (seq submos)
         (reverse (map-indexed (partial render-submos-data* @state) submos))
         (nothing-to-see))
-      [:h3 "Traverse MOS"]
+      [:h3 {:class "mb-0"} "Traverse MOS"]
       [:div [:small "A Transverse MOS is a MOS cycle that shares the same period but uses a different generator."]]
       (if (seq neighboring-submos)
         (reverse (map-indexed (partial render-submos-data* @state) neighboring-submos))
@@ -166,11 +164,11 @@
 
 (defn main []
   [:div
-   [:h1 {:class "wt__title wt__mos-title"} "Moments of symmetry calculator"]
-   [:div {:class "wt__credits"}
+   [:h1 {:class "mb-2.5"} "Moments of symmetry calculator"]
+   [:div {:class "mb-5 text-2xs"}
     "Developed by: " [:a {:class "ui-link" :href "https://echoic.space"} "Diego Villaseñor"] " with guidance by Kraig Grady and Billy Stiltner. "
     [:a {:class "ui-link" :href "https://github.com/diegovdc/erv-web"} "Source code"]]
-   [:div {:class "wt__mos-form"}
+   [:div {:class "wt__mos-form mb-2.5"}
     [mos-inputs/inputs
      {:period (@state :mos/period)
       :generator (@state :mos/generator)
