@@ -22,6 +22,7 @@
 (defonce draw-timeout (atom nil))
 (defonce resize-timeout (atom nil))
 (defonce current-width (atom nil))
+(defonce current-height (atom nil))
 (defonce resize-handler (atom nil))
 (defonce latest-props (atom nil))
 
@@ -119,7 +120,7 @@
       :limitless)))
 
 (defn- draw-now!
-  [scale-data width]
+  [scale-data width height]
   (reset! lattice-error nil)
   (cond
     (not (seq (:scale scale-data)))
@@ -157,7 +158,7 @@
                         :coords (:coords coords-result)
                         :period @lattice-period
                         :width width
-                        :height width
+                        :height height
                         :text-type :ratios
                         :background-color [0 0 0]
                         :line-color [255 255 255]
@@ -177,7 +178,7 @@
                                     (str error))}))))))))
 
 (defn- redraw!
-  [scale-data width]
+  [scale-data width height]
   (when-let [timeout @draw-timeout]
     (js/clearTimeout timeout)
     (reset! draw-timeout nil))
@@ -187,28 +188,46 @@
           (js/setTimeout
            (fn []
              (reset! draw-timeout nil)
-             (draw-now! scale-data width))
+             (draw-now! scale-data width height))
            100)))
 
-(defn- node-width
-  []
+(defn- node-size
+  [fullscreen?]
   (when-let [node (js/document.getElementById host-id)]
-    (let [width (.-width (.getBoundingClientRect node))]
+    (let [rect (.getBoundingClientRect node)
+          width (.-width rect)
+          height (.-height rect)]
       (when (and width (pos? width))
-        (max 220 (Math/floor (min 640 width)))))))
+        (if fullscreen?
+          (when (and height (pos? height))
+            {:width (Math/floor width)
+             :height (Math/floor height)})
+          (let [side (max 220 (Math/floor (min 640 width)))]
+            {:width side
+             :height side}))))))
 
-(defn- redraw-for-width!
+(defn- redraw-for-resize!
   []
-  (when-let [width (node-width)]
-    (when (not= width @current-width)
-      (reset! current-width width)
-      (redraw! (:scale-data @latest-props) width))))
+  (let [props @latest-props
+        size (node-size (:fullscreen? props))]
+    (when-let [{:keys [width height]} size]
+      (when (or (not= width @current-width)
+                (not= height @current-height))
+        (reset! current-width width)
+        (reset! current-height height)
+        (redraw! (:scale-data props) width height)))))
 
 (defn- redraw-for-scale!
   []
-  (when-let [width (or (node-width) @current-width)]
-    (reset! current-width width)
-    (redraw! (:scale-data @latest-props) width)))
+  (let [props @latest-props
+        size (or (node-size (:fullscreen? props))
+                 (when (and @current-width @current-height)
+                   {:width @current-width
+                    :height @current-height}))]
+    (when-let [{:keys [width height]} size]
+      (reset! current-width width)
+      (reset! current-height height)
+      (redraw! (:scale-data props) width height))))
 
 (defn lattice-view
   [props]
@@ -216,6 +235,7 @@
    {:component-did-mount
     (fn [this]
       (reset! current-width nil)
+      (reset! current-height nil)
       (reset! lattice-error nil)
       (reset! latest-props (r/props this))
       (let [handler (fn [_]
@@ -225,20 +245,22 @@
                               (js/setTimeout
                                #(do
                                   (reset! resize-timeout nil)
-                                  (redraw-for-width!))
+                                  (redraw-for-resize!))
                                150)))]
         (reset! resize-handler handler)
         (js/window.addEventListener "resize" handler))
-      (when-let [width (node-width)]
+      (when-let [{:keys [width height]} (node-size (:fullscreen? props))]
         (reset! current-width width)
-        (redraw! (:scale-data props) width)))
+        (reset! current-height height)
+        (redraw! (:scale-data props) width height)))
 
     :component-did-update
     (fn [this old-argv _old-state _old-snapshot]
       (let [old-props (first old-argv)
             new-props (r/props this)]
         (reset! latest-props new-props)
-        (when (not= (:scale-data old-props) (:scale-data new-props))
+        (when (or (not= (:scale-data old-props) (:scale-data new-props))
+                  (not= (:fullscreen? old-props) (:fullscreen? new-props)))
           (redraw-for-scale!))))
 
     :component-will-unmount
@@ -254,25 +276,33 @@
         (reset! resize-handler nil))
       (close-lattice!)
       (reset! current-width nil)
+      (reset! current-height nil)
       (reset! lattice-error nil)
-      (reset! active-highlights {})
       (reset! latest-props nil))
 
     :reagent-render
-    (fn [_]
+    (fn [props]
+      (let [fullscreen? (:fullscreen? props)]
       [:div {:id host-id
              :data-testid "harmonic-experience-lattice"
              :role "img"
              :aria-label (tr :harmonic-experience.lattice.aria)
-             :style {:width "100%"
-                     :max-width "640px"
-                     :margin "0 auto"
-                     :background-color "#000000"
-                     :overflow "hidden"}}
+             :style (if fullscreen?
+                      {:width "100%"
+                       :height "100%"
+                       :max-width "none"
+                       :margin 0
+                       :background-color "#000000"
+                       :overflow "hidden"}
+                      {:width "100%"
+                       :max-width "640px"
+                       :margin "0 auto"
+                       :background-color "#000000"
+                       :overflow "hidden"})}
        (when-let [error @lattice-error]
          [:p {:role "alert"
               :data-testid "harmonic-experience-lattice-error"
               :style {:margin 0
                       :padding 12
                       :color "#ffb3b3"}}
-          error])])}))
+          error])]))}))

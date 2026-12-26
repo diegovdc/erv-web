@@ -15,6 +15,45 @@ test('renders the Harmonic Experience tool with a black lattice', async ({ page 
     .toHaveCSS('background-color', 'rgb(0, 0, 0)');
 });
 
+test('produces audible drone output', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__hexpAnalysers = [];
+    const originalConnect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (destination, ...rest) {
+      const result = originalConnect.call(this, destination, ...rest);
+      if (destination instanceof AudioDestinationNode) {
+        try {
+          const analyser = this.context.createAnalyser();
+          analyser.fftSize = 2048;
+          originalConnect.call(this, analyser);
+          window.__hexpAnalysers.push(analyser);
+        } catch (error) {
+          window.__hexpAudioTapError = String(error);
+        }
+      }
+      return result;
+    };
+  });
+
+  await page.goto('/harmonic-experience');
+  await page.waitForSelector('#harmonic-experience-lattice canvas');
+  await page.getByTestId('harmonic-drone-toggle').click();
+  await page.waitForTimeout(6200);
+
+  const maxRms = await page.evaluate(() => {
+    let max = 0;
+    for (const analyser of window.__hexpAnalysers) {
+      const samples = new Float32Array(analyser.fftSize);
+      analyser.getFloatTimeDomainData(samples);
+      let sum = 0;
+      for (const sample of samples) sum += sample * sample;
+      max = Math.max(max, Math.sqrt(sum / samples.length));
+    }
+    return max;
+  });
+  expect(maxRms).toBeGreaterThan(0.01);
+});
+
 test('applies custom ratios and updates the tuning degrees', async ({ page }) => {
   await page.goto('/harmonic-experience');
   await page.waitForSelector('#harmonic-experience-lattice canvas');
@@ -40,6 +79,27 @@ test('applies custom ratios and updates the tuning degrees', async ({ page }) =>
   await page.getByTestId('harmonic-reference-note').fill('69');
   await expect(page.getByTestId('harmonic-reference-frequency'))
     .toHaveText('1/1 = 440.00 Hz');
+});
+
+test('opens the lattice in a full-screen view', async ({ page }) => {
+  await page.goto('/harmonic-experience');
+  await page.waitForSelector('#harmonic-experience-lattice canvas');
+  const inlineBox = await page.getByTestId('harmonic-experience-lattice')
+    .boundingBox();
+
+  await page.getByTestId('harmonic-lattice-fullscreen-button').click();
+  const overlay = page.getByTestId('harmonic-lattice-fullscreen');
+  await expect(overlay).toBeVisible();
+  await expect(overlay.locator('#harmonic-experience-lattice canvas'))
+    .toBeVisible();
+  const fullScreenBox = await page.getByTestId('harmonic-experience-lattice')
+    .boundingBox();
+  expect(fullScreenBox.width).toBeGreaterThan(inlineBox.width);
+  expect(fullScreenBox.height).toBeGreaterThan(inlineBox.height);
+
+  await page.getByTestId('harmonic-lattice-exit-fullscreen').click();
+  await expect(overlay).toHaveCount(0);
+  await expect(page.locator('#harmonic-experience-lattice canvas')).toBeVisible();
 });
 
 test('loads a scale from the Scale Archive', async ({ page }) => {
@@ -152,5 +212,17 @@ test.describe('mobile layout', () => {
       exact: true,
     }).boundingBox();
     expect(headingBox.y).toBeGreaterThan(settingsBox.y + settingsBox.height);
+
+    await page.getByTestId('harmonic-lattice-fullscreen-button').click();
+    await expect(page.getByTestId('harmonic-lattice-fullscreen')).toBeVisible();
+    await expect(page.locator('#harmonic-experience-lattice canvas'))
+      .toBeVisible();
+    const fullScreenBox = await page.getByTestId('harmonic-experience-lattice')
+      .boundingBox();
+    expect(fullScreenBox.width).toBeLessThanOrEqual(390);
+    expect(fullScreenBox.height).toBeGreaterThan(latticeBox.height);
+    await page.getByTestId('harmonic-lattice-exit-fullscreen').click();
+    await expect(page.getByTestId('harmonic-lattice-fullscreen'))
+      .toHaveCount(0);
   });
 });

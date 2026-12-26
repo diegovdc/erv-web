@@ -855,7 +855,7 @@ harmonic-experience.lattice.aria,Harmonic Experience lattice,Retícula de Harmon
 harmonic-experience.lattice.no-scale,Choose a scale to draw the lattice.,Elige una escala para dibujar la retícula.
 harmonic-experience.lattice.non-rational,A lattice can only be drawn for rational scales.,Solo se puede dibujar una retícula para escalas racionales.
 harmonic-experience.drone.title,Drone,Drone
-harmonic-experience.drone.help,Add any number of tuning pitches and start a sustained drone.,Añade cualquier número de alturas de la afinación e inicia un drone sostenido.
+harmonic-experience.drone.help,Add any number of tuning pitches and start a sustained drone. It fades in and out over five seconds.,Añade cualquier número de alturas de la afinación e inicia un drone sostenido. Entra y sale con un fundido de cinco segundos.
 harmonic-experience.drone.start,Start drone,Iniciar drone
 harmonic-experience.drone.stop,Stop drone,Detener drone
 harmonic-experience.drone.add-pitch,Add pitch,Añadir altura
@@ -879,3 +879,5 @@ harmonic-experience.trainer.last-note,Last note: {label} · degree {degree} · p
 harmonic-experience.trainer.last-interval,Interval: {label} ({cents} cents),Intervalo: {label} ({cents} cents)
 harmonic-experience.reference.title,Reference keyboard,Teclado de referencia
 harmonic-experience.reference.help,Use a hardware MIDI keyboard to play the current tuning and highlight its notes in the lattice.,Usa un teclado MIDI físico para tocar la afinación actual y resaltar sus notas en la retícula.
+harmonic-experience.lattice.fullscreen,Full screen,Pantalla completa
+harmonic-experience.lattice.exit-fullscreen,Exit full screen,Salir de pantalla completa

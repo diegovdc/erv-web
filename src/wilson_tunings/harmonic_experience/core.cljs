@@ -7,7 +7,8 @@
    [wilson-tunings.i18n :refer [tr]]
    [wilson-tunings.midi :as midi]
    [wilson-tunings.quick-select :as quick-select]
-   [wilson-tunings.scale-archive :as scale-archive]))
+   [wilson-tunings.scale-archive :as scale-archive]
+   [wilson-tunings.utils :refer [set-body-scrolling!]]))
 
 (def trainer-attack-seconds 6)
 (def trainer-release-seconds 6)
@@ -64,6 +65,7 @@
                :last-note nil
                :last-interval nil}
      :master-volume 0.7
+     :lattice-fullscreen? false
      :audio-error nil}))
 
 (defonce state (r/atom (initial-state)))
@@ -74,6 +76,7 @@
          :drone-token 0}))
 
 (defonce held-midi-notes (atom #{}))
+(defonce fullscreen-key-handler (atom nil))
 
 (defn- period-option
   [period-id]
@@ -87,6 +90,14 @@
   [error]
   (swap! state assoc :audio-error
          (or (some-> error .-message) (str error))))
+
+(defn- open-lattice-fullscreen!
+  []
+  (swap! state assoc :lattice-fullscreen? true))
+
+(defn- close-lattice-fullscreen!
+  []
+  (swap! state assoc :lattice-fullscreen? false))
 
 (declare drone-specs)
 
@@ -459,6 +470,60 @@
                     (str rational-label " · " description)
                     rational-label)}))
 
+(def lattice-fullscreen-overlay
+  (r/create-class
+   {:component-did-mount
+    (fn []
+      (set-body-scrolling! false)
+      (let [handler (fn [event]
+                      (when (= "Escape" (.-key event))
+                        (.preventDefault event)
+                        (close-lattice-fullscreen!)))]
+        (reset! fullscreen-key-handler handler)
+        (js/window.addEventListener "keydown" handler)))
+    :component-will-unmount
+    (fn []
+      (when-let [handler @fullscreen-key-handler]
+        (js/window.removeEventListener "keydown" handler)
+        (reset! fullscreen-key-handler nil))
+      (set-body-scrolling! true))
+    :reagent-render
+    (fn [props]
+      [:div {:data-testid "harmonic-lattice-fullscreen"
+             :role "dialog"
+             :aria-modal "true"
+             :aria-label (tr :harmonic-experience.lattice.title)
+             :style {:position "fixed"
+                     :top 0
+                     :right 0
+                     :bottom 0
+                     :left 0
+                     :z-index 1600
+                     :display "flex"
+                     :flex-direction "column"
+                     :background-color "#000000"
+                     :color "#ffffff"}}
+       [:div {:style {:display "flex"
+                      :align-items "center"
+                      :justify-content "space-between"
+                      :gap 8
+                      :padding "8px 12px"}}
+        [:h2 {:style {:margin 0
+                      :color "#ffffff"
+                      :font-size "var(--text-base)"}}
+         (tr :harmonic-experience.lattice.title)]
+        [:button {:type "button"
+                  :data-testid "harmonic-lattice-exit-fullscreen"
+                  :on-click (fn [_] (close-lattice-fullscreen!))
+                  :class "ui-button"}
+         (tr :harmonic-experience.lattice.exit-fullscreen)]]
+       [:div {:style {:flex "1 1 0"
+                      :min-height 0
+                      :padding "0 8px 8px"}}
+        [lattice-view/lattice-view
+         {:scale-data (:scale-data props)
+          :fullscreen? true}]]])}))
+
 (defn- header
   [state-map]
   [:header {:class "mb-4 mt-12 flex flex-wrap items-start justify-between gap-3 md:mt-0 md:pr-16"}
@@ -683,10 +748,18 @@
 
 (defn- lattice-panel
   [state-map]
-  [:section {:class "ui-panel"}
-   [:h2 {:class "ui-heading mb-2"} (tr :harmonic-experience.lattice.title)]
-   [lattice-view/lattice-view
-    {:scale-data (:scale-data state-map)}]])
+  (let [fullscreen? (:lattice-fullscreen? state-map)]
+    [:section {:class "ui-panel"}
+     [:div {:class "mb-2 flex flex-wrap items-center justify-between gap-2"}
+      [:h2 {:class "ui-heading"} (tr :harmonic-experience.lattice.title)]
+      [:button {:type "button"
+                :data-testid "harmonic-lattice-fullscreen-button"
+                :on-click (fn [_] (open-lattice-fullscreen!))
+                :class "ui-button"}
+       (tr :harmonic-experience.lattice.fullscreen)]]
+     (when-not fullscreen?
+       [lattice-view/lattice-view
+        {:scale-data (:scale-data state-map)}])]))
 
 (defn- drone-pitch-row
   [pitch scale-data]
@@ -914,12 +987,15 @@
        [:div {:class "flex flex-col gap-4"}
         [drone-panel state-map]
         [trainer-panel state-map]
-        [reference-keyboard-panel]]]]]))
+        [reference-keyboard-panel]]]]
+      (when (:lattice-fullscreen? state-map)
+        [lattice-fullscreen-overlay
+         {:scale-data (:scale-data state-map)}])]))
 
 (defn- mount!
   []
   (stop-everything!)
-  (swap! state assoc :audio-error nil)
+  (swap! state assoc :audio-error nil :lattice-fullscreen? false)
   (load-library!)
   (audio/set-master-volume! (:master-volume @state))
   (midi/set-note-handler-override!
@@ -930,7 +1006,7 @@
   []
   (midi/clear-note-handler-override!)
   (stop-everything!)
-  (swap! state assoc :audio-error nil))
+  (swap! state assoc :audio-error nil :lattice-fullscreen? false))
 
 (def page-component
   (r/create-class

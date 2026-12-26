@@ -16,17 +16,19 @@
 (def drone-partials
   [1 2 3 4 5 6 7 8 9 11 13 15])
 
+(def drone-output-level 0.35)
+
 (def trainer-timbres
   {:tuning-monitor
    {:partials [[1 1.0] [2 1.0] [3 1.0] [4 1.0] [5 1.0]]
-    :level 0.05
+    :level 0.25
     :lowpass 2500}
    :sine
    {:partials [[1 1.0]]
-    :level 0.25}
+    :level 0.56}
    :sine-octaves
    {:partials [[1 1.0] [2 0.6] [4 0.4] [8 0.25]]
-    :level 0.11}})
+    :level 0.44}})
 
 (defn- random-between
   [low high]
@@ -184,17 +186,17 @@
       (.rampTo (.-frequency oscillator) (* freq multiplier) 0.1))))
 
 (defn- make-drone-voice
-  [{:keys [id freq amp]}]
+  [{:keys [id frequency amp]}]
   (let [master (ensure-master!)
         {:keys [mix parts]}
         (make-partial-bank
-         {:freq freq
+         {:freq frequency
           :partials (mapv (fn [multiplier]
                             [multiplier (random-between 0.2 0.6)])
                           drone-partials)})
         panner (Tone/Panner. 0)
         filter (Tone/Filter.
-                (clj->js {:frequency (min 800 (* 2 freq))
+                (clj->js {:frequency (min 800 (* 2 frequency))
                           :type "bandpass"
                           :Q 0.3}))
         dry (Tone/Gain. 1)
@@ -205,8 +207,11 @@
                   (clj->js {:attack 5
                             :decay 0.1
                             :sustain 1
-                            :release 5}))
-        output (Tone/Gain. (* 0.18 (or amp 0.5)))
+                            :release 5
+                            :attackCurve "linear"
+                            :decayCurve "linear"
+                            :releaseCurve "linear"}))
+        output (Tone/Gain. (* drone-output-level (or amp 0.5)))
         nodes [mix panner filter dry wet sum level-control envelope output
                (map :oscillator parts) (map :gain parts)]]
     (connect! mix panner)
@@ -222,7 +227,7 @@
     (.triggerAttack envelope)
     (atom {:kind :drone
            :id id
-           :freq freq
+           :freq frequency
            :amp (or amp 0.5)
            :nodes (vec (flatten nodes))
            :envelope envelope
@@ -237,13 +242,13 @@
            :disposed? false})))
 
 (defn- update-drone-voice!
-  [voice {:keys [freq amp]}]
+  [voice {:keys [frequency amp]}]
   (let [{:keys [parts output]} @voice]
-    (when (not= freq (:freq @voice))
-      (update-partial-bank-freq! parts freq))
-    (swap! voice assoc :freq freq :amp (or amp 0.5))
+    (when (not= frequency (:freq @voice))
+      (update-partial-bank-freq! parts frequency))
+    (swap! voice assoc :freq frequency :amp (or amp 0.5))
     (when output
-      (.rampTo (.-gain output) (* 0.18 (or amp 0.5)) 0.1))))
+      (.rampTo (.-gain output) (* drone-output-level (or amp 0.5)) 0.1))))
 
 (defn sync-drone!
   "Create, update, or stop drone voices to match the supplied pitches."
@@ -299,7 +304,10 @@
    (clj->js {:attack attack
              :decay 0.1
              :sustain 1
-             :release release})))
+             :release release
+             :attackCurve "linear"
+             :decayCurve "linear"
+             :releaseCurve "linear"})))
 
 (defn- make-trainer-voice
   [{:keys [id frequency timbre attack release amp pan]}]
@@ -372,7 +380,10 @@
                   (clj->js {:attack 0.1
                             :decay 0.1
                             :sustain 1
-                            :release 2}))
+                            :release 2
+                            :attackCurve "linear"
+                            :decayCurve "linear"
+                            :releaseCurve "linear"}))
         output (Tone/Gain. (* 0.1 amp))
         nodes [mix panner envelope output
                (map :oscillator parts) (map :gain parts)]]

@@ -175,5 +175,9 @@ test('Spanish Harmonic Experience controls are translated', async ({ page }) => 
     name: 'Iniciar entrenador',
     exact: true,
   })).toBeVisible();
+  await expect(page.getByRole('button', {
+    name: 'Pantalla completa',
+    exact: true,
+  })).toBeVisible();
   await expect(page.getByTestId('harmonic-reference-keyboard')).toBeVisible();
 });
