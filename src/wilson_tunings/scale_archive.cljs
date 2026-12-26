@@ -36,18 +36,20 @@
 (defonce scale-cache (r/atom {}))
 (defonce scale-promises (r/atom {}))
 (defonce scale-errors (r/atom {}))
-(defonce selected-filename (r/atom nil))
+(defonce selected-id (r/atom nil))
 
 (defonce mini-size (r/atom ""))
 (defonce mini-rational (r/atom :any))
-(defonce mini-selected-filename (r/atom nil))
+(defonce mini-selected-id (r/atom nil))
 (defonce mini-rotation (r/atom 0))
 (defonce mini-rotation-input (r/atom "0"))
 (defonce mini-request-token (r/atom 0))
 
 (defn valid-entry?
-  [{:keys [filename]}]
-  (and (string? filename)
+  [{:keys [id filename]}]
+  (and (string? id)
+       (not (str/blank? id))
+       (string? filename)
        (not (str/blank? filename))))
 
 (defn- lower-trim
@@ -141,7 +143,7 @@
     scale))
 
 (defn parse-scale-data
-  "Parse an archive .scl.edn file. Exact intervals stay exact when the period is
+  "Parse an archive scale value. Exact intervals stay exact when the period is
   exact; a native period normalizes note ratios to native values."
   [text]
   (let [parsed (-> text quote-exact-numbers edn/read-string)
@@ -149,28 +151,171 @@
                (restore-exact-values parsed))]
     (mapv identity scale)))
 
+(defn- archive-whitespace?
+  [ch]
+  (or (= ch " ")
+      (= ch "\n")
+      (= ch "\r")
+      (= ch "\t")
+      (= ch ",")))
+
+(defn- skip-archive-whitespace
+  [text index]
+  (let [n (count text)]
+    (loop [i index]
+      (cond
+        (>= i n) i
+        (archive-whitespace? (.charAt text i)) (recur (inc i))
+        (= ";" (.charAt text i))
+        (let [newline (.indexOf text "\n" i)]
+          (recur (if (neg? newline) n (inc newline))))
+        :else i))))
+
+(defn- scan-archive-string
+  [text start]
+  (let [n (count text)]
+    (loop [i (inc start)
+           escaped? false]
+      (cond
+        (>= i n) (throw (ex-info "Unterminated string in scale archive file"
+                                 {}))
+        escaped? (recur (inc i) false)
+        (= "\\" (.charAt text i)) (recur (inc i) true)
+        (= "\"" (.charAt text i)) (inc i)
+        :else (recur (inc i) false)))))
+
+(defn- archive-token-delimiter?
+  [ch]
+  (or (archive-whitespace? ch)
+      (= ch "\"")
+      (= ch "}")
+      (= ch "]")
+      (= ch ")")
+      (= ch ";")))
+
+(defn- scan-archive-atom
+  [text start]
+  (let [n (count text)]
+    (loop [i start]
+      (if (or (>= i n)
+              (archive-token-delimiter? (.charAt text i)))
+        i
+        (recur (inc i))))))
+
+(declare scan-archive-value)
+
+(defn- scan-archive-delimited
+  [text open-index close-ch]
+  (let [n (count text)]
+    (loop [i (skip-archive-whitespace text (inc open-index))]
+      (cond
+        (>= i n)
+        (throw (ex-info "Unterminated collection in scale archive file" {}))
+        (= close-ch (.charAt text i)) (inc i)
+        :else (recur (skip-archive-whitespace
+                      text
+                      (scan-archive-value text i)))))))
+
+(defn- scan-archive-value
+  [text start]
+  (let [n (count text)
+        i (skip-archive-whitespace text start)]
+    (when (>= i n)
+      (throw (ex-info "Missing value in scale archive file" {})))
+    (let [ch (.charAt text i)]
+      (cond
+        (= ch "\"") (scan-archive-string text i)
+        (= ch "{") (scan-archive-delimited text i "}")
+        (= ch "[") (scan-archive-delimited text i "]")
+        (= ch "(") (scan-archive-delimited text i ")")
+        (= ch "#")
+        (let [next-i (inc i)
+              next-ch (when (< next-i n) (.charAt text next-i))]
+          (cond
+            (= next-ch "{") (scan-archive-delimited text next-i "}")
+            (= next-ch "(") (scan-archive-delimited text next-i ")")
+            (= next-ch "_")
+            (scan-archive-value
+             text
+             (scan-archive-value text (inc next-i)))
+            :else (scan-archive-atom text i)))
+        :else (scan-archive-atom text i)))))
+
+(defn- archive-map-fields
+  [text]
+  (let [n (count text)
+        open (skip-archive-whitespace text 0)]
+    (when (or (>= open n)
+              (not= "{" (.charAt text open)))
+      (throw (ex-info "Scale archive file is not an EDN map" {})))
+    (loop [i (skip-archive-whitespace text (inc open))
+           fields {}]
+      (let [i (skip-archive-whitespace text i)]
+        (cond
+          (>= i n)
+          (throw (ex-info "Unterminated map in scale archive file" {}))
+          (= "}" (.charAt text i)) fields
+          :else
+          (let [key-start i
+                key-end (scan-archive-atom text i)]
+            (when (= key-start key-end)
+              (throw (ex-info "Invalid key in scale archive file" {})))
+            (let [key (edn/read-string (subs text key-start key-end))
+                  value-start (skip-archive-whitespace text key-end)
+                  value-end (scan-archive-value text value-start)]
+              (recur (skip-archive-whitespace text value-end)
+                     (assoc fields key [value-start value-end])))))))))
+
+(defn- archive-field-text
+  [text fields key]
+  (when-let [[start end] (get fields key)]
+    (subs text start end)))
+
+(defn parse-archive-file
+  "Parse a recreated archive file into its metadata map and normalized scale.
+  The metadata map is read normally so its quoted :content string is preserved;
+  only the :scale value goes through the exact-ratio reader."
+  [text]
+  (let [fields (archive-map-fields text)
+        file-meta (some-> (archive-field-text text fields :meta)
+                          edn/read-string)
+        scale-text (archive-field-text text fields :scale)]
+    (when-not (map? file-meta)
+      (throw (ex-info "Scale archive file has no metadata map" {})))
+    (when-not (string? scale-text)
+      (throw (ex-info "Scale archive file has no scale" {})))
+    {:meta file-meta
+     :scale (parse-scale-data scale-text)}))
+
 (defn archive-scale-data
-  [entry scale]
-  {:meta {:period (:bounding-period (first scale))
-          :scale-archive/source (:scale entry)
-          :scale-archive/filename (:filename entry)
-          :scale-archive/description (:description entry)
-          :scale-archive/rational? (:rational? entry)
-          :scale-archive/size (:size entry)
-          :scale-archive/rotation 0}
-   :scale scale})
+  ([entry scale]
+   (archive-scale-data entry scale nil))
+  ([entry scale file-meta]
+   {:meta {:period (:bounding-period (first scale))
+           :scale-archive/id (or (:id file-meta) (:id entry))
+           :scale-archive/source (:scale entry)
+           :scale-archive/source-url (:source file-meta)
+           :scale-archive/filename (:filename entry)
+           :scale-archive/description (:description entry)
+           :scale-archive/rational? (:rational? entry)
+           :scale-archive/size (:size entry)
+           :scale-archive/content (when (string? (:content file-meta))
+                                    (:content file-meta))
+           :scale-archive/rotation 0}
+    :scale scale}))
 
 (defn- scale-url
   [entry]
   (str (:scales-base-url current-database)
-       (js/encodeURIComponent (str (:filename entry) ".edn"))))
+       (js/encodeURIComponent (str (:id entry))) ".edn"))
 
 (defn- ensure-scale!
   [entry]
-  (let [filename (:filename entry)]
-    (if-let [scale (get @scale-cache filename)]
-      (js/Promise.resolve scale)
-      (if-let [pending (get @scale-promises filename)]
+  (let [id (:id entry)
+        filename (:filename entry)]
+    (if-let [parsed (get @scale-cache id)]
+      (js/Promise.resolve parsed)
+      (if-let [pending (get @scale-promises id)]
         pending
         (let [promise (-> (js/fetch (scale-url entry))
                           (.then (fn [response]
@@ -179,19 +324,19 @@
                                      (throw (js/Error.
                                              (tr :scale-archive.error.filename {:filename filename}))))))
                           (.then (fn [text]
-                                   (let [scale (parse-scale-data text)]
-                                     (swap! scale-cache assoc filename scale)
-                                     (swap! scale-errors dissoc filename)
-                                     scale)))
+                                   (let [parsed (parse-archive-file text)]
+                                     (swap! scale-cache assoc id parsed)
+                                     (swap! scale-errors dissoc id)
+                                     parsed)))
                           (.catch (fn [error]
-                                    (swap! scale-errors assoc filename
+                                    (swap! scale-errors assoc id
                                            (or (.-message error)
                                                (tr :scale-archive.error.scale)))
                                     nil))
-                          (.then (fn [scale]
-                                   (swap! scale-promises dissoc filename)
-                                   scale)))]
-          (swap! scale-promises assoc filename promise)
+                          (.then (fn [parsed]
+                                   (swap! scale-promises dissoc id)
+                                   parsed)))]
+          (swap! scale-promises assoc id promise)
           promise)))))
 
 (defn- filtered-entries
@@ -249,7 +394,7 @@
 
 (defn- clear-mini-selection!
   []
-  (reset! mini-selected-filename nil)
+  (reset! mini-selected-id nil)
   (reset! mini-rotation 0)
   (reset! mini-rotation-input "0")
   (swap! mini-request-token inc))
@@ -267,37 +412,42 @@
 (defn- mini-selected-entry
   []
   (some (fn [entry]
-          (when (= (:filename entry) @mini-selected-filename)
+          (when (= (:id entry) @mini-selected-id)
             entry))
         @archive-directory))
 
 (defn- commit-mini-entry!
   [entry on-commit]
-  (let [filename (:filename entry)
+  (let [id (:id entry)
         token (swap! mini-request-token inc)]
-    (reset! mini-selected-filename filename)
+    (reset! mini-selected-id id)
     (reset! mini-rotation 0)
     (reset! mini-rotation-input "0")
     (-> (ensure-scale! entry)
-        (.then (fn [scale]
-                 (when (and scale
+        (.then (fn [parsed]
+                 (when (and parsed
                             (= token @mini-request-token)
-                            (= filename @mini-selected-filename))
+                            (= id @mini-selected-id))
                    (let [applied? (on-commit
-                                   (archive-scale-data entry scale))]
+                                   (archive-scale-data
+                                    entry
+                                    (:scale parsed)
+                                    (:meta parsed)))]
                      (when (false? applied?)
                        (clear-mini-selection!)))))))))
 
 (defn- apply-mini-rotation!
   [rotation on-commit]
   (when-let [entry (mini-selected-entry)]
-    (when-let [base-scale (get @scale-cache (:filename entry))]
-      (let [note-count (count base-scale)]
+    (when-let [parsed (get @scale-cache (:id entry))]
+      (let [base-scale (:scale parsed)
+            note-count (count base-scale)]
         (when (pos? note-count)
           (let [rotation (mod rotation note-count)
                 previous-rotation @mini-rotation
                 rotated (scale-utils/rotate-scale rotation base-scale)
-                scale-data (-> (archive-scale-data entry rotated)
+                scale-data (-> (archive-scale-data
+                                entry rotated (:meta parsed))
                                (assoc-in [:meta :scale-archive/rotation]
                                          rotation))]
             (swap! mini-request-token inc)
@@ -325,26 +475,32 @@
   "Mirror a scale chosen elsewhere into the mini archive browser."
   [scale-data]
   (let [meta* (:meta scale-data)
-        filename (:scale-archive/filename meta*)]
-    (when filename
+        id (or (:scale-archive/id meta*)
+               (some (fn [entry]
+                       (when (= (:filename entry)
+                                (:scale-archive/filename meta*))
+                         (:id entry)))
+                     @archive-directory))]
+    (when id
       (swap! mini-request-token inc)
       (reset! mini-size
               (str (or (:scale-archive/size meta*)
                        (count (:scale scale-data)))))
       (reset! mini-rational :any)
-      (reset! mini-selected-filename filename)
+      (reset! mini-selected-id id)
       (reset! mini-rotation
               (or (:scale-archive/rotation meta*) 0))
       (reset! mini-rotation-input (str @mini-rotation)))))
 
 (defn- select-entry!
   [entry]
-  (reset! selected-filename (:filename entry))
+  (reset! selected-id (:id entry))
   (-> (ensure-scale! entry)
-      (.then (fn [scale]
-               (when scale
+      (.then (fn [parsed]
+               (when parsed
                  (runtime/set-scale!
-                  {:context [(archive-scale-data entry scale)]
+                  {:context [(archive-scale-data
+                              entry (:scale parsed) (:meta parsed))]
                    :active-scale 0}))))))
 
 (defn- set-filter!
@@ -377,9 +533,9 @@
 
 (defn- scale-cell
   [entry]
-  (let [filename (:filename entry)
-        scale (get @scale-cache filename)
-        error (get @scale-errors filename)]
+  (let [id (:id entry)
+        scale (:scale (get @scale-cache id))
+        error (get @scale-errors id)]
     [:div {:style {:font-family "monospace"
                    :font-size "var(--text-2xs)"
                    :line-height 1.4
@@ -492,7 +648,7 @@
 
 (defn- result-row
   [entry]
-  [:tr {:key (:filename entry)
+  [:tr {:key (:id entry)
         :data-testid "scale-archive-row"
         :style {:cursor "pointer"}
         :on-click (fn [_] (select-entry! entry))}
@@ -557,27 +713,28 @@
           [:th]]]
         [:tbody
          (for [entry rows]
-           ^{:key (:filename entry)}
+           ^{:key (:id entry)}
            [result-row entry])]])]))
 
 (defn- selected-entry
   []
-  (when-let [filename @selected-filename]
+  (when-let [id @selected-id]
     (some (fn [entry]
-            (when (= filename (:filename entry))
+            (when (= id (:id entry))
               entry))
           @archive-directory)))
 
 (defn- detail-view
   [{:keys [on-choose on-test-note]} entry]
-  (let [filename (:filename entry)
-        scale (get @scale-cache filename)
-        error (get @scale-errors filename)
-        loading? (contains? @scale-promises filename)]
+  (let [id (:id entry)
+        parsed (get @scale-cache id)
+        scale (:scale parsed)
+        error (get @scale-errors id)
+        loading? (contains? @scale-promises id)]
     [:div {:data-testid "scale-archive-detail"}
      [:button {:type "button"
                :data-testid "scale-archive-back"
-               :on-click (fn [_] (reset! selected-filename nil)) :class "ui-button"}
+               :on-click (fn [_] (reset! selected-id nil)) :class "ui-button"}
       (tr :scale-archive.back)]
      [:h3 {:style {:margin-bottom 4}} (:description entry)]
      [:div {:style {:font-size "var(--text-xs)"
@@ -618,7 +775,10 @@
          [:button {:type "button"
                    :data-testid "scale-archive-use"
                    :on-click (fn [_]
-                               (on-choose (archive-scale-data entry scale))) :class "ui-button"}
+                               (on-choose (archive-scale-data
+                                           entry
+                                           (:scale parsed)
+                                           (:meta parsed)))) :class "ui-button"}
           (tr :scale-archive.use-scale)]]]
 
        :else
@@ -667,7 +827,7 @@
   []
   (reset! filters default-filters)
   (reset! page 0)
-  (reset! selected-filename nil)
+  (reset! selected-id nil)
   (ensure-directory!))
 
 (defonce picker-component
@@ -677,7 +837,7 @@
       (start-picker!))
     :component-will-unmount
     (fn []
-      (reset! selected-filename nil))
+      (reset! selected-id nil))
     :reagent-render
     (fn [props]
       [picker-modal props])}))
@@ -690,14 +850,14 @@
   [on-commit]
   (let [entries (mini-filter-entries)
         options (mapv (fn [entry]
-                        {:value (:filename entry)
+                        {:value (:id entry)
                          :label (:filename entry)
                          :description (:description entry)})
                       entries)
         size-text (str/trim (str (or @mini-size "")))
         selected (mini-selected-entry)
-        base-scale (when-let [filename @mini-selected-filename]
-                     (get @scale-cache filename))
+        base-scale (when-let [id @mini-selected-id]
+                     (get-in @scale-cache [id :scale]))
         directory-ready? (some? @archive-directory)
         placeholder (cond
                       @directory-error (tr :scale-archive.archive-unavailable)
@@ -757,7 +917,7 @@
      [quick-select/quick-select
       {:id "editor-scale-archive-mini-select"
        :label (tr :scale-archive.table.scale)
-       :value @mini-selected-filename
+       :value @mini-selected-id
        :options options
        :placeholder placeholder
        :disabled? (or (not directory-ready?)
@@ -768,13 +928,13 @@
                     (when value
                       (when-let [entry (some (fn [entry]
                                                (when (= value
-                                                        (:filename entry))
+                                                        (:id entry))
                                                  entry))
                                             entries)]
                         (commit-mini-entry! entry on-commit))))
        :on-left (fn [_] (rotate-mini-scale! -1 on-commit))
        :on-right (fn [_] (rotate-mini-scale! 1 on-commit))}]
-     (when-let [error (get @scale-errors @mini-selected-filename)]
+     (when-let [error (get @scale-errors @mini-selected-id)]
        [:p {:style {:margin "4px 0 0"
                     :font-size "var(--text-2xs)"
                     :color "var(--color-danger)"}}

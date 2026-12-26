@@ -477,12 +477,15 @@
   []
   (let [state @editor-state
         scale-data (:scale-data state)
+        archive-name (get-in scale-data [:meta :scale-archive/filename])
         degrees (export/kbm-degrees scale-data)]
     (when (seq (:scale scale-data))
       (rf/dispatch
        [:editor/open-export-modal
         {:format :scl
-         :name "scale.scl"
+         :name (if (str/blank? archive-name)
+                 "scale.scl"
+                 archive-name)
          :description (export-description state scale-data)
          :kbm-middle-note "60"
          :kbm-frequency (format "%.6f" (conv/midi->cps 60))
@@ -510,41 +513,53 @@
         export-data (:export tab-ui)
         scale-data (:scale-data state)
         format (:format export-data)
-        warning (export/export-warning scale-data format)]
-    (if warning
-      (rf/dispatch [:editor/set-export-warning warning])
-      (let [kbm-options (when (= format :scl-kbm)
-                          (export/parse-kbm-export-options export-data scale-data))]
-        (if (string? kbm-options)
-          (rf/dispatch [:editor/set-export-error kbm-options])
-          (try
-            (let [name (export/ensure-scl-name (:name export-data))
-                  description (str/trim (or (:description export-data) ""))
-                  options {:name name
-                           :description description}
-                  files (case format
-                          :scl
-                          [(export/make-scl-file scale-data options)]
+        name (export/ensure-scl-name (:name export-data))
+        original-content (export/original-archive-content
+                          state scale-data format)]
+    (if (some? original-content)
+      (do
+        (rf/dispatch
+         [:editor/download-files
+          [{:filename name
+            :content original-content
+            :content-type "text/plain"}]])
+        (rf/dispatch [:editor/close-export-modal]))
+      (let [warning (export/export-warning scale-data format)]
+        (if warning
+          (rf/dispatch [:editor/set-export-warning warning])
+          (let [kbm-options (when (= format :scl-kbm)
+                              (export/parse-kbm-export-options
+                               export-data scale-data))]
+            (if (string? kbm-options)
+              (rf/dispatch [:editor/set-export-error kbm-options])
+              (try
+                (let [description (str/trim (or (:description export-data) ""))
+                      options {:name name
+                               :description description}
+                      files (case format
+                              :scl
+                              [(export/make-scl-file scale-data options)]
 
-                          :scl-kbm
-                          [(export/make-supertuning-scl-file scale-data options)
-                           (export/make-kbm-file
-                            scale-data
-                            (assoc options
-                                   :degrees (:degrees kbm-options)
-                                   :middle-note (:middle-note kbm-options)
-                                   :frequency (:frequency kbm-options)))])]
-              (rf/dispatch
-               [:editor/download-files
-                (mapv (fn [file]
-                        (assoc file :content-type "text/plain"))
-                      files)])
-              (rf/dispatch [:editor/close-export-modal]))
-            (catch :default error
-              (rf/dispatch
-               [:editor/set-export-error
-                (tr :editor.export.failed
-                    {:error (or (.-message error) error)})]))))))))
+                              :scl-kbm
+                              [(export/make-supertuning-scl-file
+                                scale-data options)
+                               (export/make-kbm-file
+                                scale-data
+                                (assoc options
+                                       :degrees (:degrees kbm-options)
+                                       :middle-note (:middle-note kbm-options)
+                                       :frequency (:frequency kbm-options)))])]
+                  (rf/dispatch
+                   [:editor/download-files
+                    (mapv (fn [file]
+                            (assoc file :content-type "text/plain"))
+                          files)])
+                  (rf/dispatch [:editor/close-export-modal]))
+                (catch :default error
+                  (rf/dispatch
+                   [:editor/set-export-error
+                    (tr :editor.export.failed
+                        {:error (or (.-message error) error)})]))))))))))
 
 
 (defn export-collection-edn!

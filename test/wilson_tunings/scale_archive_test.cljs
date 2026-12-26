@@ -33,6 +33,43 @@
     (is (= [2.25 2.25 2.25]
            (mapv :bounding-period scale)))))
 
+(deftest parse-archive-file-preserves-meta-and-scale-test
+  (let [content (str "! fokker_12.scl\r\n!\r\n"
+                     " 12 tones {test} \"quoted\"\r\n 15/14\r\n")
+        text (str "{:meta {:id \"abc\" :filename \"fokker_12.scl\""
+                  " :description \"12 tones {test}\" :size 12 :content "
+                  (pr-str content)
+                  "} :scale ({:bounded-ratio 1, :bounding-period 2}"
+                  " {:bounded-ratio 15/14, :bounding-period 2})}")
+        parsed (archive/parse-archive-file text)]
+    (is (= content (get-in parsed [:meta :content])))
+    (is (= 12 (get-in parsed [:meta :size])))
+    (is (= 2 (count (:scale parsed))))
+    (is (exact/exact? (:bounded-ratio (first (:scale parsed)))))
+    (is (= (exact/parse-ratio "15/14")
+           (:bounded-ratio (second (:scale parsed)))))))
+
+(deftest archive-scale-data-preserves-file-meta-test
+  (let [entry {:id "abc"
+               :scale :scala-archive
+               :filename "fokker_12.scl"
+               :description "Fokker's 7-limit 12-tone just scale"
+               :rational? true
+               :size 2}
+        scale (archive/parse-scale-data
+               (str "({:bounded-ratio 1, :bounding-period 2}"
+                    " {:bounded-ratio 15/14, :bounding-period 2})"))
+        scale-data (archive/archive-scale-data
+                    entry
+                    scale
+                    {:id "abc"
+                     :filename "fokker_12.scl"
+                     :content "! original\r\n"})]
+    (is (= "abc" (get-in scale-data [:meta :scale-archive/id])))
+    (is (= "! original\r\n"
+           (get-in scale-data [:meta :scale-archive/content])))
+    (is (= 0 (get-in scale-data [:meta :scale-archive/rotation])))))
+
 (def sample-entries
   [{:filename "alpha.scl"
     :description "Alpha just scale"
@@ -91,12 +128,14 @@
         sample-entries
         (filters {:size "not-a-size"})))))
 
-(deftest blank-filenames-are-ignored-test
-  (testing "Entries without a filename are not valid archive entries"
-    (is (not (archive/valid-entry? {:filename ""})))
-    (is (not (archive/valid-entry? {:filename "   "})))
+(deftest required-entry-fields-test
+  (testing "Entries need a non-blank ID and filename"
+    (is (not (archive/valid-entry? {:id "abc" :filename ""})))
+    (is (not (archive/valid-entry? {:id "abc" :filename "   "})))
+    (is (not (archive/valid-entry? {:filename "alpha.scl"})))
+    (is (not (archive/valid-entry? {:id "" :filename "alpha.scl"})))
     (is (not (archive/valid-entry? {})))
-    (is (archive/valid-entry? {:filename "alpha.scl"}))))
+    (is (archive/valid-entry? {:id "abc" :filename "alpha.scl"}))))
 
 (deftest pagination-test
   (let [entries (mapv (fn [index]

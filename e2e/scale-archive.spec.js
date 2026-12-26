@@ -1,9 +1,35 @@
+const fs = require('fs');
 const { test, expect } = require('./fixtures');
 const { openEditor, chooseGenerator } = require('./helpers');
 
 test.beforeEach(async ({ page }) => {
   await openEditor(page);
 });
+
+async function readDownload(download) {
+  return fs.promises.readFile(await download.path(), 'utf8');
+}
+
+const fokker12Original = [
+  '! fokker_12.scl',
+  '!',
+  "Fokker's 7-limit 12-tone just scale",
+  ' 12',
+  '!',
+  ' 15/14',
+  ' 9/8',
+  ' 7/6',
+  ' 5/4',
+  ' 4/3',
+  ' 45/32',
+  ' 3/2',
+  ' 45/28',
+  ' 5/3',
+  ' 7/4',
+  ' 15/8',
+  ' 2/1',
+  '',
+].join('\r\n');
 
 test('Scale Archive filters, paginates, previews, and loads an exact scale', async ({ page }) => {
   await chooseGenerator(page, 'scale-archive');
@@ -65,7 +91,7 @@ test('Scale Archive mini browser commits keyboard selections and rotations', asy
   await expect(select.locator('option', { hasText: '12-17.scl' }))
     .toHaveCount(0);
 
-  await select.selectOption('fokker_12.scl');
+  await select.selectOption({ label: 'fokker_12.scl' });
   await expect(mini).toContainText("Fokker's 7-limit 12-tone just scale");
   await expect(page.getByText(
     'Scale Archive fokker_12.scl · 12 notes',
@@ -118,7 +144,7 @@ test('Scale Archive loads native-period non-rational scales and keeps ratios vis
   await mini.getByRole('combobox', { name: 'Rational?' })
     .selectOption({ label: 'Non-rational' });
   await mini.getByTestId('scale-archive-mini-select')
-    .selectOption('carlos_beta.scl');
+    .selectOption({ label: 'carlos_beta.scl' });
 
   await expect(page.getByText(
     'Scale Archive carlos_beta.scl · 22 notes',
@@ -128,4 +154,61 @@ test('Scale Archive loads native-period non-rational scales and keeps ratios vis
   await expect(page.getByTestId('scale-ratios-entry').first())
     .toHaveText('0: 1.000000 · 0.00c');
   await expect(page.locator('#editor-pitch-wheel canvas')).toBeVisible();
+});
+
+test('exports an untouched archive scale from the original file', async ({
+  page,
+}) => {
+  await page.locator('#editor-generator-type').selectOption('scale-archive');
+  const mini = page.getByTestId('scale-archive-mini');
+  await mini.getByLabel('Size', { exact: true }).fill('12');
+  await mini.getByRole('combobox', { name: 'Rational?' })
+    .selectOption({ label: 'Rational' });
+  await mini.getByTestId('scale-archive-mini-select')
+    .selectOption({ label: 'fokker_12.scl' });
+
+  await expect(page.getByText(
+    'Scale Archive fokker_12.scl · 12 notes',
+    { exact: true },
+  )).toBeVisible();
+
+  await page.getByRole('button', { name: 'Export scale', exact: true }).click();
+  const modal = page.locator('[data-wilson-modal]');
+  const name = modal.getByRole('textbox', { name: 'SCL name', exact: true });
+  await expect(name).toHaveValue('fokker_12.scl');
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    modal.getByRole('button', { name: 'Download .scl', exact: true }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('fokker_12.scl');
+  expect(await readDownload(download)).toBe(fokker12Original);
+});
+
+test('regenerates an archive scale after rotation', async ({ page }) => {
+  await page.locator('#editor-generator-type').selectOption('scale-archive');
+  const mini = page.getByTestId('scale-archive-mini');
+  await mini.getByLabel('Size', { exact: true }).fill('12');
+  await mini.getByRole('combobox', { name: 'Rational?' })
+    .selectOption({ label: 'Rational' });
+  await mini.getByTestId('scale-archive-mini-select')
+    .selectOption({ label: 'fokker_12.scl' });
+  await mini.getByTestId('scale-archive-mini-rotation').fill('1');
+  await expect(page.getByText(
+    'Scale Archive fokker_12.scl · 12 notes · rotation 1',
+    { exact: true },
+  )).toBeVisible();
+
+  await page.getByRole('button', { name: 'Export scale', exact: true }).click();
+  const modal = page.locator('[data-wilson-modal]');
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    modal.getByRole('button', { name: 'Download .scl', exact: true }).click(),
+  ]);
+  const content = await readDownload(download);
+  expect(content).not.toBe(fokker12Original);
+  expect(content).not.toContain('\r\n');
+  expect(content).toContain(
+    'Scale Archive fokker_12.scl · 12 notes · rotation 1',
+  );
 });

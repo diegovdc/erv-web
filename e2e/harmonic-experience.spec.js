@@ -158,7 +158,7 @@ test('loads a scale from the Scale Archive', async ({ page }) => {
   await expect(select).toBeEnabled({ timeout: 15_000 });
   await expect(select.locator('option', { hasText: 'fokker_12.scl' }))
     .toHaveCount(1);
-  await select.selectOption('fokker_12.scl');
+  await select.selectOption({ label: 'fokker_12.scl' });
 
   await expect(page.getByTestId('harmonic-tuning-summary'))
     .toHaveText('Current tuning: fokker_12.scl · 12 notes');

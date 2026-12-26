@@ -107,3 +107,38 @@
                             :description ""}))]
     (is (str/includes? content "\n2/1"))
     (is (not (str/includes? content "\n1/1")))))
+
+(deftest original-archive-content-test
+  (let [content "! original\r\n"
+        archive-scale (assoc-in (scale-data)
+                                [:meta :scale-archive/content]
+                                content)]
+    (is (= content
+           (export/original-archive-content
+            {:steps []}
+            archive-scale
+            :scl)))
+    (is (nil? (export/original-archive-content
+               {:steps [{:type :test}]}
+               archive-scale
+               :scl)))
+    (is (nil? (export/original-archive-content
+               {:steps []}
+               archive-scale
+               :scl-kbm)))
+    (is (nil? (export/original-archive-content
+               {:steps []}
+               (assoc-in archive-scale
+                         [:meta :scale-archive/rotation]
+                         1)
+               :scl)))
+    (is (nil? (export/original-archive-content
+               {:steps []}
+               (assoc-in archive-scale
+                         [:meta :generator/rotation]
+                         1)
+               :scl)))
+    (is (nil? (export/original-archive-content
+               {:steps []}
+               (scale-data)
+               :scl)))))

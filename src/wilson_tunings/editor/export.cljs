@@ -108,6 +108,18 @@
 
     :else nil))
 
+(defn original-archive-content
+  "Return the untouched archive scale's original SCL content, or nil when the
+  current scale has been transformed or the export format needs regeneration."
+  [state scale-data format]
+  (when (and (= format :scl)
+             (empty? (:steps state))
+             (zero? (or (get-in scale-data [:meta :scale-archive/rotation]) 0))
+             (zero? (or (get-in scale-data [:meta :generator/rotation]) 0)))
+    (let [content (get-in scale-data [:meta :scale-archive/content])]
+      (when (string? content)
+        content))))
+
 (defn parse-kbm-export-options
   [export-data scale-data]
   (let [middle-note (model/parse-whole-number (:kbm-middle-note export-data))
