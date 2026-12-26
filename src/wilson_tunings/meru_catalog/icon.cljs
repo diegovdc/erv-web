@@ -13,7 +13,7 @@
 
 (defn heart-icon
   [{:keys [size filled? color]
-    :or {size 20 filled? false color "#ff5096"}}]
+    :or {size 20 filled? false color "var(--color-selection)"}}]
   [:svg {:viewBox "0 0 24 24"
          :width size
          :height size

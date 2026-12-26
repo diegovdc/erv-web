@@ -1,9 +1,9 @@
 (ns wilson-tunings.design-system-tailwind-themes
-  "Shared themeable design-system candidates.
+  "Shared themeable design-system previews.
 
   Spectrum, Nocturne, and Terrain all render the same page and components.
   The page wrapper supplies one theme class; that class only changes semantic
-  role tokens. Existing tool views remain unchanged."
+  role tokens. Application routes select their UI theme at random per page load."
   (:require
    [wilson-tunings.design-system-visualizers :as design-system-visualizers]
    [wilson-tunings.themes :as theme-registry]
@@ -172,10 +172,9 @@
     "ui radius, full radius, modal shadow"]])
 
 (def exceptions
-  ["Visualizer data colors use the seed palette for note and cell highlights. Pitch wheel and lattice sit on white canvases with plum ink; the horogram currently keeps the library-default background and lines. They stay separate from theme UI chrome."
-   "Sticky table headers/columns, especially in the Beating Analyzer and intervalic table, keep their layout-specific behavior. They should inherit table tokens where that can be done without changing the data interaction."
-   "Beating Analyzer's page-level invert filter and canvas/SVG drawing are out of scope for this pass."
-   "Tailwind preflight is intentionally not loaded yet. A scoped body rule only affects pages using ui-page; existing views and the old global stylesheet remain untouched until the views are migrated."])
+  ["Application visualizers use the independently selected visualizer theme: pitch-wheel/lattice notes, Meru horogram cells, intervalic active/repeated cells, and Beating Analyzer pair states. The review specimens on this page intentionally use fixed seed colors. The horogram keeps the library-default background and lines."
+   "Sticky table headers and columns in the Beating Analyzer and intervalic table keep layout-specific CSS while using shared UI and visualizer color tokens."
+   "Tailwind preflight is not loaded. The stylesheet provides the global box-sizing/font reset, the shared base type scale, and all application component styles."])
 
 (defn- section
   [id title lead & body]
@@ -274,12 +273,12 @@
   [theme]
   (section "overview"
            "Overview"
-           (str "This is the " (:label theme) " theme variant of the normalized Tailwind candidate. The page and components are shared; only the theme role tokens change. The seed palette drives the visualizer specimens.")
+           (str "This is the " (:label theme) " UI preview of the normalized Tailwind vocabulary. The page and components are shared; only the theme role tokens change. Application routes choose UI and visualizer themes independently per full page load; the specimens here use fixed seed colors.")
            [:div {:class "grid gap-3 sm:grid-cols-2 lg:grid-cols-4"}
             (for [metric overview-metrics]
               ^{:key (:label metric)} [metric-card metric])]
            [:div {:class "ui-alert"}
-            "Switch themes above to compare. Views are not changed in this pass; the neutral normalized page and legacy inventory remain available."]))
+            "Switch themes above to compare. Application routes choose their themes independently, while this page remains a manual theme preview. The neutral normalized page and legacy inventory remain available."]))
 
 (defn- foundations
   [theme]
@@ -416,7 +415,7 @@
   []
   (section "visualizers"
            "Visualizers"
-           "Pitch wheel and lattice use white canvases and plum seed ink; the horogram keeps the library-default background and lines. Highlighted notes and cells use the seed palette; the page chrome around them uses the active theme palette."
+           "These specimens use white canvases and plum seed ink for pitch wheel and lattice, and the library-default background and lines for the horogram. Application visualizers instead use the selected visualizer palette for note and cell colors. Page chrome uses the active UI theme."
            [:div {:class "grid gap-4 xl:grid-cols-2"}
             [visualizer-card
              "pitch-wheel-sample"
@@ -524,11 +523,11 @@
   []
   (section "exceptions"
            "Exceptions"
-           "Some visual language carries domain meaning or browser-level behavior. Those cases are intentionally kept out of the first normalization pass and should get dedicated treatment when their views are migrated."
+           "The remaining local colors and layout-specific table behavior are intentional. The specimens on this page use the fixed seed palette; application visualizers use the selected visualizer palette."
            [:div {:class "ui-panel space-y-3"}
             (bullet-list exceptions)]
            [:p {:class "ui-copy"}
-            "After review, the migration sequence should be: shared controls and panels, then page shells, then data tables, then the visualizer-specific colors and canvas art. The raw inventory stays available for comparison."]))
+            "The application views now use the shared controls, type scale, and visualizer colors in place without changing page structure. The raw legacy inventory remains available for comparison."]))
 
 (defn- theme-switcher
   [current-theme]
@@ -550,7 +549,7 @@
    [:div {:class "mx-auto max-w-7xl space-y-10"}
     [:header {:class "space-y-3"}
      [:div {:class "flex flex-wrap items-center justify-between gap-2"}
-      [:span {:class "ui-badge"} (str "Tailwind candidate · " (:label theme))]
+      [:span {:class "ui-badge"} (str "Theme preview · " (:label theme))]
       [:div {:class "flex flex-wrap items-center gap-4"}
        [:a {:class "ui-link text-xs" :href (href :routes/home)} "Home"]
        [:a {:class "ui-link text-xs"
@@ -563,7 +562,7 @@
         "Legacy raw inventory"]]]
      [:h1 {:class "ui-title"} (str (:label theme) " UI system")]
      [:p {:class "ui-lead"}
-      (str "A " (:label theme) "-palette variant of the normalized Tailwind vocabulary. The page and components are shared; only the theme role tokens change. Live white-canvas visualizers use the seed palette.")]
+      (str "The " (:label theme) " UI preview of the normalized Tailwind vocabulary. The page and components are shared; only the theme role tokens change. The visualizer specimens use the fixed seed palette.")]
      [theme-switcher theme]
      [:nav {:aria-label "Design system sections" :class "flex flex-wrap gap-x-4 gap-y-1"}
       (for [[id label] section-links]
@@ -581,7 +580,7 @@
     [rules]
     [exceptions-section]
     [:footer {:class "ui-meta border-t border-line-soft pt-4"}
-     (str "Existing views are unchanged. The " (:label theme) " theme is for review alongside the neutral normalized page.")]]])
+     (str "Application routes choose UI and visualizer themes independently per page load. This page is the manual " (:label theme) " preview for comparison.")]]])
 
 (defn spectrum-main
   []

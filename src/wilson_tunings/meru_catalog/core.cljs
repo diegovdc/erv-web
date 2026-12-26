@@ -53,7 +53,7 @@
   "wilson-tunings.meru-catalog/seed-favorites")
 (def generated-formulas-storage-key
   "wilson-tunings.meru-catalog/generated-formulas")
-(def heart-color "#ff5096")
+(def heart-color "var(--color-selection)")
 (defonce favorites-download-format (r/atom "edn"))
 
 (defn- local-storage
@@ -1151,8 +1151,8 @@
                             :align-items "center"}
                     :on-click (fn [_] (open-horogram! series)) :class "ui-button"}
            [horogram-icon]]
-          [:span {:style {:color "blue"
-                          :cursor "pointer"}
+          [:span {:class "ui-link"
+                  :style {:cursor "pointer"}
                   :title "Click to show horogram"
                   :on-click (fn [_] (open-horogram! series))}
            (str (round2 4 g) "...") [:br]
@@ -1169,7 +1169,8 @@
                            :text-decoration (when (= size (fd :size)) "underline")
                            :background-color (when (< Ls-diff 15) "color-mix(in srgb, var(--color-theme-control) 14%, white)")}}
                   [:span {:style {:text-wrap "nowrap"}}
-                   [:span {:style {:background-color "#43A3"}} size]
+                  [:span {:style {:background-color
+                                  "color-mix(in srgb, var(--color-theme-control) 18%, transparent)"}} size]
                    " " Ls]
                   [:br]
                   [:small "L:s "] Ls-diff "c  "])))]])
@@ -1789,7 +1790,7 @@
    [:div {:style {:width 32
                   :height 32
                   :border "4px solid var(--color-line-soft)"
-                  :border-top-color "#008cff"
+                  :border-top-color "var(--color-theme-control)"
                   :border-radius "50%"
                   :animation "meru-horogram-spin 1s linear infinite"}}]
    [:p {:style {:margin-top 12

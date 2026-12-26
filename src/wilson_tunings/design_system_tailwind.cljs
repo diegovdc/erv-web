@@ -1,8 +1,8 @@
 (ns wilson-tunings.design-system-tailwind
-  "A Tailwind-based normalized design-system candidate.
+  "The normalized Tailwind design-system reference.
 
-  This page is a review artifact. Existing tool views keep their legacy inline
-  styles until this vocabulary is approved and applied to the views."
+  Application views use this shared vocabulary. The legacy raw inventory
+  remains available for comparison."
   (:require
    [wilson-tunings.utils :refer [href]]))
 
@@ -168,10 +168,9 @@
     "ui radius, full radius, modal shadow"]])
 
 (def exceptions
-  ["Visualizer/data colors encode scale meaning: MIDI dots, harmonic pair cells, intervalic active/repeated cells, lattice nodes and edges, and favorite hearts. They stay local until a visualizer-specific pass."
-   "Sticky table headers/columns, especially in the Beating Analyzer and intervalic table, keep their layout-specific behavior. They should inherit table tokens where that can be done without changing the data interaction."
-   "Beating Analyzer's page-level invert filter and canvas/SVG drawing are out of scope for this pass."
-   "Tailwind preflight is intentionally not loaded yet. A scoped body rule only affects pages using ui-page; existing views and the old global stylesheet remain untouched until the views are migrated."])
+  ["Visualizer colors come from the selected visualizer theme: pitch-wheel/lattice notes, Meru horogram cells, intervalic active/repeated cells, and Beating Analyzer pair states. The horogram keeps the library-default background and lines. Fixed icon assets and review specimens keep their local seed colors."
+   "Sticky table headers and columns in the Beating Analyzer and intervalic table keep layout-specific CSS while using the shared UI and visualizer color tokens."
+   "Tailwind preflight is not loaded. The stylesheet provides the global box-sizing/font reset, the shared base type scale, and all application component styles."])
 
 (defn- section
   [id title lead & body]
@@ -270,12 +269,12 @@
   []
   (section "overview"
            "Overview"
-           "This is a normalized candidate built on Tailwind. It reduces the visual vocabulary before the views are migrated."
+           "This is the normalized Tailwind vocabulary used by the application views."
            [:div {:class "grid gap-3 sm:grid-cols-2 lg:grid-cols-4"}
             (for [metric overview-metrics]
               ^{:key (:label metric)} [metric-card metric])]
            [:div {:class "ui-alert"}
-            "Views are not changed in this pass. The existing design-system page remains available as the raw inventory for comparison."]))
+            "Application views share these controls, tokens, and type styles in place while keeping their existing page structures. The raw inventory remains available for comparison."]))
 
 (defn- foundations
   []
@@ -479,11 +478,11 @@
   []
   (section "exceptions"
            "Exceptions"
-           "Some visual language carries domain meaning or browser-level behavior. Those cases are intentionally kept out of the first normalization pass and should get dedicated treatment when their views are migrated."
+           "The remaining local colors and layout-specific table behavior are intentional exceptions."
            [:div {:class "ui-panel space-y-3"}
             (bullet-list exceptions)]
            [:p {:class "ui-copy"}
-            "After review, the migration sequence should be: shared controls and panels, then page shells, then data tables, then the visualizer-specific colors and canvas art. The raw inventory stays available for comparison."]))
+            "The application views now use the shared controls, type scale, and visualizer colors in place without changing page structure. The raw legacy inventory remains available for comparison."]))
 
 (defn screen
   []
@@ -491,7 +490,7 @@
    [:div {:class "mx-auto max-w-7xl space-y-10"}
     [:header {:class "space-y-3"}
      [:div {:class "flex flex-wrap items-center justify-between gap-2"}
-      [:span {:class "ui-badge"} "Tailwind candidate"]
+      [:span {:class "ui-badge"} "Tailwind design system"]
       [:div {:class "flex flex-wrap items-center gap-4"}
        [:a {:class "ui-link text-xs" :href (href :routes/home)} "Home"]
        [:a {:class "ui-link text-xs"
@@ -526,7 +525,7 @@
     [rules]
     [exceptions-section]
     [:footer {:class "ui-meta border-t border-line-soft pt-4"}
-     "Existing views are unchanged in this pass. Migrate them only after this vocabulary is reviewed and approved."]]])
+     "Application views now use this vocabulary in place. The raw legacy inventory remains available for comparison."]]])
 
 (defn main
   []
