@@ -1,6 +1,18 @@
 const { test, expect } = require('./fixtures');
 const { openEditor, useCustomRatios } = require('./helpers');
 
+const HARMONIC_STORAGE_KEY = 'erv-web/harmonic-experience/state';
+
+async function clearHarmonicStorageOnNextLoad(page) {
+  await page.addInitScript((key) => {
+    try {
+      localStorage.removeItem(key);
+    } catch (error) {
+      // Ignore storage access errors while resetting test state.
+    }
+  }, HARMONIC_STORAGE_KEY);
+}
+
 test('renders the Harmonic Experience tool with a black lattice', async ({ page }) => {
   await page.goto('/harmonic-experience');
 
@@ -114,6 +126,7 @@ test('persists only the applied tuning in the URL', async ({ page }) => {
   await expect(page.getByTestId('harmonic-trainer-timbre')).toHaveValue('sine');
   await expect(page).toHaveURL(tuningUrl);
 
+  await clearHarmonicStorageOnNextLoad(page);
   await page.goto(tuningUrl);
   await page.waitForSelector('#harmonic-experience-lattice canvas');
   await expect(page.getByTestId('harmonic-tuning-summary'))
@@ -262,6 +275,7 @@ test('loads a scale from the Scale Archive', async ({ page }) => {
   await expect.poll(() => new URL(page.url()).searchParams.get('tuning'))
     .toBe('fokker_12.scl');
 
+  await clearHarmonicStorageOnNextLoad(page);
   await page.goto(page.url());
   await page.waitForSelector('#harmonic-experience-lattice canvas');
   await expect(page.getByTestId('harmonic-tuning-summary'))
@@ -307,6 +321,7 @@ test('loads a scale from the user library', async ({ page }) => {
     .toBe('1, 5/4, 3/2');
   await expect.poll(() => new URL(page.url()).searchParams.get('mode'))
     .toBe('0');
+  await clearHarmonicStorageOnNextLoad(page);
   await page.goto(page.url());
   await page.waitForSelector('#harmonic-experience-lattice canvas');
   await expect(page.getByTestId('harmonic-source-library'))
@@ -317,6 +332,131 @@ test('loads a scale from the user library', async ({ page }) => {
     .toHaveText('Current tuning: Custom scale · 3 notes');
   await expect(page.getByTestId('harmonic-custom-ratios'))
     .toHaveValue('1, 5/4, 3/2');
+});
+
+test('restores the full configuration from local storage', async ({ page }) => {
+  await page.goto('/harmonic-experience');
+  await page.waitForSelector('#harmonic-experience-lattice canvas');
+
+  await page.getByTestId('harmonic-source-library').click();
+  await page.getByTestId('harmonic-library-size').fill('7');
+  await page.getByTestId('harmonic-library-text').fill('fokker');
+  await page.getByTestId('harmonic-source-custom').click();
+
+  await page.getByTestId('harmonic-custom-ratios').fill('1, 5/4, 3/2');
+  await page.getByTestId('harmonic-custom-period').fill('3');
+  await page.getByTestId('harmonic-custom-apply').click();
+  await expect(page.getByTestId('harmonic-tuning-summary'))
+    .toHaveText('Current tuning: Custom scale · 3 notes');
+
+  await page.getByTestId('harmonic-custom-ratios').fill('1, 3/2');
+  await page.getByTestId('harmonic-reference-note').fill('69');
+  await page.getByTestId('harmonic-drone-add').click();
+  await page.getByTestId('harmonic-drone-octave-up-2').click();
+  await page.getByTestId('harmonic-trainer-timbre').selectOption('sine');
+  await page.getByTestId('harmonic-trainer-octave-up').click();
+  await page.getByTestId('harmonic-trainer-degree-0').click();
+  await page.getByTestId('harmonic-trainer-period-half').click();
+  await page.getByTestId('harmonic-master-volume').fill('0.25');
+  await page.waitForTimeout(300);
+
+  await page.goto('/harmonic-experience');
+  await page.waitForSelector('#harmonic-experience-lattice canvas');
+  await expect(page.getByTestId('harmonic-source-custom'))
+    .toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('harmonic-tuning-summary'))
+    .toHaveText('Current tuning: Custom scale · 3 notes');
+  await expect(page.getByTestId('harmonic-custom-ratios'))
+    .toHaveValue('1, 3/2');
+  await expect(page.getByTestId('harmonic-custom-period')).toHaveValue('3');
+  await expect(page.getByTestId('harmonic-reference-note')).toHaveValue('69');
+  await expect(page.getByTestId('harmonic-drone-pitch-2')).toBeVisible();
+  await expect(page.getByTestId('harmonic-drone-octave-shift-2'))
+    .toHaveText('+1');
+  await expect(page.getByTestId('harmonic-trainer-timbre')).toHaveValue('sine');
+  await expect(page.getByTestId('harmonic-trainer-octave-shift'))
+    .toHaveText('+1');
+  await expect(page.getByTestId('harmonic-trainer-degree-0')).not.toBeChecked();
+  await expect(page.getByTestId('harmonic-trainer-period-half'))
+    .not.toBeChecked();
+  await expect(page.getByTestId('harmonic-master-volume')).toHaveValue('0.25');
+
+  await page.getByTestId('harmonic-source-library').click();
+  await expect(page.getByTestId('harmonic-library-size')).toHaveValue('7');
+  await expect(page.getByTestId('harmonic-library-text')).toHaveValue('fokker');
+  await page.waitForTimeout(300);
+  await page.goto('/harmonic-experience');
+  await page.waitForSelector('#harmonic-experience-lattice canvas');
+  await expect(page.getByTestId('harmonic-source-library'))
+    .toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('harmonic-library-size')).toHaveValue('7');
+  await expect(page.getByTestId('harmonic-library-text')).toHaveValue('fokker');
+
+  await page.getByTestId('harmonic-lattice-fullscreen-button').click();
+  await expect(page.getByTestId('harmonic-lattice-fullscreen')).toBeVisible();
+  await page.waitForTimeout(300);
+  await page.goto('/harmonic-experience');
+  await expect(page.getByTestId('harmonic-lattice-fullscreen')).toBeVisible();
+});
+
+test('restores an archive scale and mode from local storage', async ({ page }) => {
+  await page.goto('/harmonic-experience');
+  await page.waitForSelector('#harmonic-experience-lattice canvas');
+  await page.getByTestId('harmonic-source-archive').click();
+  const mini = page.getByTestId('scale-archive-mini');
+  await mini.getByLabel('Size', { exact: true }).fill('12');
+  const select = mini.getByTestId('scale-archive-mini-select');
+  await expect(select).toBeEnabled({ timeout: 15_000 });
+  await select.selectOption({ label: 'fokker_12.scl' });
+  await expect(page.getByTestId('harmonic-tuning-summary'))
+    .toHaveText('Current tuning: fokker_12.scl · 12 notes');
+  await mini.getByTestId('scale-archive-mini-rotation').fill('3');
+  await expect(mini.getByTestId('scale-archive-mini-rotation'))
+    .toHaveValue('3');
+  await page.waitForTimeout(300);
+
+  await page.goto('/harmonic-experience');
+  await page.waitForSelector('#harmonic-experience-lattice canvas');
+  await expect(page.getByTestId('harmonic-tuning-summary'))
+    .toHaveText('Current tuning: fokker_12.scl · 12 notes');
+  await expect(page.getByTestId('harmonic-source-archive'))
+    .toHaveAttribute('aria-selected', 'true');
+  await expect(mini.getByTestId('scale-archive-mini-rotation'))
+    .toHaveValue('3');
+});
+
+test('throttles rapid configuration writes', async ({ page }) => {
+  await page.addInitScript((key) => {
+    window.__harmonicWrites = 0;
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(name, value) {
+      if (name === key) window.__harmonicWrites += 1;
+      return original.call(this, name, value);
+    };
+  }, HARMONIC_STORAGE_KEY);
+  await page.goto('/harmonic-experience');
+  await page.waitForSelector('#harmonic-experience-lattice canvas');
+  await page.waitForFunction(() => window.__harmonicWrites > 0);
+  await page.waitForTimeout(300);
+  await page.evaluate(() => {
+    window.__harmonicWrites = 0;
+  });
+
+  await page.getByTestId('harmonic-master-volume').evaluate((input) => {
+    const setter = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    ).set;
+    for (let index = 1; index <= 20; index += 1) {
+      setter.call(input, String(index / 20));
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+  await expect(page.getByTestId('harmonic-master-volume')).toHaveValue('1');
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => window.__harmonicWrites)).toBeLessThan(5);
+  await page.goto('/harmonic-experience');
+  await expect(page.getByTestId('harmonic-master-volume')).toHaveValue('1');
 });
 
 test('does not list non-rational scales from the user library', async ({

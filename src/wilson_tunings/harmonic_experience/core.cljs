@@ -4,6 +4,7 @@
    [wilson-tunings.harmonic-experience.audio :as audio]
    [wilson-tunings.harmonic-experience.lattice :as lattice-view]
    [wilson-tunings.harmonic-experience.share :as share]
+   [wilson-tunings.harmonic-experience.storage :as storage]
    [wilson-tunings.harmonic-experience.tuning :as tuning]
    [wilson-tunings.i18n :refer [tr]]
    [wilson-tunings.midi :as midi]
@@ -80,6 +81,9 @@
          :drone-token 0}))
 
 (defonce url-restore-token (atom 0))
+(defonce persist-timer (atom nil))
+(defonce pending-snapshot (atom nil))
+(defonce last-saved-snapshot (atom nil))
 
 (defonce held-midi-notes (atom #{}))
 (defonce fullscreen-key-handler (atom nil))
@@ -108,6 +112,60 @@
 (defn- sync-tuning-url!
   []
   (share/sync-tuning-url! (share/encode-tuning @state)))
+
+(defn- persist-snapshot!
+  [snapshot]
+  (storage/write-snapshot! snapshot)
+  (reset! last-saved-snapshot snapshot))
+
+(defn- flush-persist!
+  []
+  (when-let [timer @persist-timer]
+    (js/clearTimeout timer)
+    (reset! persist-timer nil))
+  (when-let [snapshot @pending-snapshot]
+    (reset! pending-snapshot nil)
+    (persist-snapshot! snapshot)))
+
+(defn- schedule-persist!
+  [snapshot]
+  (if (= snapshot @last-saved-snapshot)
+    (reset! pending-snapshot nil)
+    (do
+      (reset! pending-snapshot snapshot)
+      (when (nil? @persist-timer)
+        (reset! persist-timer
+                (js/setTimeout
+                 (fn []
+                   (reset! persist-timer nil)
+                   (when-let [snapshot @pending-snapshot]
+                     (reset! pending-snapshot nil)
+                     (persist-snapshot! snapshot)))
+                 storage/save-delay-ms))))))
+
+(defn- state-persist-handler
+  [_ _ _ new-state]
+  (schedule-persist! (storage/state-snapshot new-state)))
+
+(defn- flush-persist-handler
+  [_]
+  (flush-persist!))
+
+(defn- install-persistence!
+  [stored-snapshot]
+  (reset! pending-snapshot nil)
+  (reset! last-saved-snapshot stored-snapshot)
+  (remove-watch state ::persist)
+  (add-watch state ::persist state-persist-handler)
+  (.addEventListener js/window "pagehide" flush-persist-handler)
+  (.addEventListener js/window "beforeunload" flush-persist-handler))
+
+(defn- uninstall-persistence!
+  []
+  (remove-watch state ::persist)
+  (.removeEventListener js/window "pagehide" flush-persist-handler)
+  (.removeEventListener js/window "beforeunload" flush-persist-handler)
+  (flush-persist!))
 
 (declare drone-specs)
 
@@ -1198,25 +1256,46 @@
 (defn- mount!
   []
   (stop-everything!)
-  (swap! state assoc
-         :audio-error nil
-         :lattice-fullscreen? false
-         :tuning-error nil)
-  (load-library!)
-  (let [restore-token (swap! url-restore-token inc)
-        tuning-url (share/read-tuning-url)
-        restored (when tuning-url (share/decode-tuning-url tuning-url))
-        result (cond
-                 (nil? tuning-url) :none
-                 (nil? restored)
-                 (do
-                   (swap! state assoc :tuning-error
-                          (tr :harmonic-experience.tuning.url-invalid))
-                   :invalid)
-                 :else
-                 (restore-tuning-from-url! restored restore-token tuning-url))]
-    (when (not= :pending result)
-      (sync-tuning-url!)))
+  (let [stored-snapshot (storage/read-snapshot)
+        restored-local (when stored-snapshot
+                         (storage/restore-state (initial-state)
+                                                stored-snapshot))
+        current (or restored-local (initial-state))]
+    (reset! state
+            (-> current
+                (assoc :audio-error nil :tuning-error nil)
+                (assoc-in [:custom :error] nil)
+                (assoc-in [:drone :running?] false)
+                (assoc-in [:trainer :running?] false)
+                (assoc-in [:trainer :last-note] nil)
+                (assoc-in [:trainer :last-interval] nil)))
+    (load-library!)
+    (let [selected-name (get-in @state [:library :selected-name])]
+      (when (and selected-name
+                 (not-any? #(= selected-name (:name %))
+                           (get-in @state [:library :entries])))
+        (swap! state assoc-in [:library :selected-name] nil)))
+    (when (= :archive (:applied-source @state))
+      (scale-archive/sync-mini-selection! (:scale-data @state)))
+    (install-persistence! (when restored-local stored-snapshot))
+    (let [restore-token (swap! url-restore-token inc)
+          tuning-url (share/read-tuning-url)
+          restored-url (when tuning-url
+                         (share/decode-tuning-url tuning-url))
+          result (cond
+                   (nil? tuning-url) :none
+                   (nil? restored-url)
+                   (do
+                     (swap! state assoc :tuning-error
+                            (tr :harmonic-experience.tuning.url-invalid))
+                     :invalid)
+                   :else
+                   (restore-tuning-from-url! restored-url
+                                             restore-token
+                                             tuning-url))]
+      (when (not= :pending result)
+        (sync-tuning-url!)))
+    (schedule-persist! (storage/state-snapshot @state)))
   (audio/set-master-volume! (:master-volume @state))
   (midi/set-note-handler-override!
    {:note-on midi-note-on!
@@ -1224,10 +1303,11 @@
 
 (defn- unmount!
   []
+  (uninstall-persistence!)
   (swap! url-restore-token inc)
   (midi/clear-note-handler-override!)
   (stop-everything!)
-  (swap! state assoc :audio-error nil :lattice-fullscreen? false))
+  (swap! state assoc :audio-error nil))
 
 (def page-component
   (r/create-class
