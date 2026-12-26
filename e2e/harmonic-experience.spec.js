@@ -102,6 +102,48 @@ test('opens the lattice in a full-screen view', async ({ page }) => {
   await expect(page.locator('#harmonic-experience-lattice canvas')).toBeVisible();
 });
 
+test('transposes drone pitches and the whole trainer by octaves', async ({ page }) => {
+  await page.goto('/harmonic-experience');
+  await page.waitForSelector('#harmonic-experience-lattice canvas');
+
+  const droneShift1 = page.getByTestId('harmonic-drone-octave-shift-1');
+  const droneUp1 = page.getByTestId('harmonic-drone-octave-up-1');
+  const droneDown1 = page.getByTestId('harmonic-drone-octave-down-1');
+  await expect(droneShift1).toHaveText('0');
+  await droneUp1.click();
+  await droneUp1.click();
+  await expect(droneShift1).toHaveText('+2');
+  await droneDown1.click();
+  await expect(droneShift1).toHaveText('+1');
+
+  await page.getByTestId('harmonic-drone-add').click();
+  await page.getByTestId('harmonic-drone-octave-down-2').click();
+  await expect(page.getByTestId('harmonic-drone-octave-shift-2')).toHaveText('-1');
+  await expect(droneShift1).toHaveText('+1');
+
+  const trainerShift = page.getByTestId('harmonic-trainer-octave-shift');
+  const trainerUp = page.getByTestId('harmonic-trainer-octave-up');
+  await expect(trainerShift).toHaveText('0');
+  await trainerUp.click();
+  await trainerUp.click();
+  await expect(trainerShift).toHaveText('+2');
+  await page.getByTestId('harmonic-trainer-octave-down').click();
+  await expect(trainerShift).toHaveText('+1');
+  await expect(page.getByTestId('harmonic-trainer-octave-down')).toHaveCount(1);
+
+  await page.getByTestId('harmonic-drone-toggle').click();
+  await expect(page.getByTestId('harmonic-drone-toggle')).toHaveText('Stop drone');
+  await page.getByTestId('harmonic-trainer-toggle').click();
+  await expect(page.getByTestId('harmonic-trainer-toggle')).toHaveText('Stop trainer');
+  await expect(page.getByTestId('harmonic-trainer-last-note')).toBeVisible();
+
+  await droneUp1.click();
+  await expect(droneShift1).toHaveText('+2');
+  await trainerUp.click();
+  await expect(trainerShift).toHaveText('+2');
+  await expect(page.locator('[role="alert"]')).toHaveCount(0);
+});
+
 test('loads a scale from the Scale Archive', async ({ page }) => {
   test.setTimeout(45_000);
   await page.goto('/harmonic-experience');

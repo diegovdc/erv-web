@@ -29,6 +29,12 @@
       (is (close? (* root 0.5 1.25)
                   (tuning/trainer-frequency scale-data 60 2 0.5))))
 
+    (testing "octave transposition doubles or halves without changing the ratio"
+      (is (close? (* 2 root) (tuning/transpose-octaves root 1)))
+      (is (close? (* root 0.5) (tuning/transpose-octaves root -1)))
+      (is (close? (* 4 root) (tuning/transpose-octaves root 2)))
+      (is (= 0.25 (tuning/octave-factor -2))))
+
     (testing "the keyboard wrapper maps MIDI notes across scale periods"
       (let [base (tuning/keyboard-note-data scale-data 60 60)
             wrapped (tuning/keyboard-note-data scale-data 60 67)]

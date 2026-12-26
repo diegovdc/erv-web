@@ -99,6 +99,15 @@
        period-factor
        (ratio->number ratio))))
 
+(defn octave-factor
+  [octaves]
+  (js/Math.pow 2 (int (or octaves 0))))
+
+(defn transpose-octaves
+  [frequency octaves]
+  (when frequency
+    (* frequency (octave-factor octaves))))
+
 (defn keyboard-note-data
   [scale-data root-midi midi-note]
   (let [degree (- (int midi-note) (int root-midi))

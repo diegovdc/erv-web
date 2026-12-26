@@ -855,22 +855,28 @@ harmonic-experience.lattice.aria,Harmonic Experience lattice,Retícula de Harmon
 harmonic-experience.lattice.no-scale,Choose a scale to draw the lattice.,Elige una escala para dibujar la retícula.
 harmonic-experience.lattice.non-rational,A lattice can only be drawn for rational scales.,Solo se puede dibujar una retícula para escalas racionales.
 harmonic-experience.drone.title,Drone,Drone
-harmonic-experience.drone.help,Add any number of tuning pitches and start a sustained drone. It fades in and out over five seconds.,Añade cualquier número de alturas de la afinación e inicia un drone sostenido. Entra y sale con un fundido de cinco segundos.
+harmonic-experience.drone.help,Add any number of tuning pitches and start a sustained drone. Each pitch can be shifted by octaves. It fades in and out over five seconds.,Añade cualquier número de alturas de la afinación e inicia un drone sostenido. Cada altura se puede desplazar por octavas. Entra y sale con un fundido de cinco segundos.
 harmonic-experience.drone.start,Start drone,Iniciar drone
 harmonic-experience.drone.stop,Stop drone,Detener drone
 harmonic-experience.drone.add-pitch,Add pitch,Añadir altura
 harmonic-experience.drone.degree,Degree,Grado
 harmonic-experience.drone.period-shift,Period shift,Desplazamiento de periodo
+harmonic-experience.drone.octave,Octave,Octava
+harmonic-experience.drone.octave-down,Lower this pitch by one octave,Bajar esta altura una octava
+harmonic-experience.drone.octave-up,Raise this pitch by one octave,Subir esta altura una octava
 harmonic-experience.drone.amplitude,Amplitude,Amplitud
 harmonic-experience.drone.remove,Remove,Eliminar
 harmonic-experience.drone.empty,Add at least one pitch.,Añade al menos una altura.
 harmonic-experience.trainer.title,Trainer,Entrenador
-harmonic-experience.trainer.help,"Randomly chosen degrees are played as overlapping long notes. Timings are 5, 8, or 10 seconds with six-second attacks and releases.","Los grados elegidos al azar se reproducen como notas largas superpuestas. Los tiempos son de 5, 8 o 10 segundos, con ataques y liberaciones de seis segundos."
+harmonic-experience.trainer.help,"Randomly chosen degrees are played as overlapping long notes. Timings are 5, 8, or 10 seconds with six-second attacks and releases. The octave buttons transpose the whole trainer.","Los grados elegidos al azar se reproducen como notas largas superpuestas. Los tiempos son de 5, 8 o 10 segundos, con ataques y liberaciones de seis segundos. Los botones de octava transponen todo el entrenador."
 harmonic-experience.trainer.start,Start trainer,Iniciar entrenador
 harmonic-experience.trainer.stop,Stop trainer,Detener entrenador
 harmonic-experience.trainer.degrees,Degrees,Grados
 harmonic-experience.trainer.periods,Periods,Periodos
 harmonic-experience.trainer.timbre,Timbre,Timbre
+harmonic-experience.trainer.octave,Trainer octave,Octava del entrenador
+harmonic-experience.trainer.octave-down,Lower all trainer notes by one octave,Bajar todas las notas del entrenador una octava
+harmonic-experience.trainer.octave-up,Raise all trainer notes by one octave,Subir todas las notas del entrenador una octava
 harmonic-experience.trainer.timbre.monitor,Tuning monitor,Monitor de afinación
 harmonic-experience.trainer.timbre.sine,Sine,Seno
 harmonic-experience.trainer.timbre.sine-octaves,Sine + octaves,Seno + octavas

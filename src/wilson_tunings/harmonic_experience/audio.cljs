@@ -243,9 +243,11 @@
 
 (defn- update-drone-voice!
   [voice {:keys [frequency amp]}]
-  (let [{:keys [parts output]} @voice]
+  (let [{:keys [parts output filter]} @voice]
     (when (not= frequency (:freq @voice))
-      (update-partial-bank-freq! parts frequency))
+      (update-partial-bank-freq! parts frequency)
+      (when filter
+        (.rampTo (.-frequency filter) (min 800 (* 2 frequency)) 0.1)))
     (swap! voice assoc :freq frequency :amp (or amp 0.5))
     (when output
       (.rampTo (.-gain output) (* drone-output-level (or amp 0.5)) 0.1))))
@@ -342,6 +344,7 @@
                          :id id
                          :frequency frequency
                          :timbre timbre
+                         :parts parts
                          :nodes (vec (flatten nodes))
                          :envelope envelope
                          :release release
@@ -366,6 +369,18 @@
   []
   (doseq [voice (vals @trainer-voices)]
     (release-voice! voice)))
+
+(defn transpose-trainer-voices!
+  "Retune currently sounding trainer notes by a frequency ratio."
+  [ratio]
+  (doseq [voice (vals @trainer-voices)]
+    (let [{:keys [frequency parts]} @voice]
+      (when (and (not (:disposed? @voice))
+                 frequency
+                 (seq parts))
+        (let [frequency* (* frequency ratio)]
+          (update-partial-bank-freq! parts frequency*)
+          (swap! voice assoc :frequency frequency*))))))
 
 (defn- make-reference-voice
   [{:keys [midi-note frequency velocity]}]

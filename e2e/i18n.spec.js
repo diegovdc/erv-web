@@ -179,5 +179,13 @@ test('Spanish Harmonic Experience controls are translated', async ({ page }) => 
     name: 'Pantalla completa',
     exact: true,
   })).toBeVisible();
+  await expect(page.getByRole('button', {
+    name: 'Subir esta altura una octava',
+    exact: true,
+  })).toBeVisible();
+  await expect(page.getByRole('button', {
+    name: 'Subir todas las notas del entrenador una octava',
+    exact: true,
+  })).toBeVisible();
   await expect(page.getByTestId('harmonic-reference-keyboard')).toBeVisible();
 });

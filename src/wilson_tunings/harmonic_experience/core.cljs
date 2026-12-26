@@ -37,7 +37,7 @@
 
 (defn- initial-drone-pitches
   []
-  [{:id 1 :degree 0 :period-shift 0 :amp 0.5}])
+  [{:id 1 :degree 0 :period-shift 0 :octave-shift 0 :amp 0.5}])
 
 (defn- initial-state
   []
@@ -61,6 +61,7 @@
      :trainer {:degrees (set (range (tuning/scale-size scale-data)))
                :periods (set (map :id period-options))
                :timbre :tuning-monitor
+               :octave-shift 0
                :running? false
                :last-note nil
                :last-interval nil}
@@ -147,11 +148,12 @@
         size (tuning/scale-size scale-data)
         root-midi (:root-midi state-map)]
     (->> (get-in state-map [:drone :pitches])
-         (keep (fn [{:keys [id degree period-shift amp]}]
+         (keep (fn [{:keys [id degree period-shift octave-shift amp]}]
                  (let [degree* (+ (int degree)
                                   (* (int period-shift) size))
-                       frequency (tuning/degree-frequency
-                                  scale-data root-midi degree*)]
+                       frequency (some-> (tuning/degree-frequency
+                                          scale-data root-midi degree*)
+                                         (tuning/transpose-octaves octave-shift))]
                    (when frequency
                      {:id id
                       :frequency frequency
@@ -198,8 +200,9 @@
               period (period-option period-id)
               duration (rand-nth trainer-durations)
               ratio (tuning/degree-ratio scale-data degree)
-              frequency (tuning/trainer-frequency
-                         scale-data root-midi degree (:value period))
+              frequency (some-> (tuning/trainer-frequency
+                                 scale-data root-midi degree (:value period))
+                                (tuning/transpose-octaves (:octave-shift trainer)))
               previous-ratio (get-in trainer [:last-note :ratio])
               interval (when previous-ratio
                          (tuning/interval-between previous-ratio ratio))]
@@ -348,6 +351,7 @@
                             {:id id
                              :degree 0
                              :period-shift 0
+                             :octave-shift 0
                              :amp 0.5})
                  (assoc-in [:drone :next-id] (inc id))))))
   (sync-drone-if-running!))
@@ -372,6 +376,26 @@
                      pitch))
                  pitches)))
   (sync-drone-if-running!))
+
+(defn- shift-drone-octave!
+  [id delta]
+  (swap! state update-in [:drone :pitches]
+         (fn [pitches]
+           (mapv (fn [pitch]
+                   (if (= id (:id pitch))
+                     (update pitch :octave-shift
+                             (fn [shift]
+                               (+ (int (or shift 0)) delta)))
+                     pitch))
+                 pitches)))
+  (sync-drone-if-running!))
+
+(defn- shift-trainer-octave!
+  [delta]
+  (swap! state update-in [:trainer :octave-shift]
+         (fn [shift]
+           (+ (int (or shift 0)) delta)))
+  (audio/transpose-trainer-voices! (tuning/octave-factor delta)))
 
 (defn- toggle-trainer-degree!
   [degree]
@@ -761,11 +785,45 @@
        [lattice-view/lattice-view
         {:scale-data (:scale-data state-map)}])]))
 
+(defn- octave-shift-label
+  [shift]
+  (let [shift (int (or shift 0))]
+    (if (pos? shift)
+      (str "+" shift)
+      (str shift))))
+
+(defn- octave-shift-control
+  [{:keys [label shift on-shift down-label up-label
+           down-testid up-testid value-testid]}]
+  [:div {:class "ui-field" :style {:flex "0 0 auto"}}
+   [:span {:class "ui-label"}
+    label " "
+    [:span {:class "font-medium text-ink"
+            :aria-live "polite"
+            :data-testid value-testid}
+     (octave-shift-label shift)]]
+   [:div {:class "flex items-center gap-1"}
+    [:button {:type "button"
+              :class "ui-button ui-button--sm"
+              :aria-label down-label
+              :title down-label
+              :data-testid down-testid
+              :on-click (fn [_] (on-shift -1))}
+     "−"]
+    [:button {:type "button"
+              :class "ui-button ui-button--sm"
+              :aria-label up-label
+              :title up-label
+              :data-testid up-testid
+              :on-click (fn [_] (on-shift 1))}
+     "+"]]])
+
 (defn- drone-pitch-row
   [pitch scale-data]
   (let [id (:id pitch)
         degree (:degree pitch)
         period-shift (:period-shift pitch)
+        octave-shift (:octave-shift pitch)
         amp (:amp pitch)]
     [:div {:class "flex flex-wrap items-end gap-2"
            :data-testid (str "harmonic-drone-pitch-" id)}
@@ -800,6 +858,15 @@
                                 (update-drone-pitch!
                                  id :period-shift value))))
                :class "ui-input"}]]
+     [octave-shift-control
+      {:label (tr :harmonic-experience.drone.octave)
+       :shift (or octave-shift 0)
+       :on-shift (fn [delta] (shift-drone-octave! id delta))
+       :down-label (tr :harmonic-experience.drone.octave-down)
+       :up-label (tr :harmonic-experience.drone.octave-up)
+       :down-testid (str "harmonic-drone-octave-down-" id)
+       :up-testid (str "harmonic-drone-octave-up-" id)
+       :value-testid (str "harmonic-drone-octave-shift-" id)}]
      [:label {:class "ui-field" :style {:flex "1 1 150px"}}
       [:span {:class "ui-label"}
        (tr :harmonic-experience.drone.amplitude)]
@@ -885,6 +952,16 @@
        [:p {:class "ui-meta mb-2"
             :role "alert"}
         (tr :harmonic-experience.trainer.selection-required)])
+     [:div {:class "mb-2"}
+      [octave-shift-control
+       {:label (tr :harmonic-experience.trainer.octave)
+        :shift (or (:octave-shift trainer) 0)
+        :on-shift shift-trainer-octave!
+        :down-label (tr :harmonic-experience.trainer.octave-down)
+        :up-label (tr :harmonic-experience.trainer.octave-up)
+        :down-testid "harmonic-trainer-octave-down"
+        :up-testid "harmonic-trainer-octave-up"
+        :value-testid "harmonic-trainer-octave-shift"}]]
      [:fieldset {:class "m-0 mb-2 border-0 p-0"}
       [:legend {:class "ui-label mb-1"}
        (tr :harmonic-experience.trainer.degrees)]
