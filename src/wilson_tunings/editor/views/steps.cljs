@@ -18,7 +18,8 @@
    [wilson-tunings.modal :as modal]
    [wilson-tunings.mos-inputs :as mos-inputs]
    [wilson-tunings.utils :refer [format]]
-   [wilson-tunings.editor.subs]))
+   [wilson-tunings.editor.subs]
+   [wilson-tunings.i18n :refer [tr]]))
 
 (def ^:private editor-state (rf/subscribe [:editor/document]))
 
@@ -40,7 +41,7 @@
         permutations (:marwa-permutations step)
         permutation-index (:marwa-permutation-index step)]
     [:div
-     [:label [:span "Workflow"]
+     [:label [:span (tr :editor.steps.workflow)]
       [:select {:style {:display "block"
                         :width "100%"}
                 :value (name workflow)
@@ -52,7 +53,7 @@
        [:option {:value "mos"} "MOS"]
        [:option {:value "submos"} "SubMOS"]
        [:option {:value "marwa"} "Marwa"]]]
-     [:label [:span (if (= workflow :mos) "MOS pattern" "Parent MOS")]
+     [:label [:span (if (= workflow :mos) (tr :editor.steps.mos-pattern) (tr :editor.steps.parent-mos))]
       [:select {:style {:display "block"
                         :width "100%"}
                 :disabled (empty? patterns)
@@ -67,8 +68,8 @@
                                   (js/parseInt value 10))))) :class "ui-select w-auto"}
        [:option {:value ""}
         (if (empty? patterns)
-          "No MOS patterns. Check the generator."
-          "Select a MOS pattern")]
+          (tr :editor.steps.no-mos-patterns)
+          (tr :editor.steps.select-mos-pattern))]
        (for [[index pattern] (map-indexed vector patterns)]
          ^{:key index}
          [:option {:value (str index)}
@@ -76,7 +77,7 @@
      (when (= workflow :submos)
        [:div
         (if (seq submos-types)
-          [:label [:span "SubMOS type"]
+          [:label [:span (tr :editor.steps.submos-type)]
            [:select {:style {:display "block"
                              :width "100%"}
                      :value (name (:submos-type step))
@@ -89,11 +90,11 @@
               ^{:key type}
               [:option {:value (name type)}
                (case type
-                 :secondary "Secondary MOS"
-                 :traverse "Traverse MOS"
+                 :secondary (tr :editor.steps.secondary-mos)
+                 :traverse (tr :editor.steps.traverse-mos)
                  (name type))])]]
           [:p {:style {:font-size "var(--text-xs)" :color "var(--color-ink-muted)"}}
-           "Choose a parent MOS and generator to search SubMOS."])
+           (tr :editor.steps.choose-parent-mos)])
         (when (seq submos-options)
           [:label [:span "SubMOS"]
            [:select {:style {:display "block"
@@ -108,16 +109,16 @@
                                      id
                                      (when (seq value)
                                        (js/parseInt value 10))))) :class "ui-select w-auto"}
-            [:option {:value ""} "Select a subMOS"]
+            [:option {:value ""} (tr :editor.steps.select-submos)]
             (for [[index option] (map-indexed vector submos-options)]
               ^{:key index}
               [:option {:value (str index)}
-               (format "%d notes · [%s]"
-                       (count (:mos option))
-                       (str/join " " (:mos option)))])]])])
+               (tr :editor.steps.submos-option
+                       {:count (count (:mos option))
+                        :pattern (str/join " " (:mos option))})])]])])
      (when (= workflow :marwa)
        [:div
-        [:label [:span "Generator sequence"]
+        [:label [:span (tr :editor.steps.generator-sequence)]
          [:select {:style {:display "block"
                            :width "100%"}
                    :disabled (empty? sequences)
@@ -132,15 +133,15 @@
                                      (js/parseInt value 10))))) :class "ui-select w-auto"}
           [:option {:value ""}
            (if (empty? sequences)
-             "No generator sequences"
-             "Select a generator sequence")]
+             (tr :editor.steps.no-generator-sequences)
+             (tr :editor.steps.select-generator-sequence))]
           (for [[index sequence-data] (map-indexed vector sequences)]
             ^{:key index}
             [:option {:value (str index)}
              (format "%s · [%s]"
                      (:generator sequence-data)
                      (str/join " " (:sequence sequence-data)))])]]
-        [:label [:span "Permutation"]
+        [:label [:span (tr :editor.steps.permutation-label)]
          [:select {:style {:display "block"
                            :width "100%"}
                    :disabled (empty? permutations)
@@ -155,18 +156,18 @@
                                      (js/parseInt value 10))))) :class "ui-select w-auto"}
           [:option {:value ""}
            (if (empty? permutations)
-             "Select a generator sequence first"
-             "Select a permutation")]
+             (tr :editor.steps.select-generator-sequence-first)
+             (tr :editor.steps.select-permutation))]
           (for [[index option] (map-indexed vector permutations)]
             ^{:key index}
             [:option {:value (str index)}
              (if (:original? option)
-               (format "Original · [%s]"
-                       (str/join " " (:scale option)))
-               (format "Permutation %d · [%s]"
-                       index
-                       (str/join " " (:scale option))))])]]
-        [:label [:span "Remove unisons"]
+               (tr :editor.steps.original
+                       {:pattern (str/join " " (:scale option))})
+               (tr :editor.steps.permutation
+                       {:index index
+                        :pattern (str/join " " (:scale option))}))])]]
+        [:label [:span (tr :editor.steps.remove-unisons)]
          [:input {:type "checkbox"
                   :checked (:remove-unisons? step)
                   :on-change (fn [event]
@@ -187,10 +188,10 @@
         :on-generator-change (fn [value]
                                (set-step-generator! id value))
         :period-read-only? true
-        :period-help " (scale size from the previous step)"
+        :period-help (str " " (tr :editor.steps.period-help))
         :nil-on-empty-generator? true}]]
      [workflow-controls step]
-     [:label [:span "Rotate scale"]
+     [:label [:span (tr :editor.steps.rotate-scale)]
       [:input {:type "number"
                :style {:display "block"
                        :width "100%"}
@@ -205,9 +206,9 @@
                                 0
                                 rotation)))) :class "ui-input w-auto"}]]
      [:label {:style {:display "block" :margin-top 8}}
-      [:span "Rotate degrees"]
+      [:span (tr :editor.steps.rotate-degrees)]
       [:input {:type "number"
-               :title "Cyclically rotate the selected degree pattern before applying it"
+               :title (tr :editor.steps.rotate-degrees-title)
                :style {:display "block"
                        :width "100%"}
                :value (:degrees-rotation step)
@@ -226,7 +227,7 @@
   [step]
   (let [id (:id step)]
     [:div
-     [:label [:span "Notes"]
+     [:label [:span (tr :editor.steps.notes)]
       [:textarea {:rows 3
                   :placeholder "3/2, 700c"
                   :style {:display "block"
@@ -241,14 +242,14 @@
      [:p {:style {:margin "4px 0 0"
                   :font-size "var(--text-xs)"
                   :color "var(--color-ink-muted)"}}
-      "One or more notes separated by commas, spaces, or newlines. Use ratios/floats or cents like 700c."]]))
+      (tr :editor.steps.notes-help)]]))
 
 
 (defn degree-step-controls
   [step hint]
   (let [id (:id step)]
     [:div
-     [:label [:span "Degrees"]
+     [:label [:span (tr :editor.steps.degrees)]
       [:input {:type "text"
                :placeholder "1, 3, 5"
                :style {:display "block"
@@ -274,7 +275,7 @@
                   (str (:normalize-degree step))
                   ""))]
     [:div
-     [:label [:span "Note to normalize"]
+     [:label [:span (tr :editor.steps.note-to-normalize)]
       [:select {:style {:display "block"
                         :width "100%"}
                 :value value
@@ -291,15 +292,15 @@
 
                                  :else
                                  (set-step-normalize-degree! id nil)))) :class "ui-select w-auto"}
-       [:option {:value ""} "Select a note"]
+       [:option {:value ""} (tr :editor.steps.select-note)]
        (for [[index note] (map-indexed vector (:scale input-scale))]
          ^{:key index}
          [:option {:value (str index)}
           (normalize-note-label index note)])
-       [:option {:value "custom"} "Custom ratio or cents"]]]
+       [:option {:value "custom"} (tr :editor.steps.custom-ratio)]]]
      (when (= mode :custom)
        [:label {:style {:display "block" :margin-top 8}}
-        [:span "Custom ratio or cents"]
+        [:span (tr :editor.steps.custom-ratio)]
         [:input {:type "text"
                  :placeholder "3/2 or 700c"
                  :style {:display "block"
@@ -318,15 +319,15 @@
     :add-notes [add-notes-step-controls step]
     :select-degrees [degree-step-controls
                      step
-                     "Degree numbers to keep, separated by commas or spaces."]
+                     (tr :editor.steps.degrees-to-keep)]
     :remove-degrees [degree-step-controls
                      step
-                     "Degree numbers to remove, separated by commas or spaces."]
+                     (tr :editor.steps.degrees-to-remove)]
     :invert-scale
     [:p {:style {:margin 0
                  :font-size "var(--text-xs)"
                  :color "var(--color-ink-muted)"}}
-     "Reflects each note by its reciprocal within the scale period."]
+     (tr :editor.steps.reflect-notes)]
     :normalize-scale [normalize-step-controls step input-scale]
     nil))
 
@@ -366,14 +367,14 @@
        [:span (if open? "▾" "▸")]]
       [:button {:type "button"
                 :on-click (fn [_] (rf/dispatch [:editor/remove-step id]))
-                :title "Remove this transformation"
+                :title (tr :editor.steps.remove-title)
                 :style {:flex-shrink 0
                         :padding "2px 6px"
                         :border "1px solid var(--color-line-soft)"
                         :background "var(--color-surface)"
                         :cursor "pointer"
                         :font-size "var(--text-2xs)"} :class "ui-button"}
-       "Remove"]]
+       (tr :editor.action.remove)]]
      (when open?
        [:div
         [:div {:style {:display "flex"
@@ -381,11 +382,11 @@
                        :gap 8
                        :flex-wrap "wrap"
                        :margin "8px 0"}}
-         [:span "Transformation type"]
+         [:span (tr :editor.steps.transformation-type)]
          [:strong (transform-type-label (model/step-type step))]
          [:button {:type "button"
                    :on-click (fn [_] (rf/dispatch [:editor/apply-step id])) :class "ui-button"}
-          "Transform"]]
+          (tr :editor.steps.transform)]]
         (step-controls step input-scale)
         [:div {:style {:margin-top 8
                        :padding 6
@@ -396,7 +397,7 @@
                        :overflow "auto"}}
          [:div {:style {:font-weight 600
                         :margin-bottom 4}}
-          "Summary"]
+          (tr :editor.steps.summary)]
          [:div (step-summary step input-scale)]]
         (when (:error step)
           [:p {:style {:color "var(--color-danger)"
@@ -412,9 +413,9 @@
               :disabled (not enabled?)
               :on-click (fn [_] (open-add-step-modal!))
               :title (cond
-                       enabled? "Add a transformation step"
-                       (seq (:steps state)) "Apply the current step before adding another."
-                       :else "Generate a scale first.")
+                       enabled? (tr :editor.steps.add-step-title)
+                       (seq (:steps state)) (tr :editor.steps.apply-current-first)
+                       :else (tr :editor.steps.generate-first))
               :style {:width "100%"
                       :margin-top 8
                       :padding "6px 8px"
@@ -423,13 +424,13 @@
                       :cursor (if enabled? "pointer" "default")
                       :opacity (if enabled? 1 0.5)
                       :text-align "left"} :class "ui-button"}
-     "+ Add new step"]))
+     (tr :editor.steps.add-step)]))
 
 
 (defn add-step-option-button
   [{:keys [type label description]}]
   [:button {:type "button"
-            :aria-label label
+            :aria-label (tr label)
             :on-click (fn [_] (add-step! type))
             :style {:text-align "left"
                     :padding "8px 10px"
@@ -437,11 +438,11 @@
                     :background "var(--color-surface)"
                     :cursor "pointer"
                     :font-family "inherit"} :class "ui-button"}
-   [:div {:style {:font-weight 600}} label]
+   [:div {:style {:font-weight 600}} (tr label)]
    [:div {:style {:font-size "var(--text-xs)"
                   :color "var(--color-ink-muted)"
                   :margin-top 2}}
-    description]])
+    (tr description)]])
 
 
 (defn add-step-modal
@@ -456,9 +457,9 @@
       :children
       (when (:add-step-modal-open? tab-ui)
         [:div
-         [:h2 {:style {:margin-top 0}} "Add transformation step"]
+         [:h2 {:style {:margin-top 0}} (tr :editor.steps.add-step-heading)]
          [:p {:style {:font-size "var(--text-xs)" :color "var(--color-ink-muted)"}}
-          "Choose the type of transformation to add."]
+          (tr :editor.steps.add-step-help)]
          [:div {:style {:display "flex"
                         :flex-direction "column"
                         :gap 6}}

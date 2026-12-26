@@ -5,48 +5,51 @@
    [erv.utils.conversions :as conv]
    [wilson-tunings.editor.model :as model]
    [wilson-tunings.editor.transform :as transform]
+   [wilson-tunings.i18n :refer [tr]]
    [wilson-tunings.utils :refer [format ratio-display]]))
 
 (def add-step-options
   [{:type :mos
-    :label "MOS transformation"
-    :description "Pick degrees from MOS, SubMOS, or Marwa patterns."}
+    :label :editor.transform.mos
+    :description :editor.transform.mos.description}
    {:type :add-notes
-    :label "Add notes"
-    :description "Add ratios, floats, or cents values to the scale."}
+    :label :editor.transform.add-notes
+    :description :editor.transform.add-notes.description}
    {:type :select-degrees
-    :label "Select degrees"
-    :description "Keep only the listed degrees."}
+    :label :editor.transform.select-degrees
+    :description :editor.transform.select-degrees.description}
    {:type :remove-degrees
-    :label "Remove degrees"
-    :description "Remove the listed degrees."}
+    :label :editor.transform.remove-degrees
+    :description :editor.transform.remove-degrees.description}
    {:type :invert-scale
-    :label "Invert scale"
-    :description "Reflect each note by its reciprocal within the period."}
+    :label :editor.transform.invert-scale
+    :description :editor.transform.invert-scale.description}
    {:type :normalize-scale
-    :label "Normalize scale"
-    :description "Choose a note to become 1/1."}])
+    :label :editor.transform.normalize-scale
+    :description :editor.transform.normalize-scale.description}])
 
 (defn transform-type-label
   [type]
-  (case type
-    :mos "MOS transformation"
-    :add-notes "Add notes"
-    :select-degrees "Select degrees"
-    :remove-degrees "Remove degrees"
-    :invert-scale "Invert scale"
-    :normalize-scale "Normalize scale"
-    "Transformation"))
+  (tr (case type
+        :mos :editor.transform.mos
+        :add-notes :editor.transform.add-notes
+        :select-degrees :editor.transform.select-degrees
+        :remove-degrees :editor.transform.remove-degrees
+        :invert-scale :editor.transform.invert-scale
+        :normalize-scale :editor.transform.normalize-scale
+        :editor.transform.default)))
 
 (defn selected-summary
   [{:keys [summary period generator pattern]}]
   (cond
     (seq summary) summary
     (and period generator pattern)
-    (str "MOS " period "/" generator
-         " · " (count pattern) " notes · ["
-         (str/join ", " pattern) "]")
-    :else "No scale selected."))
+    (tr :editor.summary.mos
+        {:period period
+         :generator generator
+         :count (count pattern)
+         :pattern (str/join ", " pattern)})
+    :else (tr :editor.scale.none)))
 
 (defn note-cents
   [note]
@@ -80,57 +83,62 @@
   (case (model/step-type step)
     :mos
     (if-let [pattern (model/step-effective-pattern step)]
-      (str (case (:workflow step)
-             :submos "SubMOS "
-             :marwa "Marwa "
-             "MOS ")
-           "[" (str/join ", " pattern) "] → degrees ["
-           (str/join ", " (model/step-degrees step)) "]")
-      "No pattern selected.")
+      (tr :editor.step-summary.workflow
+          {:workflow (case (:workflow step)
+                       :submos "SubMOS"
+                       :marwa "Marwa"
+                       "MOS")
+           :pattern (str/join ", " pattern)
+           :degrees (str/join ", " (model/step-degrees step))})
+      (tr :editor.step-summary.no-pattern))
 
     :add-notes
     (if-let [text (non-empty-text (:notes step))]
-      (str "Add notes: " text)
-      "No notes entered.")
+      (tr :editor.step-summary.add-notes {:notes text})
+      (tr :editor.step-summary.no-notes))
 
     :select-degrees
     (if-let [text (non-empty-text (:degrees step))]
-      (str "Select degrees: " text)
-      "No degrees selected.")
+      (tr :editor.step-summary.select-degrees {:degrees text})
+      (tr :editor.step-summary.no-degrees))
 
     :remove-degrees
     (if-let [text (non-empty-text (:degrees step))]
-      (str "Remove degrees: " text)
-      "No degrees selected.")
+      (tr :editor.step-summary.remove-degrees {:degrees text})
+      (tr :editor.step-summary.no-degrees))
 
     :invert-scale
-    "Reflect notes by reciprocals within the period."
+    (tr :editor.step-summary.invert)
 
     :normalize-scale
     (if (= :custom (:normalize-mode step))
       (if-let [text (non-empty-text (:normalize-custom step))]
-        (str "Normalize to custom " text)
-        "Enter a custom ratio or cents value.")
+        (tr :editor.step-summary.normalize-custom {:value text})
+        (tr :editor.step-summary.normalize-custom-missing))
       (if-let [index (:normalize-degree step)]
         (if-let [note (nth (:scale input-scale) index nil)]
-          (format "Normalize to degree %d · %s"
-                  index
-                  (ratio-display (:bounded-ratio note)))
-          "Select a note to normalize.")
-        "Select a note to normalize."))
+          (tr :editor.step-summary.normalize-degree
+              {:degree index
+               :ratio (ratio-display (:bounded-ratio note))})
+          (tr :editor.step-summary.normalize-missing))
+        (tr :editor.step-summary.normalize-missing)))
 
-    "No transformation selected."))
+    (tr :editor.step-summary.none)))
 
 (defn step-header-summary
   [step input-scale]
-  (str (step-summary step input-scale)
-       (when (and (:result step)
-                  (not (model/step-applied-and-current? step)))
-         " · pending changes")))
+  (let [summary (step-summary step input-scale)]
+    (if (and (:result step)
+             (not (model/step-applied-and-current? step)))
+      (tr :editor.step-summary.header-pending {:summary summary})
+      summary)))
 
 (defn pattern-label
   [index pattern]
-  (str index " · [" (str/join ", " pattern) "] · " (count pattern) " notes"))
+  (tr :editor.summary.pattern-label
+      {:index index
+       :pattern (str/join ", " pattern)
+       :count (count pattern)}))
 
 (defn normalize-note-label
   [index note]
@@ -154,35 +162,42 @@
   [scale-data]
   (let [meta* (:meta scale-data)
         factors (or (:cps/factors meta*) [])]
-    (format "CPS set %s · [%s] · period %s · %d notes"
-            (:cps/size meta*)
-            (str/join ", " factors)
-            (:period meta*)
-            (count (:scale scale-data)))))
+    (tr :editor.summary.cps
+        {:size (:cps/size meta*)
+         :factors (str/join ", " factors)
+         :period (:period meta*)
+         :count (count (:scale scale-data))})))
 
 (defn scale-archive-summary
   [scale-data]
   (let [meta* (:meta scale-data)
         filename (or (get meta* :scale-archive/filename) "")
         rotation (or (get meta* :scale-archive/rotation) 0)]
-    (format "Scale Archive %s · %d notes%s"
-            filename
-            (count (:scale scale-data))
-            (if (pos? rotation)
-              (str " · rotation " rotation)
-              ""))))
+    (if (pos? rotation)
+      (tr :editor.summary.scale-archive-rotation
+          {:filename filename
+           :count (count (:scale scale-data))
+           :rotation rotation})
+      (tr :editor.summary.scale-archive
+          {:filename filename
+           :count (count (:scale scale-data))}))))
 
 (defn export-description
   [state scale-data]
   (let [summary (selected-summary (:selected state))
         added (transform/added-note-ratios scale-data)]
-    (cond-> summary
-      (seq added)
-      (str "\nAdded notes: " (str/join ", " (map ratio-display added))))))
+    (if (seq added)
+      (tr :editor.export-description.with-added
+          {:summary summary
+           :notes (str/join ", " (map ratio-display added))})
+      summary)))
 
 (defn scale-count-label
   [count]
-  (str count " scale" (when (not= 1 count) "s")))
+  (tr (if (= 1 count)
+        :editor.summary.scale-count.one
+        :editor.summary.scale-count.many)
+      {:count count}))
 
 (defn generator-state
   [state tab-ui generator-key]

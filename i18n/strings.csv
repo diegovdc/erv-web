@@ -228,3 +228,84 @@ editor.library.save-session.title,Save session to library,Guardar sesión en la 
 editor.library.session-name,Session name,Nombre de la sesión
 editor.library.session-tabs,{count} tabs,{count} pestañas
 editor.library.session-empty,No saved sessions yet.,Aún no hay sesiones guardadas.
+editor.transform.mos,MOS transformation,Transformación MOS
+editor.transform.mos.description,"Pick degrees from MOS, SubMOS, or Marwa patterns.","Elige grados de patrones MOS, SubMOS o Marwa."
+editor.transform.add-notes,Add notes,Añadir notas
+editor.transform.add-notes.description,"Add ratios, floats, or cents values to the scale.","Añade razones, valores decimales o cents a la escala."
+editor.transform.select-degrees,Select degrees,Seleccionar grados
+editor.transform.select-degrees.description,Keep only the listed degrees.,Conserva solo los grados indicados.
+editor.transform.remove-degrees,Remove degrees,Eliminar grados
+editor.transform.remove-degrees.description,Remove the listed degrees.,Elimina los grados indicados.
+editor.transform.invert-scale,Invert scale,Invertir escala
+editor.transform.invert-scale.description,Reflect each note by its reciprocal within the period.,Refleja cada nota por su recíproco dentro del periodo.
+editor.transform.normalize-scale,Normalize scale,Normalizar escala
+editor.transform.normalize-scale.description,Choose a note to become 1/1.,Elige una nota para convertirla en 1/1.
+editor.transform.default,Transformation,Transformación
+editor.summary.mos,MOS {period}/{generator} · {count} notes · [{pattern}],MOS {period}/{generator} · {count} notas · [{pattern}]
+editor.step-summary.workflow,{workflow} [{pattern}] → degrees [{degrees}],{workflow} [{pattern}] → grados [{degrees}]
+editor.step-summary.no-pattern,No pattern selected.,No se ha seleccionado ningún patrón.
+editor.step-summary.add-notes,Add notes: {notes},Añadir notas: {notes}
+editor.step-summary.no-notes,No notes entered.,No se han introducido notas.
+editor.step-summary.select-degrees,Select degrees: {degrees},Seleccionar grados: {degrees}
+editor.step-summary.remove-degrees,Remove degrees: {degrees},Eliminar grados: {degrees}
+editor.step-summary.no-degrees,No degrees selected.,No se han seleccionado grados.
+editor.step-summary.invert,Reflect notes by reciprocals within the period.,Refleja las notas por sus recíprocos dentro del periodo.
+editor.step-summary.normalize-custom,Normalize to custom {value},Normalizar a personalizado {value}
+editor.step-summary.normalize-custom-missing,Enter a custom ratio or cents value.,Introduce una razón o un valor en cents personalizado.
+editor.step-summary.normalize-degree,Normalize to degree {degree} · {ratio},Normalizar al grado {degree} · {ratio}
+editor.step-summary.normalize-missing,Select a note to normalize.,Selecciona una nota para normalizar.
+editor.step-summary.none,No transformation selected.,No se ha seleccionado ninguna transformación.
+editor.step-summary.header-pending,{summary} · pending changes,{summary} · cambios pendientes
+editor.summary.pattern-label,{index} · [{pattern}] · {count} notes,{index} · [{pattern}] · {count} notas
+editor.summary.cps,CPS set {size} · [{factors}] · period {period} · {count} notes,Conjunto CPS {size} · [{factors}] · periodo {period} · {count} notas
+editor.summary.scale-archive,Scale Archive {filename} · {count} notes,Archivo de escalas {filename} · {count} notas
+editor.summary.scale-archive-rotation,Scale Archive {filename} · {count} notes · rotation {rotation},Archivo de escalas {filename} · {count} notas · rotación {rotation}
+editor.export-description.with-added,"{summary}
+Added notes: {notes}","{summary}
+Notas añadidas: {notes}"
+editor.summary.scale-count.one,{count} scale,{count} escala
+editor.summary.scale-count.many,{count} scales,{count} escalas
+editor.steps.workflow,Workflow,Flujo de trabajo
+editor.steps.mos-pattern,MOS pattern,Patrón MOS
+editor.steps.parent-mos,Parent MOS,MOS padre
+editor.steps.no-mos-patterns,No MOS patterns. Check the generator.,No hay patrones MOS. Revisa el generador.
+editor.steps.select-mos-pattern,Select a MOS pattern,Selecciona un patrón MOS
+editor.steps.submos-type,SubMOS type,Tipo de SubMOS
+editor.steps.secondary-mos,Secondary MOS,MOS secundario
+editor.steps.traverse-mos,Traverse MOS,MOS transversal
+editor.steps.choose-parent-mos,Choose a parent MOS and generator to search SubMOS.,Elige un MOS padre y un generador para buscar SubMOS.
+editor.steps.select-submos,Select a subMOS,Selecciona un SubMOS
+editor.steps.submos-option,{count} notes · [{pattern}],{count} notas · [{pattern}]
+editor.steps.generator-sequence,Generator sequence,Secuencia de generadores
+editor.steps.no-generator-sequences,No generator sequences,No hay secuencias de generadores
+editor.steps.select-generator-sequence,Select a generator sequence,Selecciona una secuencia de generadores
+editor.steps.permutation-label,Permutation,Permutación
+editor.steps.select-generator-sequence-first,Select a generator sequence first,Selecciona primero una secuencia de generadores
+editor.steps.select-permutation,Select a permutation,Selecciona una permutación
+editor.steps.original,Original · [{pattern}],Original · [{pattern}]
+editor.steps.permutation,Permutation {index} · [{pattern}],Permutación {index} · [{pattern}]
+editor.steps.remove-unisons,Remove unisons,Eliminar unísonos
+editor.steps.period-help,scale size from the previous step,tamaño de la escala del paso anterior
+editor.steps.rotate-scale,Rotate scale,Rotar escala
+editor.steps.rotate-degrees,Rotate degrees,Rotar grados
+editor.steps.rotate-degrees-title,Cyclically rotate the selected degree pattern before applying it,Gira cíclicamente el patrón de grados seleccionado antes de aplicarlo
+editor.steps.notes,Notes,Notas
+editor.steps.notes-help,"One or more notes separated by commas, spaces, or newlines. Use ratios/floats or cents like 700c.","Una o más notas separadas por comas, espacios o saltos de línea. Usa razones, decimales o cents como 700c."
+editor.steps.degrees,Degrees,Grados
+editor.steps.note-to-normalize,Note to normalize,Nota a normalizar
+editor.steps.select-note,Select a note,Selecciona una nota
+editor.steps.custom-ratio,Custom ratio or cents,Razón o cents personalizados
+editor.steps.degrees-to-keep,"Degree numbers to keep, separated by commas or spaces.","Números de grado a conservar, separados por comas o espacios."
+editor.steps.degrees-to-remove,"Degree numbers to remove, separated by commas or spaces.","Números de grado a eliminar, separados por comas o espacios."
+editor.steps.reflect-notes,Reflects each note by its reciprocal within the scale period.,Refleja cada nota por su recíproco dentro del periodo de la escala.
+editor.steps.remove-title,Remove this transformation,Quitar esta transformación
+editor.steps.transformation-type,Transformation type,Tipo de transformación
+editor.steps.transform,Transform,Transformar
+editor.steps.summary,Summary,Resumen
+editor.steps.add-step-title,Add a transformation step,Añadir un paso de transformación
+editor.steps.apply-current-first,Apply the current step before adding another.,Aplica el paso actual antes de añadir otro.
+editor.steps.generate-first,Generate a scale first.,Genera primero una escala.
+editor.steps.add-step,+ Add new step,+ Añadir nuevo paso
+editor.steps.add-step-heading,Add transformation step,Añadir paso de transformación
+editor.steps.add-step-help,Choose the type of transformation to add.,Elige el tipo de transformación que quieres añadir.
+editor.action.remove,Remove,Quitar
