@@ -79,6 +79,8 @@
          :trainer-timer nil
          :drone-token 0}))
 
+(defonce url-restore-token (atom 0))
+
 (defonce held-midi-notes (atom #{}))
 (defonce fullscreen-key-handler (atom nil))
 
@@ -1119,10 +1121,45 @@
                   name))
               (get-in @state [:library :entries]))))))
 
-(defn- restore-tuning-from-url!
+(defn- library-entry-by-name
+  [name]
+  (some (fn [entry]
+          (when (= name (:name entry))
+            entry))
+        (get-in @state [:library :entries])))
+
+(defn- restore-library-entry!
+  [entry root-midi]
+  (let [scale-data (tuning/library-scale-data entry)]
+    (if (and scale-data
+             (tuning/library-entry-rational? entry)
+             (tuning/rational-scale? scale-data))
+      (apply-tuning! scale-data
+                     :library
+                     (:name entry)
+                     (:description entry)
+                     (:name entry)
+                     {:root-midi root-midi
+                      :sync-url? false})
+      (do
+        (swap! state assoc :tuning-error
+               (tr :harmonic-experience.tuning.rational-only))
+        false))))
+
+(defn- restore-library-by-name!
+  [restored]
+  (if-let [entry (library-entry-by-name (:library-name restored))]
+    (restore-library-entry! entry (:root-midi restored))
+    (do
+      (swap! state assoc :tuning-error
+             (tr :harmonic-experience.tuning.url-invalid))
+      false)))
+
+(defn- restore-scale-data-tuning!
   [restored]
   (let [source (:source restored)
-        library-name (matching-library-name restored)
+        library-name (when (= source :library)
+                       (matching-library-name restored))
         opts (cond-> {:root-midi (:root-midi restored)
                       :sync-url? false}
                (= source :custom)
@@ -1138,6 +1175,59 @@
         (scale-archive/sync-mini-selection! (:scale-data @state)))
       true)))
 
+(defn- restore-archive-by-id!
+  [restored restore-token original-url-token]
+  (-> (scale-archive/restore-scale-by-id! (:archive-id restored)
+                                           (:archive-rotation restored))
+      (.then
+       (fn [scale-data]
+         (when (and (= restore-token @url-restore-token)
+                    (= original-url-token (share/read-tuning-token)))
+           (if (and scale-data
+                    (tuning/rational-scale? scale-data))
+             (if (apply-tuning! scale-data
+                                :archive
+                                (get-in scale-data
+                                        [:meta :scale-archive/filename])
+                                (get-in scale-data
+                                        [:meta :scale-archive/description])
+                                nil
+                                {:root-midi (:root-midi restored)
+                                 :sync-url? false})
+               (do
+                 (scale-archive/sync-mini-selection! (:scale-data @state))
+                 (sync-tuning-url!))
+               (do
+                 (swap! state assoc :tuning-error
+                        (tr :harmonic-experience.tuning.url-invalid))
+                 (sync-tuning-url!)))
+             (do
+               (swap! state assoc :tuning-error
+                      (tr :harmonic-experience.tuning.url-invalid))
+               (sync-tuning-url!))))))
+      (.catch
+       (fn [_]
+         (when (and (= restore-token @url-restore-token)
+                    (= original-url-token (share/read-tuning-token)))
+           (swap! state assoc :tuning-error
+                  (tr :harmonic-experience.tuning.url-invalid))
+           (sync-tuning-url!))))))
+
+(defn- restore-tuning-from-url!
+  [restored restore-token original-url-token]
+  (let [source (:source restored)]
+    (cond
+      (and (= source :archive) (nil? (:scale-data restored)))
+      (do
+        (restore-archive-by-id! restored restore-token original-url-token)
+        :pending)
+
+      (and (= source :library) (nil? (:scale-data restored)))
+      (restore-library-by-name! restored)
+
+      :else
+      (restore-scale-data-tuning! restored))))
+
 (defn- mount!
   []
   (stop-everything!)
@@ -1146,12 +1236,20 @@
          :lattice-fullscreen? false
          :tuning-error nil)
   (load-library!)
-  (when-let [token (share/read-tuning-token)]
-    (if-let [restored (share/decode-tuning-token token)]
-      (restore-tuning-from-url! restored)
-      (swap! state assoc :tuning-error
-             (tr :harmonic-experience.tuning.url-invalid))))
-  (sync-tuning-url!)
+  (let [restore-token (swap! url-restore-token inc)
+        token (share/read-tuning-token)
+        restored (when token (share/decode-tuning-token token))
+        result (cond
+                 (nil? token) :none
+                 (nil? restored)
+                 (do
+                   (swap! state assoc :tuning-error
+                          (tr :harmonic-experience.tuning.url-invalid))
+                   :invalid)
+                 :else
+                 (restore-tuning-from-url! restored restore-token token))]
+    (when (not= :pending result)
+      (sync-tuning-url!)))
   (audio/set-master-volume! (:master-volume @state))
   (midi/set-note-handler-override!
    {:note-on midi-note-on!
@@ -1159,6 +1257,7 @@
 
 (defn- unmount!
   []
+  (swap! url-restore-token inc)
   (midi/clear-note-handler-override!)
   (stop-everything!)
   (swap! state assoc :audio-error nil :lattice-fullscreen? false))

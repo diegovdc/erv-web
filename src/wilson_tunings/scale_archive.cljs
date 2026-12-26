@@ -339,6 +339,39 @@
           (swap! scale-promises assoc id promise)
           promise)))))
 
+(defn restore-scale-by-id!
+  "Fetch an archive scale by id and return it as scale data, applying rotation.
+
+  Resolves to nil when the scale cannot be fetched or parsed."
+  ([id] (restore-scale-by-id! id 0))
+  ([id rotation]
+   (if (or (not (string? id)) (str/blank? id))
+     (js/Promise.resolve nil)
+     (-> (ensure-scale! {:id id :filename id})
+         (.then
+          (fn [parsed]
+            (when parsed
+              (let [file-meta (:meta parsed)
+                    base-scale (:scale parsed)
+                    note-count (count base-scale)
+                    rotation* (if (pos? note-count)
+                                (mod (int (or rotation 0)) note-count)
+                                0)
+                    rotated (if (zero? rotation*)
+                              base-scale
+                              (scale-utils/rotate-scale rotation* base-scale))
+                    rational? (every? #(exact/exact? (:bounded-ratio %))
+                                      rotated)
+                    entry {:id id
+                           :scale (:scale file-meta)
+                           :size (or (:size file-meta) note-count)
+                           :filename (or (:filename file-meta) id)
+                           :description (:description file-meta)
+                           :rational? rational?}]
+                (assoc-in (archive-scale-data entry rotated file-meta)
+                          [:meta :scale-archive/rotation]
+                          rotation*)))))))))
+
 (defn- filtered-entries
   []
   (filter-entries (or @archive-directory []) @filters))

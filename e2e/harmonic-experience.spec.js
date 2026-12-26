@@ -1,5 +1,6 @@
 const { test, expect } = require('./fixtures');
 const { openEditor, useCustomRatios } = require('./helpers');
+const lz = require('lz-string');
 
 test('renders the Harmonic Experience tool with a black lattice', async ({ page }) => {
   await page.goto('/harmonic-experience');
@@ -99,6 +100,8 @@ test('persists only the applied tuning in the URL', async ({ page }) => {
 
   await expect.poll(() => new URL(page.url()).searchParams.get('tuning'))
     .not.toBe(initialToken);
+  expect(new URL(page.url()).searchParams.get('tuning').length)
+    .toBeLessThan(200);
   const tuningUrl = page.url();
 
   await page.getByTestId('harmonic-drone-add').click();
@@ -124,6 +127,20 @@ test('persists only the applied tuning in the URL', async ({ page }) => {
 
 test('rejects an invalid tuning URL', async ({ page }) => {
   await page.goto('/harmonic-experience?tuning=not-a-tuning-token');
+  await page.waitForSelector('#harmonic-experience-lattice canvas');
+  await expect(page.getByTestId('harmonic-tuning-error'))
+    .toContainText('invalid or not rational');
+  await expect(page.getByTestId('harmonic-tuning-summary'))
+    .toHaveText('Current tuning: Custom scale · 7 notes');
+});
+
+test('rejects an archive URL whose scale cannot be loaded', async ({ page }) => {
+  const token = lz.compressToEncodedURIComponent(
+    '{:v 2 :source :archive :id "missing" :rotation 0 :root-midi 60}',
+  );
+  await page.goto(
+    `/harmonic-experience?tuning=${encodeURIComponent(token)}`,
+  );
   await page.waitForSelector('#harmonic-experience-lattice canvas');
   await expect(page.getByTestId('harmonic-tuning-error'))
     .toContainText('invalid or not rational');
@@ -223,12 +240,21 @@ test('loads a scale from the Scale Archive', async ({ page }) => {
 
   await expect.poll(() => new URL(page.url()).searchParams.get('tuning'))
     .not.toBe(initialToken);
+  const selectedToken = new URL(page.url()).searchParams.get('tuning');
+  await mini.getByTestId('scale-archive-mini-rotation').fill('3');
+  await expect.poll(() => new URL(page.url()).searchParams.get('tuning'))
+    .not.toBe(selectedToken);
+  expect(new URL(page.url()).searchParams.get('tuning').length)
+    .toBeLessThan(250);
+
   await page.goto(page.url());
   await page.waitForSelector('#harmonic-experience-lattice canvas');
   await expect(page.getByTestId('harmonic-tuning-summary'))
     .toHaveText('Current tuning: fokker_12.scl · 12 notes');
   await expect(page.getByTestId('harmonic-source-archive'))
     .toHaveAttribute('aria-selected', 'true');
+  await expect(mini.getByTestId('scale-archive-mini-rotation'))
+    .toHaveValue('3');
 });
 
 test('loads a scale from the user library', async ({ page }) => {
