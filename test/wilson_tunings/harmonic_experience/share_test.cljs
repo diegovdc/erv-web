@@ -20,75 +20,71 @@
   (mapv #(select-keys % [:bounded-ratio :bounding-period])
         (:scale scale-data)))
 
-(deftest tuning-token-roundtrip-test
-  (let [state (assoc (base-state) :root-midi 69)
-        payload (share/tuning-payload state)
-        decoded (share/decode-tuning-token (share/encode-tuning state))]
-    (is (= #{:v :source :ratios :period :root-midi} (set (keys payload))))
+(defn- scale-labels
+  [scale-data]
+  (mapv (comp tuning/ratio-label :bounded-ratio)
+        (:scale scale-data)))
+
+(deftest custom-tuning-url-roundtrip-test
+  (let [state (-> (base-state)
+                  (assoc :root-midi 69)
+                  (assoc-in [:custom :period] "3"))
+        params (share/tuning-params state)
+        decoded (share/decode-tuning-url params)]
+    (is (= {:tuning "1, 9/8, 5/4, 4/3, 3/2, 5/3, 15/8"
+            :mode 0}
+           params))
+    (is (not (contains? params :root-midi)))
     (is (some? decoded))
     (is (= :custom (:source decoded)))
-    (is (= 69 (:root-midi decoded)))
     (is (= 7 (tuning/scale-size (:scale-data decoded))))
     (is (tuning/rational-scale? (:scale-data decoded)))
-    (is (= (tuning/scale-period (:scale-data state))
-           (tuning/scale-period (:scale-data decoded))))
     (is (= "1, 9/8, 5/4, 4/3, 3/2, 5/3, 15/8"
            (:custom-ratios decoded)))
     (is (= "2" (:custom-period decoded)))
-    (is (nil? (:tuning-name decoded)))))
+    (is (not (contains? decoded :root-midi)))))
 
-(deftest custom-ratio-token-roundtrips-reduced-ratios-test
-  (let [{:keys [scale-data]} (tuning/generate-custom "1, 3/2, 9/4" "2")
-        state (assoc (base-state) :scale-data scale-data)
-        decoded (share/decode-tuning-token (share/encode-tuning state))]
+(deftest custom-mode-rotates-ratios-test
+  (let [params {:tuning "1, 5/4, 3/2"
+                :mode "1"}
+        decoded (share/decode-tuning-url params)]
     (is (some? decoded))
-    (is (= (:scale scale-data) (:scale (:scale-data decoded))))
-    (is (= (tuning/scale-period scale-data)
-           (tuning/scale-period (:scale-data decoded))))))
+    (is (= ["1" "6/5" "8/5"]
+           (scale-labels (:scale-data decoded))))
+    (is (= "1, 6/5, 8/5" (:custom-ratios decoded)))
+    (is (= "2" (:custom-period decoded)))))
 
-(deftest tuning-payload-only-contains-tuning-test
+(deftest library-tuning-url-uses-ratios-test
   (let [state (-> (base-state)
-                  (assoc :source :archive
-                         :drone {:pitches []}
-                         :trainer {:degrees #{}}
-                         :master-volume 0.2))
-        payload (share/tuning-payload state)]
-    (is (= :custom (:source payload)))
-    (is (= #{:v :source :ratios :period :root-midi} (set (keys payload))))
-    (is (not (contains? payload :scale)))))
+                  (assoc :applied-source :library
+                         :tuning-name "HX Library Scale"
+                         :library {:selected-name "HX Library Scale"}))
+        params (share/tuning-params state)
+        decoded (share/decode-tuning-url params)]
+    (is (= {:tuning "1, 9/8, 5/4, 4/3, 3/2, 5/3, 15/8"
+            :mode 0}
+           params))
+    (is (not (contains? params :name)))
+    (is (= :custom (:source decoded)))
+    (is (not (contains? decoded :library-name)))))
 
-(deftest archive-and-library-payloads-use-references-test
-  (let [archive-state (-> (base-state)
-                          (assoc :applied-source :archive)
-                          (assoc-in [:scale-data :meta :scale-archive/id] "abc")
-                          (assoc-in [:scale-data :meta :scale-archive/filename]
-                                    "fokker_12.scl")
-                          (assoc-in [:scale-data :meta :scale-archive/rotation] 3))
-        archive-payload (share/tuning-payload archive-state)
-        archive-decoded (share/decode-tuning-token
-                         (share/encode-tuning archive-state))
-        library-state (-> (base-state)
-                          (assoc :applied-source :library
-                                 :library {:selected-name "My Library"}))
-        library-payload (share/tuning-payload library-state)
-        library-decoded (share/decode-tuning-token
-                         (share/encode-tuning library-state))]
-    (is (= #{:v :source :id :rotation :root-midi}
-           (set (keys archive-payload))))
-    (is (= "abc" (:id archive-payload)))
-    (is (= 3 (:rotation archive-payload)))
+(deftest archive-tuning-url-uses-filename-and-mode-test
+  (let [state (-> (base-state)
+                  (assoc :applied-source :archive
+                         :root-midi 69)
+                  (assoc-in [:scale-data :meta :scale-archive/id] "abc")
+                  (assoc-in [:scale-data :meta :scale-archive/filename]
+                            "fokker_12.scl")
+                  (assoc-in [:scale-data :meta :scale-archive/rotation] 3))
+        params (share/tuning-params state)
+        decoded (share/decode-tuning-url params)]
+    (is (= {:tuning "fokker_12.scl"
+            :mode 3}
+           params))
     (is (= {:source :archive
-            :root-midi 60
-            :archive-id "abc"
+            :archive-filename "fokker_12.scl"
             :archive-rotation 3}
-           archive-decoded))
-    (is (= #{:v :source :name :root-midi}
-           (set (keys library-payload))))
-    (is (= "My Library" (:name library-payload)))
-    (is (= {:source :library
-            :root-midi 60
-            :library-name "My Library"}
-           library-decoded))))
+           decoded))))
 
 (deftest legacy-full-token-still-decodes-test
   (let [scale-data (tuning/default-scale-data)
@@ -99,8 +95,8 @@
                         :source :custom
                         :name "Legacy Name"
                         :description "Legacy description"}
-        decoded (share/decode-tuning-token
-                 (session/encode-data legacy-payload))]
+        decoded (share/decode-tuning-url
+                 {:tuning (session/encode-data legacy-payload)})]
     (is (some? decoded))
     (is (= :custom (:source decoded)))
     (is (= 69 (:root-midi decoded)))
@@ -121,8 +117,8 @@
                         :archive-meta {:scale-archive/id "abc"
                                        :scale-archive/filename "fokker_12.scl"
                                        :scale-archive/rotation 3}}
-        decoded (share/decode-tuning-token
-                 (session/encode-data legacy-payload))]
+        decoded (share/decode-tuning-url
+                 {:tuning (session/encode-data legacy-payload)})]
     (is (some? decoded))
     (is (= "abc" (get-in decoded
                         [:scale-data :meta :scale-archive/id])))
@@ -131,14 +127,10 @@
     (is (= 3 (get-in decoded
                     [:scale-data :meta :scale-archive/rotation])))))
 
-(deftest compact-token-requires-source-reference-test
-  (doseq [payload [{:v 2 :source :archive :root-midi 60}
-                   {:v 2 :source :archive :id "" :root-midi 60}
-                   {:v 2 :source :library :name "" :root-midi 60}
-                   {:v 2 :source :custom :ratios "" :period "2" :root-midi 60}
-                   {:v 2 :source :custom :ratios "1, 3/2" :period "2"
-                    :root-midi 128}]]
-    (is (nil? (share/decode-tuning-token (session/encode-data payload))))))
+(deftest invalid-simple-tuning-url-is-rejected-test
+  (doseq [params [{:tuning "1, 3/2" :mode "not-a-number"}
+                  {:tuning "" :mode "0"}]]
+    (is (nil? (share/decode-tuning-url params)))))
 
 (deftest non-rational-legacy-tuning-token-is-rejected-test
   (let [payload {:version 1

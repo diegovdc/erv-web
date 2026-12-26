@@ -1,6 +1,5 @@
 const { test, expect } = require('./fixtures');
 const { openEditor, useCustomRatios } = require('./helpers');
-const lz = require('lz-string');
 
 test('renders the Harmonic Experience tool with a black lattice', async ({ page }) => {
   await page.goto('/harmonic-experience');
@@ -87,22 +86,27 @@ test('persists only the applied tuning in the URL', async ({ page }) => {
   await page.waitForSelector('#harmonic-experience-lattice canvas');
   await expect.poll(() => new URL(page.url()).searchParams.get('tuning'))
     .not.toBeNull();
-  const initialToken = new URL(page.url()).searchParams.get('tuning');
+  const initialTuning = new URL(page.url()).searchParams.get('tuning');
+  expect(new URL(page.url()).searchParams.get('mode')).toBe('0');
 
   await page.getByTestId('harmonic-custom-ratios').fill('1, 5/4, 3/2');
   await page.getByTestId('harmonic-custom-period').fill('2');
   await page.getByTestId('harmonic-custom-apply').click();
   await expect(page.getByTestId('harmonic-tuning-summary'))
     .toHaveText('Current tuning: Custom scale · 3 notes');
+  await expect.poll(() => new URL(page.url()).searchParams.get('tuning'))
+    .not.toBe(initialTuning);
+  await expect.poll(() => new URL(page.url()).searchParams.get('tuning'))
+    .toBe('1, 5/4, 3/2');
+  const tuningUrl = page.url();
+  expect(tuningUrl).toContain('?tuning=1,%205/4,%203/2&mode=0');
+  expect(new URL(tuningUrl).searchParams.has('root-midi')).toBe(false);
+  expect(new URL(tuningUrl).searchParams.has('period')).toBe(false);
+
   await page.getByTestId('harmonic-reference-note').fill('69');
   await expect(page.getByTestId('harmonic-reference-frequency'))
     .toHaveText('1/1 = 440.00 Hz');
-
-  await expect.poll(() => new URL(page.url()).searchParams.get('tuning'))
-    .not.toBe(initialToken);
-  expect(new URL(page.url()).searchParams.get('tuning').length)
-    .toBeLessThan(200);
-  const tuningUrl = page.url();
+  await expect(page).toHaveURL(tuningUrl);
 
   await page.getByTestId('harmonic-drone-add').click();
   await page.getByTestId('harmonic-drone-octave-up-1').click();
@@ -117,16 +121,32 @@ test('persists only the applied tuning in the URL', async ({ page }) => {
   await expect(page.getByTestId('harmonic-custom-ratios'))
     .toHaveValue('1, 5/4, 3/2');
   await expect(page.getByTestId('harmonic-custom-period')).toHaveValue('2');
-  await expect(page.getByTestId('harmonic-reference-note')).toHaveValue('69');
+  await expect(page.getByTestId('harmonic-reference-note')).toHaveValue('60');
   await expect(page.getByTestId('harmonic-reference-frequency'))
-    .toHaveText('1/1 = 440.00 Hz');
+    .toHaveText('1/1 = 261.63 Hz');
   await expect(page.getByTestId('harmonic-drone-pitch-2')).toHaveCount(0);
   await expect(page.getByTestId('harmonic-trainer-timbre'))
     .toHaveValue('tuning-monitor');
 });
 
+test('rotates shared custom scales by mode', async ({ page }) => {
+  await page.goto(
+    '/harmonic-experience?tuning=1,%205/4,%203/2&mode=1',
+  );
+  await page.waitForSelector('#harmonic-experience-lattice canvas');
+  await expect(page.getByTestId('harmonic-tuning-summary'))
+    .toHaveText('Current tuning: Custom scale · 3 notes');
+  await expect(page.getByTestId('harmonic-custom-ratios'))
+    .toHaveValue('1, 6/5, 8/5');
+  await expect(page.getByTestId('harmonic-custom-period')).toHaveValue('2');
+  await expect.poll(() => new URL(page.url()).searchParams.get('tuning'))
+    .toBe('1, 6/5, 8/5');
+  await expect.poll(() => new URL(page.url()).searchParams.get('mode'))
+    .toBe('0');
+});
+
 test('rejects an invalid tuning URL', async ({ page }) => {
-  await page.goto('/harmonic-experience?tuning=not-a-tuning-token');
+  await page.goto('/harmonic-experience?tuning=1,%205/4,%203/2&mode=oops');
   await page.waitForSelector('#harmonic-experience-lattice canvas');
   await expect(page.getByTestId('harmonic-tuning-error'))
     .toContainText('invalid or not rational');
@@ -135,12 +155,7 @@ test('rejects an invalid tuning URL', async ({ page }) => {
 });
 
 test('rejects an archive URL whose scale cannot be loaded', async ({ page }) => {
-  const token = lz.compressToEncodedURIComponent(
-    '{:v 2 :source :archive :id "missing" :rotation 0 :root-midi 60}',
-  );
-  await page.goto(
-    `/harmonic-experience?tuning=${encodeURIComponent(token)}`,
-  );
+  await page.goto('/harmonic-experience?tuning=missing.scl&mode=0');
   await page.waitForSelector('#harmonic-experience-lattice canvas');
   await expect(page.getByTestId('harmonic-tuning-error'))
     .toContainText('invalid or not rational');
@@ -217,7 +232,6 @@ test('loads a scale from the Scale Archive', async ({ page }) => {
   await expect.poll(() => new URL(page.url()).searchParams.get('tuning'))
     .not.toBeNull();
   await page.getByTestId('harmonic-source-archive').click();
-  const initialToken = new URL(page.url()).searchParams.get('tuning');
 
   const mini = page.getByTestId('scale-archive-mini');
   await expect(mini.getByRole('combobox', { name: 'Rational?' }))
@@ -239,13 +253,14 @@ test('loads a scale from the Scale Archive', async ({ page }) => {
     .toHaveCount(0);
 
   await expect.poll(() => new URL(page.url()).searchParams.get('tuning'))
-    .not.toBe(initialToken);
-  const selectedToken = new URL(page.url()).searchParams.get('tuning');
+    .toBe('fokker_12.scl');
+  await expect.poll(() => new URL(page.url()).searchParams.get('mode'))
+    .toBe('0');
   await mini.getByTestId('scale-archive-mini-rotation').fill('3');
+  await expect.poll(() => new URL(page.url()).searchParams.get('mode'))
+    .toBe('3');
   await expect.poll(() => new URL(page.url()).searchParams.get('tuning'))
-    .not.toBe(selectedToken);
-  expect(new URL(page.url()).searchParams.get('tuning').length)
-    .toBeLessThan(250);
+    .toBe('fokker_12.scl');
 
   await page.goto(page.url());
   await page.waitForSelector('#harmonic-experience-lattice canvas');
@@ -272,7 +287,7 @@ test('loads a scale from the user library', async ({ page }) => {
   await page.goto('/harmonic-experience');
   await expect.poll(() => new URL(page.url()).searchParams.get('tuning'))
     .not.toBeNull();
-  const initialToken = new URL(page.url()).searchParams.get('tuning');
+  const initialTuning = new URL(page.url()).searchParams.get('tuning');
   await page.getByTestId('harmonic-source-library').click();
   await expect(page.getByTestId('harmonic-library-count'))
     .toHaveText('1 matching scale');
@@ -287,13 +302,21 @@ test('loads a scale from the user library', async ({ page }) => {
   await expect(page.locator('#harmonic-experience-lattice canvas')).toBeVisible();
 
   await expect.poll(() => new URL(page.url()).searchParams.get('tuning'))
-    .not.toBe(initialToken);
+    .not.toBe(initialTuning);
+  await expect.poll(() => new URL(page.url()).searchParams.get('tuning'))
+    .toBe('1, 5/4, 3/2');
+  await expect.poll(() => new URL(page.url()).searchParams.get('mode'))
+    .toBe('0');
   await page.goto(page.url());
   await page.waitForSelector('#harmonic-experience-lattice canvas');
-  await expect(page.getByTestId('harmonic-tuning-summary'))
-    .toHaveText('Current tuning: HX Library Scale · 3 notes');
   await expect(page.getByTestId('harmonic-source-library'))
+    .toHaveAttribute('aria-selected', 'false');
+  await expect(page.getByTestId('harmonic-source-custom'))
     .toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('harmonic-tuning-summary'))
+    .toHaveText('Current tuning: Custom scale · 3 notes');
+  await expect(page.getByTestId('harmonic-custom-ratios'))
+    .toHaveValue('1, 5/4, 3/2');
 });
 
 test('does not list non-rational scales from the user library', async ({

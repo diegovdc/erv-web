@@ -29,8 +29,8 @@
    :rational :any})
 
 (defonce archive-directory (r/atom nil))
-(defonce directory-loading? (r/atom false))
 (defonce directory-error (r/atom nil))
+(defonce directory-promise (atom nil))
 (defonce filters (r/atom default-filters))
 (defonce page (r/atom 0))
 (defonce scale-cache (r/atom {}))
@@ -372,6 +372,25 @@
                           [:meta :scale-archive/rotation]
                           rotation*)))))))))
 
+(declare ensure-directory!)
+
+(defn restore-scale-by-filename!
+  "Fetch an archive scale by its filename and return it with rotation applied.
+
+  Resolves to nil when the filename is unknown or the scale cannot be loaded."
+  ([filename] (restore-scale-by-filename! filename 0))
+  ([filename rotation]
+   (if (or (not (string? filename)) (str/blank? filename))
+     (js/Promise.resolve nil)
+     (-> (ensure-directory!)
+         (.then
+          (fn [entries]
+            (when-let [entry (some (fn [entry]
+                                     (when (= filename (:filename entry))
+                                       entry))
+                                   entries)]
+              (restore-scale-by-id! (:id entry) rotation))))))))
+
 (defn- filtered-entries
   []
   (filter-entries (or @archive-directory []) @filters))
@@ -387,28 +406,40 @@
   []
   (when @archive-directory
     (load-page-scales!))
-  (when (and (nil? @archive-directory)
-             (not @directory-loading?))
-    (reset! directory-error nil)
-    (reset! directory-loading? true)
-    (-> (js/fetch (:directory-url current-database))
-        (.then (fn [response]
-                 (if (.-ok response)
-                   (.text response)
-                   (throw (js/Error.
-                           (tr :scale-archive.error.directory))))))
-        (.then (fn [text]
-                 (let [entries (->> (edn/read-string text)
-                                    (filter valid-entry?)
-                                    vec)]
-                   (reset! archive-directory entries)
-                   (reset! directory-loading? false)
-                   (load-page-scales!))))
-        (.catch (fn [error]
-                  (reset! directory-loading? false)
-                  (reset! directory-error
-                          (or (.-message error)
-                              (tr :scale-archive.error.directory))))))))
+  (cond
+    @archive-directory
+    (js/Promise.resolve @archive-directory)
+
+    @directory-promise
+    @directory-promise
+
+    :else
+    (do
+      (reset! directory-error nil)
+      (let [promise
+            (-> (js/fetch (:directory-url current-database))
+                (.then (fn [response]
+                         (if (.-ok response)
+                           (.text response)
+                           (throw (js/Error.
+                                   (tr :scale-archive.error.directory))))))
+                (.then (fn [text]
+                         (let [entries (->> (edn/read-string text)
+                                            (filter valid-entry?)
+                           vec)]
+                           (reset! archive-directory entries)
+                           (load-page-scales!)
+                           entries)))
+                (.catch (fn [error]
+                          (reset! directory-error
+                                  (or (.-message error)
+                                      (tr :scale-archive.error.directory)))
+                          nil))
+                (.then (fn [entries]
+                         (reset! directory-promise nil)
+                         entries)))]
+        (reset! directory-promise promise)
+        promise))))
 
 (defn- mini-filter-entries
   [rational-only?]

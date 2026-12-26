@@ -5,7 +5,7 @@
    [wilson-tunings.harmonic-experience.tuning :as tuning]))
 
 (def tuning-param "tuning")
-(def compact-payload-version 2)
+(def mode-param "mode")
 (def legacy-payload-version 1)
 (def valid-sources #{:archive :library :custom})
 
@@ -40,11 +40,6 @@
   [source]
   (contains? valid-sources source))
 
-(defn- valid-rotation?
-  [value]
-  (and (number? value)
-       (== value (int value))))
-
 (defn- restored-scale-data
   [{:keys [scale period source archive-meta]}]
   (let [meta* (cond-> {:period period}
@@ -52,40 +47,26 @@
                 (merge (select-keys archive-meta archive-meta-keys)))]
     (tuning/normalize-scale {:meta meta* :scale scale})))
 
-(defn tuning-payload
-  "Compact representation of the applied tuning for the URL.
+(defn tuning-params
+  "Query params for the applied tuning.
 
-  Custom scales are represented by their ratios and period, archive scales
-  by their archive ID and rotation, and library scales by their library name."
+  Archive scales use their filename and rotation. Custom and library scales
+  use their ratios; any rotation is already reflected in the ratios."
   [state]
   (let [source (:applied-source state)
         scale-data (:scale-data state)
-        root-midi (:root-midi state)]
-    (case source
-      :archive
-      {:v compact-payload-version
-       :source :archive
-       :id (get-in scale-data [:meta :scale-archive/id])
-       :rotation (or (get-in scale-data [:meta :scale-archive/rotation]) 0)
-       :root-midi root-midi}
-
-      :library
-      {:v compact-payload-version
-       :source :library
-       :name (or (get-in state [:library :selected-name])
-                 (:tuning-name state))
-       :root-midi root-midi}
-
-      :custom
-      {:v compact-payload-version
-       :source :custom
-       :ratios (ratios-text scale-data)
-       :period (period-text scale-data)
-       :root-midi root-midi})))
+        filename (get-in scale-data [:meta :scale-archive/filename])]
+    (if (and (= source :archive)
+             (string? filename)
+             (seq filename))
+      {:tuning filename
+       :mode (or (get-in scale-data [:meta :scale-archive/rotation]) 0)}
+      {:tuning (ratios-text scale-data)
+       :mode 0})))
 
 (defn encode-tuning
   [state]
-  (session/encode-data (tuning-payload state)))
+  (tuning-params state))
 
 (defn- legacy-tuning
   [payload]
@@ -107,47 +88,30 @@
            :custom-ratios (ratios-text scale-data)
            :custom-period (period-text scale-data)})))))
 
-(defn- compact-tuning
-  [{:keys [source root-midi] :as payload}]
-  (when (and (valid-source? source)
-             (valid-root-midi? root-midi))
-    (case source
-      :custom
-      (let [ratios (:ratios payload)
-            period (:period payload)]
-        (when (and (string? ratios)
-                   (seq ratios)
-                   (string? period)
-                   (seq period))
-          (let [{:keys [scale-data error]} (tuning/generate-custom ratios period)]
-            (when (and scale-data
-                       (not error)
-                       (tuning/rational-scale? scale-data))
-              {:scale-data scale-data
-               :source :custom
-               :root-midi (int root-midi)
-               :custom-ratios ratios
-               :custom-period period}))))
+(defn- parse-mode
+  [value]
+  (let [text (str value)]
+    (when (re-matches #"-?\d+" text)
+      (let [mode (js/parseInt text 10)]
+        (when-not (js/Number.isNaN mode)
+          mode)))))
 
-      :archive
-      (let [id (:id payload)
-            rotation (if (contains? payload :rotation)
-                       (:rotation payload)
-                       0)]
-        (when (and (string? id)
-                   (not (str/blank? id))
-                   (valid-rotation? rotation))
+(defn- decode-simple-tuning
+  [tuning-text mode-text]
+  (when (and (string? tuning-text) (seq tuning-text))
+    (when-let [mode (parse-mode mode-text)]
+      (let [{:keys [scale-data error]} (tuning/generate-custom tuning-text "2")]
+        (if (and scale-data
+                 (not error)
+                 (tuning/rational-scale? scale-data))
+          (let [rotated (tuning/rotate-scale mode scale-data)]
+            {:scale-data rotated
+             :source :custom
+             :custom-ratios (ratios-text rotated)
+             :custom-period "2"})
           {:source :archive
-           :root-midi (int root-midi)
-           :archive-id id
-           :archive-rotation (int rotation)}))
-
-      :library
-      (let [name (:name payload)]
-        (when (and (string? name) (not (str/blank? name)))
-          {:source :library
-           :root-midi (int root-midi)
-           :library-name name})))))
+           :archive-filename tuning-text
+           :archive-rotation mode})))))
 
 (defn decode-tuning-token
   [token]
@@ -157,36 +121,59 @@
         (cond
           (not (map? payload)) nil
           (= legacy-payload-version (:version payload)) (legacy-tuning payload)
-          (= compact-payload-version (:v payload)) (compact-tuning payload)
           :else nil))
       (catch :default _ nil))))
 
-(defn read-tuning-token
+(defn decode-tuning-url
+  [{:keys [tuning mode]}]
+  (when (and (string? tuning) (seq tuning))
+    (if (some? mode)
+      (decode-simple-tuning tuning mode)
+      (or (decode-tuning-token tuning)
+          (decode-simple-tuning tuning "0")))))
+
+(defn read-tuning-url
   []
   (when (exists? js/window)
     (try
       (let [location (.-location js/window)
-            params (js/URLSearchParams. (.-search location))]
-        (.get params tuning-param))
+            params (js/URLSearchParams. (.-search location))
+            tuning (.get params tuning-param)]
+        (when (some? tuning)
+          {:tuning tuning
+           :mode (.get params mode-param)}))
       (catch :default _ nil))))
 
+(defn- query-value
+  [value]
+  (-> (js/encodeURIComponent (str value))
+      (str/replace "%2C" ",")
+      (str/replace "%2F" "/")))
+
 (defn sync-tuning-url!
-  [token]
+  [{:keys [tuning mode]}]
   (when (exists? js/window)
     (try
       (let [location (.-location js/window)
             history (.-history js/window)
-            params (js/URLSearchParams. (.-search location))]
-        (if (seq token)
-          (.set params tuning-param token)
-          (.delete params tuning-param))
-        (let [query (.toString params)
-              target (str (.-pathname location)
-                          (when (seq query) (str "?" query))
-                          (.-hash location))
-              current (str (.-pathname location)
-                           (.-search location)
-                           (.-hash location))]
-          (when (not= target current)
-            (.replaceState history (.-state history) "" target))))
+            params (js/URLSearchParams. (.-search location))
+            _ (.delete params tuning-param)
+            _ (.delete params mode-param)
+            other (.toString params)
+            parts (cond-> []
+                    (and (string? tuning) (seq tuning))
+                    (conj (str tuning-param "=" (query-value tuning)))
+                    (some? mode)
+                    (conj (str mode-param "=" (query-value mode)))
+                    (seq other)
+                    (conj other))
+            query (str/join "&" parts)
+            target (str (.-pathname location)
+                        (when (seq query) (str "?" query))
+                        (.-hash location))
+            current (str (.-pathname location)
+                         (.-search location)
+                         (.-hash location))]
+        (when (not= target current)
+          (.replaceState history (.-state history) "" target)))
       (catch :default _ nil))))

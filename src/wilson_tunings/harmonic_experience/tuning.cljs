@@ -5,6 +5,7 @@
    [erv.utils.core :refer [interval]]
    [erv.utils.exact :as exact]
    [erv.utils.ratios :as ratios]
+   [erv.utils.scale :as scale-utils]
    [wilson-tunings.editor.model :as editor-model]
    [wilson-tunings.editor.storage :as editor-storage]
    [wilson-tunings.intervals :as intervals]
@@ -62,6 +63,18 @@
 (defn scale-size
   [scale-data]
   (count (:scale scale-data)))
+
+(defn rotate-scale
+  [mode scale-data]
+  (when scale-data
+    (let [scale* (:scale scale-data)
+          size (count scale*)
+          mode (if (pos? size)
+                 (mod (int (or mode 0)) size)
+                 0)]
+      (if (zero? mode)
+        scale-data
+        (assoc scale-data :scale (vec (scale-utils/rotate-scale mode scale*)))))))
 
 (defn degree-note
   [scale-data degree]
