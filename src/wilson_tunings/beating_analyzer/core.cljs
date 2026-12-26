@@ -8,6 +8,7 @@
    [wilson-tunings.beating-analyzer.synths :as bas]
    [wilson-tunings.intervals :as intervals]
    [wilson-tunings.modal :refer [modal]]
+   [wilson-tunings.i18n :refer [tr]]
    [wilson-tunings.themes :as themes]
    [wilson-tunings.synthesis :as wt.s]
    [wilson-tunings.utils :refer [format parse-integers]]))
@@ -248,15 +249,19 @@
         beat-hz (map :beat-freq.hz beat-freqs)
         filters @(rf/subscribe [::filters])]
     [:div
-     [:h3 "Beat Frequencies filter"]
-     [:p [:b {:style {:color "var(--color-theme-control)"}} "Note"] ": no filters are selected by default. To populate the table select something. Using \"Select All\" can slow down the page."]
+     [:h3 (tr :beating-analyzer.beat-filter.title)]
+     [:p [:b {:style {:color "var(--color-theme-control)"}}
+           (tr :beating-analyzer.note-label)]
+         ": "
+         (tr :beating-analyzer.beat-filter.note
+             {:select-all (tr :beating-analyzer.select-all)})]
      [:div {:style {:display "flex" :gap 8 :flex-wrap "wrap"}}
       [:button
        {:on-click (fn [] (update-all-filters beat-hz :beat-freqs false)) :class "ui-button"}
-       "Deselect All"]
+       (tr :beating-analyzer.deselect-all)]
       [:button
        {:on-click (fn [] (update-all-filters beat-hz :beat-freqs true)) :class "ui-button"}
-       "Select All"]]
+       (tr :beating-analyzer.select-all)]]
      [:div {:style {:display "flex" :gap 8 :flex-wrap "wrap"}}
       (map (fn [bf]
              (let [id (:beat-freq.hz bf)]
@@ -281,14 +286,14 @@
         degrees (range (count ratios))
         filters @(rf/subscribe [::filters])]
     [:div
-     [:h3 "Degrees filter"]
+     [:h3 (tr :beating-analyzer.degree-filter.title)]
      [:div {:style {:display "flex" :gap 8 :flex-wrap "wrap"}}
       [:button
        {:on-click (fn [] (update-all-filters degrees :degrees false)) :class "ui-button"}
-       "Deselect All"]
+       (tr :beating-analyzer.deselect-all)]
       [:button
        {:on-click (fn [] (update-all-filters degrees :degrees true)) :class "ui-button"}
-       "Select All"]]
+       (tr :beating-analyzer.select-all)]]
      [:div {:style {:display "flex" :gap 8 :flex-wrap "wrap"}}
       (map (fn [degree]
              [:label {:key degree
@@ -308,14 +313,14 @@
   (let [periods @(rf/subscribe [::periods])
         filters @(rf/subscribe [::filters])]
     [:div
-     [:h3 "Period filter"]
+     [:h3 (tr :beating-analyzer.period-filter.title)]
      [:div {:style {:display "flex" :gap 8 :flex-wrap "wrap"}}
       [:button
        {:on-click (fn [] (update-all-filters periods :periods false)) :class "ui-button"}
-       "Deselect All"]
+       (tr :beating-analyzer.deselect-all)]
       [:button
        {:on-click (fn [] (update-all-filters periods :periods true)) :class "ui-button"}
-       "Select All"]]
+       (tr :beating-analyzer.select-all)]]
      [:div {:style {:display "flex" :gap 8 :flex-wrap "wrap"}}
       (map (fn [period]
              [:label {:key period
@@ -334,8 +339,8 @@
   (let [beat-freqs @(rf/subscribe [::beat-freqs])
         filters @(rf/subscribe [::filters])]
     (into [:tr
-           [:th "Period"]
-           [:th "Degrees"]]
+           [:th (tr :beating-analyzer.period)]
+           [:th (tr :beating-analyzer.degrees)]]
           (keep (fn [bf]
                   (let [hz (:beat-freq.hz bf)]
                     (when-not (false? (get-in filters [:beat-freqs hz]))
@@ -364,8 +369,8 @@
  :<- [::non-empty-columns]
  :<- [::beat-freqs-active]
  (fn [[beat-freqs-by-hz columns-hz beat-freqs-active]]
-   {:period-label "Period"
-    :degrees-label "Degrees"
+   {:period-label :beating-analyzer.period
+    :degrees-label :beating-analyzer.degrees
     :hz-columns (->> columns-hz sort
                      (map (fn [hz]
                             (let [bf (beat-freqs-by-hz hz)]
@@ -379,8 +384,8 @@
          filters @(rf/subscribe [::filters])]
      (into [:tr
             {} ;; do not remove this, even if unstyled, is necessary for the column filtering to take place in the `table` component. Otherwise the vector size will differ from that of the rows.
-            [:th "Period"]
-            [:th "Degrees"]]
+            [:th (tr :beating-analyzer.period)]
+            [:th (tr :beating-analyzer.degrees)]]
            (keep (fn [bf]
                    (let [hz (:beat-freq.hz bf)]
                      (when-not (false? (get-in filters [:beat-freqs hz]))
@@ -612,8 +617,8 @@
   [thead-data]
   (into [:tr
          {} ;; do not remove this, even if unstyled, is necessary for the column filtering to take place in the `table` component. Otherwise the vector size will differ from that of the rows.
-         [:th (:period-label thead-data)]
-         [:th (:degrees-label thead-data)]]
+         [:th (tr (:period-label thead-data))]
+         [:th (tr (:degrees-label thead-data))]]
         (:hz-columns thead-data)))
 (defn make-cell
   [synths
@@ -704,12 +709,12 @@
         period @(rf/subscribe [::period])
         root-freq @(rf/subscribe [::root-freq])]
     [:div
-     [:div "Scale"]
+     [:div (tr :beating-analyzer.scale)]
      [:div [:select
             {:value ratios
              :on-change (fn [ev]
                           (rf/dispatch [::set-ratios (.. ev -target -value)])) :class "ui-select w-auto"}
-            [:option "Scale Presets"]
+            [:option (tr :beating-analyzer.scale-presets)]
             (map (fn [{:keys [ratios name]}]
                    [:option {:key name :value ratios} name])
                  preset-scales)]]
@@ -718,18 +723,18 @@
                        :on-change (fn [ev]
                                     (rf/dispatch [::set-ratios (-> ev .-target .-value)])) :class "ui-textarea w-auto"}]]
      [:div [:label
-            [:b "Partials to consider: "]
+            [:b (str (tr :beating-analyzer.partials-to-consider) ": ")]
             [:input {:type "text"
                      :defaultValue (str/join ", " partials)
                      :on-blur (fn [ev]
                                 (rf/dispatch [::set-partials (-> ev .-target .-value parse-integers)])) :class "ui-input w-auto"}]]]
-     [:div [:label "Root Frequency: " [:input {:type "number"
+     [:div [:label (str (tr :beating-analyzer.root-frequency) ": ") [:input {:type "number"
                                                :value root-freq
                                                :on-change (fn [ev]
                                                             (rf/dispatch
                                                              [::set-root-freq
                                                               (-> ev .-target .-valueAsNumber int)])) :class "ui-input w-auto"}]]]
-     [:div [:label "Period: " [:input {:type "number"
+     [:div [:label (str (tr :beating-analyzer.period) ": ") [:input {:type "number"
                                        :value period
                                        :on-change (fn [ev]
                                                     (rf/dispatch
@@ -739,7 +744,7 @@
       [:button {:on-click (fn []
                             (rf/dispatch [::init])
                             (rf/dispatch [::set-beat-data])) :class "ui-button"}
-       "Analyze Scale Beating"]]]))
+       (tr :beating-analyzer.analyze)]]]))
 
 (rf/reg-fx
  ::release-synths
@@ -825,8 +830,9 @@
         synths @(rf/subscribe [::additive-synths])
         partials @(rf/subscribe [::partials])]
     [:div
-     [:h3 "Synth Partials " [:small "Only applies when playing a pair of degrees (not the beating partials)"]]
-     [:label "Total Partials: "
+     [:h3 (str (tr :beating-analyzer.synth-partials) " ")
+      [:small (tr :beating-analyzer.synth-partials-help)]]
+     [:label (str (tr :beating-analyzer.total-partials) ": ")
       [:input {:type "number"
                :step 1
                :min 1
@@ -834,7 +840,7 @@
                :on-change (fn [ev]
                             (rf/dispatch [::update-total-partial-amps
                                           (-> ev .-target .-valueAsNumber)])) :class "ui-input w-auto"}]
-      [:small " Only new instances will be affected."]]
+      [:small (str " " (tr :beating-analyzer.only-new-instances))]]
      [:div {:style {:display "flex"}}
       (map-indexed (fn [i amp]
                      (let [partial (inc i)]
@@ -853,8 +859,12 @@
                                                             synths])) :class "ui-range"}]
                         partial]))
                    partial-amps)]
-     [:p "Note: the partials considered in table are " (str/join ", " partials)]
-     [:p [:b {:style {:color "var(--color-theme-control)"}} "Tip"] ": right-click on the harmonic pairs synth button to bring up their controls."]]))
+     [:p (tr :beating-analyzer.partials-note
+             {:partials (str/join ", " partials)})]
+     [:p [:b {:style {:color "var(--color-theme-control)"}}
+           (tr :beating-analyzer.tip-label)]
+         ": "
+         (tr :beating-analyzer.tip-text)]]))
 
 (rf/reg-event-fx
  ::toggle-beating-synth-controls
@@ -965,7 +975,8 @@
               {:on-click (fn [] (rf/dispatch [::apply-beating-synth-lfo
                                               synth-index
                                               pair-id])) :class "ui-button"}
-              "Apply LFO@" (pretty-float 8 (* lfo-mult lfo-freq)) "hz"]]]]]))
+              (tr :beating-analyzer.synth.apply-lfo
+                  {:freq (pretty-float 8 (* lfo-mult lfo-freq))})]]]]]))
 
 (defn beating-synth-controls-modal
   []
@@ -1015,26 +1026,28 @@
                        (let [{:keys [amp pan lfo-depth]} params]
                          [:div {:style {:display "flex" :flex-direction "column"}}
                           [:div
-                           [:div "degree: " degree-x ", ratio: " (eu/make-readable ratio-x)]
+                           [:div (tr :beating-analyzer.synth.degree-ratio
+                                     {:degree degree-x
+                                      :ratio (eu/make-readable ratio-x)})]
                            [:div
-                            "partial: " (eu/make-readable ratio-x-partial)
-                            ", freq: " (pretty-float (* root-hz
+                            (tr :beating-analyzer.synth.partial-freq
+                                {:partial (eu/make-readable ratio-x-partial)
+                                 :freq (pretty-float (* root-hz
                                                         (eu/->native ratio-x)
-                                                        (eu/->native ratio-x-partial)))
-                            "hz"]]
+                                                        (eu/->native ratio-x-partial)))})]]
 
-                          (slider {:label "Amp"
+                          (slider {:label (tr :beating-analyzer.synth.amp)
                                    :param-key :amp
                                    :min 0
                                    :max 0.125
                                    :step 0.001
                                    :value (or amp (Tone/dbToGain -24))
                                    :synth-index synth-index})
-                          (slider {:label "Pan"
+                          (slider {:label (tr :beating-analyzer.synth.pan)
                                    :param-key :pan
                                    :value (or pan 0.5)
                                    :synth-index synth-index})
-                          (slider {:label "LFO Depth"
+                          (slider {:label (tr :beating-analyzer.synth.lfo-depth)
                                    :param-key :lfo-depth
                                    :value (or lfo-depth 0)
                                    :synth-index synth-index})
@@ -1067,7 +1080,7 @@
 
                    [:div {:style {:display "flex" :justify-content "center" :gap 32}}
                     [:button {:on-click (fn [] (rf/dispatch [::toggle-harmonic-pair-synth pair-data])) :class "ui-button"}
-                     (if playing? "Stop Synth" "Start Synth")]]]}))))
+                     (if playing? (tr :beating-analyzer.synth.stop) (tr :beating-analyzer.synth.start))]]]}))))
 
 (defn- css-rgb
   [color]
@@ -1081,7 +1094,7 @@
      {:style {"--beating-pair-border" (css-rgb (:highlight-warm palette))
               "--beating-active-pair" (css-rgb (:highlight-cool palette))
               "--beating-playing" (css-rgb (:selected-ring palette))}}
-     [:h1 "Beating Analyzer"]
+     [:h1 (tr :beating-analyzer.title)]
      (ratios-input)
 
      (when (seq beat-data)
@@ -1090,7 +1103,7 @@
         (degrees-filter)
         (periods-filter)
         (synth-controls)
-        [:div [:button {:on-click (fn [] (rf/dispatch [::stop-all-synths])) :class "ui-button"}  "Stop all synths"]]
+        [:div [:button {:on-click (fn [] (rf/dispatch [::stop-all-synths])) :class "ui-button"}  (tr :beating-analyzer.stop-all)]]
         #_(table)
         (table2)
         (beating-synth-controls-modal)])]))

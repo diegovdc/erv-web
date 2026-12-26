@@ -624,3 +624,34 @@ meru-catalog.synth.save-and-link,Save current synth & link,Guardar sintetizador 
 meru-catalog.synth.save-link-submit,Save & link,Guardar y enlazar
 meru-catalog.synth.title,Synth presets for this formula,Preajustes de sintetizador para esta fórmula
 meru-catalog.title,Mount Meru Catalog,Catálogo Mount Meru
+beating-analyzer.title,Beating Analyzer,Analizador de batidos
+beating-analyzer.beat-filter.title,Beat Frequencies filter,Filtro de frecuencias de batido
+beating-analyzer.note-label,Note,Nota
+beating-analyzer.beat-filter.note,"no filters are selected by default. To populate the table select something. Using ""{select-all}"" can slow down the page.","no hay filtros seleccionados de forma predeterminada. Para llenar la tabla, selecciona algo. Usar ""{select-all}"" puede ralentizar la página."
+beating-analyzer.select-all,Select All,Seleccionar todo
+beating-analyzer.deselect-all,Deselect All,Deseleccionar todo
+beating-analyzer.degree-filter.title,Degrees filter,Filtro de grados
+beating-analyzer.period-filter.title,Period filter,Filtro de periodos
+beating-analyzer.period,Period,Periodo
+beating-analyzer.degrees,Degrees,Grados
+beating-analyzer.scale,Scale,Escala
+beating-analyzer.scale-presets,Scale Presets,Preajustes de escala
+beating-analyzer.partials-to-consider,Partials to consider,Parciales a considerar
+beating-analyzer.root-frequency,Root Frequency,Frecuencia raíz
+beating-analyzer.analyze,Analyze Scale Beating,Analizar batido de escala
+beating-analyzer.synth-partials,Synth Partials,Parciales del sintetizador
+beating-analyzer.synth-partials-help,Only applies when playing a pair of degrees (not the beating partials),Solo se aplica al reproducir un par de grados (no los parciales de batido)
+beating-analyzer.total-partials,Total Partials,Parciales totales
+beating-analyzer.only-new-instances,Only new instances will be affected.,Solo se verán afectadas las nuevas instancias.
+beating-analyzer.partials-note,Note: the partials considered in table are {partials},Nota: los parciales considerados en la tabla son {partials}
+beating-analyzer.tip-label,Tip,Consejo
+beating-analyzer.tip-text,right-click on the harmonic pairs synth button to bring up their controls.,haz clic derecho en el botón del sintetizador de pares armónicos para abrir sus controles.
+beating-analyzer.synth.degree-ratio,"degree: {degree}, ratio: {ratio}","grado: {degree}, razón: {ratio}"
+beating-analyzer.synth.partial-freq,"partial: {partial}, freq: {freq}hz","parcial: {partial}, frecuencia: {freq}hz"
+beating-analyzer.synth.apply-lfo,Apply LFO@{freq}hz,Aplicar LFO@{freq}hz
+beating-analyzer.synth.amp,Amp,Amplitud
+beating-analyzer.synth.pan,Pan,Pan
+beating-analyzer.synth.lfo-depth,LFO Depth,Profundidad de LFO
+beating-analyzer.synth.start,Start Synth,Iniciar sintetizador
+beating-analyzer.synth.stop,Stop Synth,Detener sintetizador
+beating-analyzer.stop-all,Stop all synths,Detener todos los sintetizadores
