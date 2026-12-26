@@ -72,7 +72,7 @@ async function openShareDialog(page) {
 
 async function closeDialog(page) {
   const dialog = editorModal(page);
-  await dialog.getByText('X', { exact: true }).click();
+  await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
   await expect(dialog).toHaveCount(0);
 }
 
