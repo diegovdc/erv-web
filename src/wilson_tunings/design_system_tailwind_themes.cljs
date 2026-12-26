@@ -43,7 +43,7 @@
     :swatch "bg-surface-muted"
     :usage "Table headers, neutral fills, and code."}
    {:name "canvas"
-    :value "#f2f2f2"
+    :value "#ffffff"
     :swatch "bg-canvas"
     :usage "Page background."}
    {:name "line"
