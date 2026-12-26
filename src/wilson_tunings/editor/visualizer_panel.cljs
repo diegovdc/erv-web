@@ -223,7 +223,8 @@
 
         (= visualizer :intervalic-table)
         [intervalic-table/intervalic-table-view
-         {:scale-data scale-data}]
+         {:scale-data scale-data
+          :visualizer-theme visualizer-theme}]
 
         :else
         [pitch-wheel/pitch-wheel-view

@@ -1,9 +1,11 @@
 (ns wilson-tunings.visualizers.intervalic-table
   (:require
+   [clojure.string :as str]
    [erv.utils.conversions :as conv]
    [erv.utils.exact :as exact]
    [erv.utils.scale :as scale]
    [reagent.core :as r]
+   [wilson-tunings.themes :as themes]
    [wilson-tunings.runtime :as runtime]))
 
 (def table-id "editor-intervalic-table")
@@ -197,19 +199,30 @@
     (reset! table-size (:mode-count data))
     (rebuild-cells!)))
 
-(def ^:private table-css
-  ".wt-intervalic-table { border-collapse: collapse; font-family: monospace; font-size: 11px; }
-   .wt-intervalic-table th, .wt-intervalic-table td { border: 1px solid #ccc; padding: 2px 5px; text-align: right; white-space: nowrap; }
-   .wt-intervalic-table thead th { position: sticky; top: 0; background: #f2f2f2; z-index: 1; }
-   .wt-intervalic-table .wt-intervalic-mode { position: sticky; left: 0; background: #fff; text-align: left; z-index: 2; }
-   .wt-intervalic-table thead .wt-intervalic-mode { background: #f2f2f2; z-index: 3; }
-   .wt-intervalic-table .wt-intervalic-variety th, .wt-intervalic-table .wt-intervalic-variety td { background: #fafafa; font-weight: 600; }
-   .wt-intervalic-table .wt-intervalic-cell.is-active { background: #ffe58a; }
-   .wt-intervalic-table .wt-intervalic-cell.is-repeated { outline: 2px solid #d00; outline-offset: -2px; }
-   .wt-intervalic-table .wt-intervalic-period { background: #f7f7f7; }")
+(defn- css-color
+  [color]
+  (str "rgb(" (str/join ", " color) ")"))
+
+(defn- table-css
+  [visualizer-theme]
+  (let [{:keys [highlight-cool highlight-warm]}
+        (themes/visualizer-colors visualizer-theme)
+        active-color (str "color-mix(in srgb, "
+                          (css-color highlight-cool)
+                          " 25%, white)")
+        repeated-color (css-color highlight-warm)]
+    (str ".wt-intervalic-table { border-collapse: collapse; font-family: var(--font-mono); font-size: var(--text-2xs); }\n"
+         ".wt-intervalic-table th, .wt-intervalic-table td { border: 1px solid var(--color-line-soft); padding: 2px 5px; text-align: right; white-space: nowrap; }\n"
+         ".wt-intervalic-table thead th { position: sticky; top: 0; background: var(--color-surface-muted); z-index: 1; }\n"
+         ".wt-intervalic-table .wt-intervalic-mode { position: sticky; left: 0; background: var(--color-surface); text-align: left; z-index: 2; }\n"
+         ".wt-intervalic-table thead .wt-intervalic-mode { background: var(--color-surface-muted); z-index: 3; }\n"
+         ".wt-intervalic-table .wt-intervalic-variety th, .wt-intervalic-table .wt-intervalic-variety td { background: var(--color-surface-muted); font-weight: 600; }\n"
+         ".wt-intervalic-table .wt-intervalic-cell.is-active { background: " active-color "; }\n"
+         ".wt-intervalic-table .wt-intervalic-cell.is-repeated { outline: 2px solid " repeated-color "; outline-offset: -2px; }\n"
+         ".wt-intervalic-table .wt-intervalic-period { background: var(--color-surface-muted); }")))
 
 (defn- table-view
-  [{:keys [scale-data]}]
+  [{:keys [scale-data visualizer-theme]}]
   (let [{:keys [mode-count rows variety period-text]}
         (table-data scale-data)]
     [:div {:data-testid "intervalic-table"
@@ -217,14 +230,12 @@
                    :align-self "stretch"
                    :display "flex"
                    :flex-direction "column"}}
-     [:style table-css]
-     [:div {:style {:font-size 12
-                    :color "#666"
-                    :margin-bottom 8}}
+     [:style (table-css visualizer-theme)]
+     [:div {:class "ui-meta mb-2"}
       "Each row is a mode; intervals are in cents. A red outline marks an interval that appears in more than one column. Played notes highlight one degree cell in every row."]
      [:div {:style {:overflow "auto"
                     :max-height 560
-                    :border "1px solid #ddd"}}
+                    :border "1px solid var(--color-line-soft)"}}
       [:table {:id table-id
                :class "wt-intervalic-table"
                :aria-label "Intervalic table"}
