@@ -160,6 +160,7 @@
   []
   (let [state @editor-state
         tab-ui @(rf/subscribe [:editor/active-ui])
+        visualizer-theme @(rf/subscribe [:theme/visualizer])
         steps (:steps state)]
     [:div
      [:div {:style {:padding "16px 80px 0 16px"
@@ -179,6 +180,7 @@
         :hide-virtual-node-labels?
         (:lattice/hide-virtual-node-labels? state)
         :source-tuning? (:visualizer/source-tuning? state)
+        :visualizer-theme visualizer-theme
         :on-visualizer-change (fn [visualizer]
                                 (rf/dispatch
                                  [:editor/set-visualizer visualizer]))
@@ -247,4 +249,3 @@
        {:on-close close-scale-archive!
         :on-choose use-scale-archive-scale!
         :on-test-note player/play-test-note!}])]))
-

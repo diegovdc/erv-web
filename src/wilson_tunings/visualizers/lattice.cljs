@@ -5,7 +5,8 @@
    [erv.visualizers.lattice.v1.lattice :as lattice]
    [reagent.core :as r]
    [wilson-tunings.lattice :as lattice-config]
-   [wilson-tunings.runtime :as runtime]))
+   [wilson-tunings.runtime :as runtime]
+   [wilson-tunings.themes :as themes]))
 
 (def lattice-id :editor-lattice)
 (def host-id "editor-lattice")
@@ -16,6 +17,7 @@
 (defonce lattice-scale-matched? (atom false))
 (defonce lattice-error (atom nil))
 (defonce lattice-draw-timeout (atom nil))
+(defonce highlight-theme (atom :spectrum))
 
 (defn- ratio-key
   [period ratio]
@@ -70,11 +72,13 @@
           state @state-atom
           index @lattice-node-index
           period (:period state)]
-      (doseq [{:keys [note ratio]} notes
+      (doseq [{:keys [note ratio degree]} notes
               lattice-ratio (get index (ratio-key period ratio))]
         (lattice/add-played-ratio state-atom
                                   {:ratio lattice-ratio
-                                   :group-id note})))))
+                                   :group-id note
+                                   :color (themes/highlight-color
+                                           @highlight-theme degree)})))))
 
 (defn- lattice-notes-removed!
   [notes]
@@ -111,10 +115,12 @@
    :on-notes-cleared lattice-notes-cleared!})
 
 (defn- draw!
-  [scale-data coords custom-edges virtual-node-labels]
-  (let [stage (atom "draw-lattice")]
+  [scale-data coords custom-edges virtual-node-labels theme]
+  (let [stage (atom "draw-lattice")
+        colors (themes/visualizer-colors theme)]
     (try
       (reset! lattice-error nil)
+      (reset! highlight-theme theme)
       (when-let [state* @lattice-state]
         (lattice/remove-all-played-ratios state*))
       (let [state (lattice/draw-lattice
@@ -127,6 +133,8 @@
                     :width 600
                     :height 600
                     :text-type :ratios
+                    :background-color (:background colors)
+                    :line-color (:line colors)
                     :frame-rate 24})]
         (reset! lattice-state state)
         (reset! stage "rebuild-lattice-node-index!")
@@ -164,7 +172,8 @@
                    (draw! (:scale-data props)
                           (:coords props)
                           (:custom-edges props)
-                          (:virtual-node-labels props)))
+                          (:virtual-node-labels props)
+                          (:visualizer-theme props)))
                  100))))
     :component-did-update
     (fn [this old-argv _old-state _old-snapshot]
@@ -174,14 +183,17 @@
                   (not= (:coords old-props) (:coords new-props))
                   (not= (:custom-edges old-props) (:custom-edges new-props))
                   (not= (:virtual-node-labels old-props)
-                        (:virtual-node-labels new-props)))
+                        (:virtual-node-labels new-props))
+                  (not= (:visualizer-theme old-props)
+                        (:visualizer-theme new-props)))
           (when-let [timeout-id @lattice-draw-timeout]
             (js/clearTimeout timeout-id)
             (reset! lattice-draw-timeout nil))
           (draw! (:scale-data new-props)
                  (:coords new-props)
                  (:custom-edges new-props)
-                 (:virtual-node-labels new-props)))))
+                 (:virtual-node-labels new-props)
+                 (:visualizer-theme new-props)))))
     :component-will-unmount
     (fn []
       (when-let [timeout-id @lattice-draw-timeout]

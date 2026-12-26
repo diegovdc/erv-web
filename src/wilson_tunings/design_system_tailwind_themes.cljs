@@ -6,6 +6,7 @@
   role tokens. Existing tool views remain unchanged."
   (:require
    [wilson-tunings.design-system-visualizers :as design-system-visualizers]
+   [wilson-tunings.themes :as theme-registry]
    [wilson-tunings.utils :refer [href]]))
 
 (def section-links
@@ -53,104 +54,6 @@
     :value "#dddddd"
     :swatch "bg-line-soft"
     :usage "Panel, table, and section dividers."}])
-
-(def spectrum-color-tokens
-  [{:name "Spectrum blue"
-    :value "#1e8ce1"
-    :swatch "bg-spectrum-blue"
-    :usage "Focus, control accents, dropdown carets, and badge accents."}
-   {:name "Spectrum teal"
-    :value "#1ebea0"
-    :swatch "bg-spectrum-teal"
-    :usage "CTA buttons, table rules, and table-header tint."}
-   {:name "Spectrum orange"
-    :value "#e1871e"
-    :swatch "bg-spectrum-orange"
-    :usage "Warnings and text-input carets."}
-   {:name "Spectrum deep"
-    :value "#003241"
-    :swatch "bg-spectrum-deep"
-    :usage "Active tabs, links, and text on tints."}
-   {:name "Spectrum magenta"
-    :value "#ff05c3"
-    :swatch "bg-spectrum-magenta"
-    :usage "Selection and checkbox accent."}
-   {:name "Spectrum rose"
-    :value "#ff3782"
-    :swatch "bg-spectrum-rose"
-    :usage "Danger buttons with white text, danger alerts, and error accents."}])
-
-(def nocturne-color-tokens
-  [{:name "Nocturne blue"
-    :value "#0074ff"
-    :swatch "bg-nocturne-blue"
-    :usage "CTA buttons and control/focus accents."}
-   {:name "Nocturne cyan"
-    :value "#00b0ff"
-    :swatch "bg-nocturne-cyan"
-    :usage "Table rules and table-header tint."}
-   {:name "Nocturne coral"
-    :value "#ff7e58"
-    :swatch "bg-nocturne-coral"
-    :usage "Warnings and text-input carets."}
-   {:name "Nocturne navy"
-    :value "#040054"
-    :swatch "bg-nocturne-navy"
-    :usage "Active tabs, links, and text on tints."}
-   {:name "Nocturne burgundy"
-    :value "#540004"
-    :swatch "bg-nocturne-burgundy"
-    :usage "Selection and checkbox accent."}
-   {:name "Nocturne wine"
-    :value "#540028"
-    :swatch "bg-nocturne-wine"
-    :usage "Danger buttons with white text, danger alerts, and error accents."}])
-
-(def terrain-color-tokens
-  [{:name "Terrain blue"
-    :value "#005096"
-    :swatch "bg-terrain-blue"
-    :usage "CTA buttons, active tabs, links, and text on tints."}
-   {:name "Terrain green"
-    :value "#00873c"
-    :swatch "bg-terrain-green"
-    :usage "Focus, control accents, dropdown carets, and badge accents."}
-   {:name "Terrain leaf"
-    :value "#008c00"
-    :swatch "bg-terrain-leaf"
-    :usage "Table rules and table-header tint."}
-   {:name "Terrain orange"
-    :value "#ff8700"
-    :swatch "bg-terrain-orange"
-    :usage "Warnings and text-input carets."}
-   {:name "Terrain flame"
-    :value "#ff5000"
-    :swatch "bg-terrain-flame"
-    :usage "Selection and checkbox accent."}
-   {:name "Terrain red"
-    :value "#ff503c"
-    :swatch "bg-terrain-red"
-    :usage "Danger buttons with white text, danger alerts, and error accents."}])
-
-(def themes
-  {:spectrum {:id :spectrum
-              :label "Spectrum"
-              :scope "ui-spectrum"
-              :route-name :routes/design-system-tailwind-spectrum
-              :color-tokens spectrum-color-tokens}
-   :nocturne {:id :nocturne
-              :label "Nocturne"
-              :scope "ui-nocturne"
-              :route-name :routes/design-system-tailwind-nocturne
-              :color-tokens nocturne-color-tokens}
-   :terrain {:id :terrain
-             :label "Terrain"
-             :scope "ui-terrain"
-             :route-name :routes/design-system-tailwind-terrain
-             :color-tokens terrain-color-tokens}})
-
-(def theme-order
-  [:spectrum :nocturne :terrain])
 
 (def seed-color-tokens
   [{:name "seed/plum"
@@ -269,7 +172,7 @@
     "ui radius, full radius, modal shadow"]])
 
 (def exceptions
-  ["Visualizer data colors use the seed palette: white canvases, plum lines, and seed-colored note or cell highlights. They are demonstrated in the Visualizers section and stay separate from theme UI chrome."
+  ["Visualizer data colors use the seed palette for note and cell highlights. Pitch wheel and lattice sit on white canvases with plum ink; the horogram currently keeps the library-default background and lines. They stay separate from theme UI chrome."
    "Sticky table headers/columns, especially in the Beating Analyzer and intervalic table, keep their layout-specific behavior. They should inherit table tokens where that can be done without changing the data interaction."
    "Beating Analyzer's page-level invert filter and canvas/SVG drawing are out of scope for this pass."
    "Tailwind preflight is intentionally not loaded yet. A scoped body rule only affects pages using ui-page; existing views and the old global stylesheet remain untouched until the views are migrated."])
@@ -513,7 +416,7 @@
   []
   (section "visualizers"
            "Visualizers"
-           "The pitch wheel, lattice, and horogram examples use white canvases and plum seed ink. Their highlighted notes and cells use the seed palette; the page chrome around them uses the active theme palette."
+           "Pitch wheel and lattice use white canvases and plum seed ink; the horogram keeps the library-default background and lines. Highlighted notes and cells use the seed palette; the page chrome around them uses the active theme palette."
            [:div {:class "grid gap-4 xl:grid-cols-2"}
             [visualizer-card
              "pitch-wheel-sample"
@@ -632,8 +535,8 @@
   [:nav {:aria-label "Design system themes"
          :class "flex flex-wrap items-center gap-2"}
    [:span {:class "ui-meta"} "Theme"]
-   (for [theme-id theme-order
-         :let [theme (get themes theme-id)
+   (for [theme-id theme-registry/theme-order
+         :let [theme (theme-registry/theme theme-id)
                active? (= (:id current-theme) theme-id)]]
      ^{:key theme-id}
      [:a {:class (str "ui-tab no-underline text-xs" (when active? " ui-tab--active"))
@@ -682,12 +585,12 @@
 
 (defn spectrum-main
   []
-  [screen (:spectrum themes)])
+  [screen (theme-registry/theme :spectrum)])
 
 (defn nocturne-main
   []
-  [screen (:nocturne themes)])
+  [screen (theme-registry/theme :nocturne)])
 
 (defn terrain-main
   []
-  [screen (:terrain themes)])
+  [screen (theme-registry/theme :terrain)])

@@ -12,3 +12,13 @@
  :<- [:current-route]
  (fn [current-route]
    (:query (:parameters current-route))))
+
+(reg-sub
+ :theme/ui
+ (fn [db]
+   (:theme/ui db)))
+
+(reg-sub
+ :theme/visualizer
+ (fn [db]
+   (:theme/visualizer db)))

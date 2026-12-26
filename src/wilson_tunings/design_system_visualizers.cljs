@@ -124,8 +124,6 @@
                  :width 600
                  :height 600
                  :frame-rate 24
-                 :background-color sample-background
-                 :line-color sample-line
                  :base-cell-colors base-colors})
         selected-ring (min 4 (dec (count scales)))]
     (horogram/set-ring-border-color state* selected-ring (:yellow seed-rgb))

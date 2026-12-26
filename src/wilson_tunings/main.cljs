@@ -6,14 +6,18 @@
    [wilson-tunings.player :as player]
    [wilson-tunings.router.routes :as routes]
    [wilson-tunings.router.setup :as router.setup]
-   [wilson-tunings.state :refer [state]]
-   [wilson-tunings.registrations]))
+   [wilson-tunings.registrations]
+   [wilson-tunings.themes :as themes]))
 
 (timbre/set-level! :info)
 
 (defn root-component []
-  (let [current-route @(rf/subscribe [:current-route])]
-    [:div
+  (let [current-route @(rf/subscribe [:current-route])
+        ui-theme @(rf/subscribe [:theme/ui])
+        visualizer-theme @(rf/subscribe [:theme/visualizer])]
+    [:div {:class (themes/theme-scope ui-theme)
+           :data-ui-theme (name (or ui-theme :spectrum))
+           :data-visualizer-theme (name (or visualizer-theme :spectrum))}
      (when current-route
        [(-> current-route :data :view)])
      [player/settings-button]

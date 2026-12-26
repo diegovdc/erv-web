@@ -12,6 +12,7 @@
    [erv.utils.ratios :refer [ratios->scale]]
    [com.gfredericks.exact :as e]
    [quil.core :as q :include-macros true]
+   [re-frame.core :as rf]
    [reagent.core :as r]
    [wilson-tunings.meru-catalog.formula-creation :as formula-creation]
    [wilson-tunings.meru-catalog.icon :refer [heart-icon horogram-icon]]
@@ -19,6 +20,7 @@
    [wilson-tunings.synth :as synth]
    [wilson-tunings.modal :as modal]
    [wilson-tunings.runtime :as runtime]
+   [wilson-tunings.themes :as themes]
    [wilson-tunings.utils :refer [format]]))
 
 (defonce ready? (r/atom false))
@@ -432,11 +434,16 @@
             {:error (or (.-message error)
                         "Could not generate the recurrent series.")}))))))
 
-(def note-highlight-colors
-  {[0 140 255] [0 190 190]    ; next cool color after blue
-   [255 135 60] [255 80 150]}) ; next warm color after orange
+(defonce horogram-visualizer-theme (atom :spectrum))
 
-(def selected-ring-border-color [255 220 0])
+(defn horogram-theme-colors
+  []
+  (themes/visualizer-colors @horogram-visualizer-theme))
+
+(defn selected-ring-border-color
+  []
+  (:selected-ring (horogram-theme-colors)))
+
 (def selected-ring-label-outline-color [255 255 255])
 
 ;; The selected ring lives in the loaded scale-data's metadata so the MIDI
@@ -480,35 +487,27 @@
        :ring-index ring-index
        :ring-size ring-size})))
 
-(defn cell-base-color
-  "The color a cell shows when it has no transient note highlight."
-  [{:keys [state ring-index]} cell-index]
-  (or (get-in @state [:base-cell-colors ring-index cell-index])
-      (get-in @state [:rings ring-index :intervals-data cell-index :color])))
-
-(defn cell-highlight-color
-  [context cell-index]
-  (get note-highlight-colors
-       (cell-base-color context cell-index)
-       [255 255 255]))
-
-(defn active-highlight-cells
+(defn active-highlight-cell-colors
   [{:keys [ring-size]}]
-  (->> (runtime/active-note-payloads)
-       (map #(mod (:degree %) ring-size))
-       set))
+  (reduce (fn [cells {:keys [degree]}]
+            (assoc cells
+                   (mod degree ring-size)
+                   (themes/highlight-color @horogram-visualizer-theme degree)))
+          {}
+          (runtime/active-note-payloads)))
 
 (defn clear-applied-note-highlights!
   []
   (when-let [{:keys [state ring-index cells]} @applied-note-highlights]
-    (doseq [cell cells]
+    (doseq [cell (keys cells)]
       (horogram/set-cell-color state ring-index cell nil)))
   (reset! applied-note-highlights nil))
 
 (defn refresh-note-highlights!
   []
   (let [context (visual-context)
-        previous @applied-note-highlights]
+        previous @applied-note-highlights
+        wanted (when context (active-highlight-cell-colors context))]
     (cond
       (nil? context)
       (clear-applied-note-highlights!)
@@ -518,25 +517,22 @@
           (not= (:ring-index previous) (:ring-index context)))
       (do
         (clear-applied-note-highlights!)
-        (let [cells (active-highlight-cells context)]
-          (doseq [cell cells]
-            (horogram/set-cell-color (:state context) (:ring-index context) cell
-                                     (cell-highlight-color context cell)))
-          (reset! applied-note-highlights
-                  (assoc context :cells cells))))
+        (doseq [[cell color] wanted]
+          (horogram/set-cell-color (:state context) (:ring-index context)
+                                   cell color))
+        (reset! applied-note-highlights
+                (assoc context :cells wanted)))
 
       :else
-      (let [old-cells (:cells previous)
-            new-cells (active-highlight-cells context)
-            to-clear (remove new-cells old-cells)
-            to-set (remove old-cells new-cells)]
-        (doseq [cell to-clear]
+      (let [old-cells (:cells previous)]
+        (doseq [cell (remove #(contains? wanted %) (keys old-cells))]
           (horogram/set-cell-color (:state context) (:ring-index context) cell nil))
-        (doseq [cell to-set]
-          (horogram/set-cell-color (:state context) (:ring-index context) cell
-                                   (cell-highlight-color context cell)))
+        (doseq [[cell color] wanted
+                :when (not= (get old-cells cell) color)]
+          (horogram/set-cell-color (:state context) (:ring-index context)
+                                   cell color))
         (reset! applied-note-highlights
-                (assoc context :cells new-cells))))))
+                (assoc context :cells wanted))))))
 
 (defn clear-applied-ring-selection!
   []
@@ -548,7 +544,7 @@
 (defn ring-selection-styled?
   [{:keys [state ring-index]}]
   (and (= (get-in @state [:ring-border-colors ring-index])
-          selected-ring-border-color)
+          (selected-ring-border-color))
        (= (get-in @state [:ring-label-outline-colors ring-index])
           selected-ring-label-outline-color)))
 
@@ -566,7 +562,7 @@
       (do
         (clear-applied-ring-selection!)
         (horogram/set-ring-border-color (:state context) (:ring-index context)
-                                        selected-ring-border-color)
+                                        (selected-ring-border-color))
         (horogram/set-ring-label-outline-color (:state context) (:ring-index context)
                                                selected-ring-label-outline-color)
         (reset! applied-ring-selection
@@ -579,7 +575,7 @@
       (do
         (clear-applied-ring-selection!)
         (horogram/set-ring-border-color (:state context) (:ring-index context)
-                                        selected-ring-border-color)
+                                        (selected-ring-border-color))
         (horogram/set-ring-label-outline-color (:state context) (:ring-index context)
                                                selected-ring-label-outline-color)
         (reset! applied-ring-selection
@@ -1679,10 +1675,12 @@
 
 (defn draw-horogram-canvas!
   [this]
-  (let [{:keys [scales source-id color-mode ls-patterns size]
+  (let [{:keys [scales source-id color-mode ls-patterns size visualizer-theme]
          :or {size horogram-size}} (r/props this)]
     (when (seq scales)
-      (let [info @loaded-scale-info
+      (reset! horogram-visualizer-theme (or visualizer-theme :spectrum))
+      (let [colors (themes/visualizer-colors visualizer-theme)
+            info @loaded-scale-info
             selected-ring-index (when (and info
                                            (= source-id (:source-id info))
                                            (integer? (:ring-index info)))
@@ -1693,10 +1691,12 @@
                                    (seq ls-patterns)
                                    (every? string? ls-patterns))
                           (horogram/ls-patterns->base-colors
-                           {:Ls-patterns ls-patterns}))
+                           {:Ls-patterns ls-patterns
+                            :s-color (:base-small colors)
+                            :L-color (:base-large colors)}))
             ring-border-colors (when selected?
                                  {selected-ring-index
-                                  selected-ring-border-color})
+                                  (:selected-ring colors)})
             label-outline-colors (when selected?
                                    {selected-ring-index
                                     selected-ring-label-outline-color})
@@ -1743,19 +1743,22 @@
       (let [{old-scales :scales
              old-source-id :source-id
              old-color-mode :color-mode
-             old-ls-patterns :ls-patterns} (first old-argv)
+             old-ls-patterns :ls-patterns
+             old-visualizer-theme :visualizer-theme} (first old-argv)
             {new-scales :scales
              new-source-id :source-id
              new-color-mode :color-mode
              new-ls-patterns :ls-patterns
-             new-size :size} (r/props this)
+             new-size :size
+             new-visualizer-theme :visualizer-theme} (r/props this)
             old-size (or (:size (first old-argv)) horogram-size)
             new-size (or new-size horogram-size)]
         (when (or (not= old-source-id new-source-id)
                   (not (identical? old-scales new-scales))
                   (not= old-color-mode new-color-mode)
                   (not (identical? old-ls-patterns new-ls-patterns))
-                  (not= old-size new-size))
+                  (not= old-size new-size)
+                  (not= old-visualizer-theme new-visualizer-theme))
           (draw-horogram-canvas! this))))
     :component-will-unmount
     (fn [this]
@@ -1796,17 +1799,19 @@
 (defn horogram-area
   [{:keys [scales source-id color-mode ls-patterns size]
     :or {size horogram-size}}]
-  [:div {:style {:position "relative"
-                 :width size
-                 :height size}}
-   [horogram-loader]
-   (when (seq scales)
-     [horogram-canvas {:key (str source-id "-" size)
-                       :scales scales
-                       :source-id source-id
-                       :color-mode color-mode
-                       :ls-patterns ls-patterns
-                       :size size}])])
+  (let [visualizer-theme @(rf/subscribe [:theme/visualizer])]
+    [:div {:style {:position "relative"
+                   :width size
+                   :height size}}
+     [horogram-loader]
+     (when (seq scales)
+       [horogram-canvas {:key (str source-id "-" size)
+                         :scales scales
+                         :source-id source-id
+                         :color-mode color-mode
+                         :ls-patterns ls-patterns
+                         :size size
+                         :visualizer-theme visualizer-theme}])]))
 
 (defn convergence-note
   [{:keys [status index limit message]}]

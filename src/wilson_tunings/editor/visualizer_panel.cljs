@@ -25,7 +25,7 @@
 
 (defn visualizer-panel
   [{:keys [scale-data selected-visualizer coords-mode custom-edges
-           hide-virtual-node-labels? source-tuning?
+           hide-virtual-node-labels? source-tuning? visualizer-theme
            on-visualizer-change on-coords-mode-change
            on-source-tuning-change on-hide-virtual-node-labels-change
            on-toggle-custom-edge on-open-generator]}]
@@ -74,6 +74,7 @@
                              {:scale-data lattice-scale-data
                               :coords coords
                               :custom-edges effective-edges
+                              :visualizer-theme visualizer-theme
                               :virtual-node-labels
                               (not (boolean hide-virtual-node-labels?))}]))]
     [:div {:style {:flex "1"
@@ -217,6 +218,7 @@
           [pitch-wheel/pitch-wheel-view
            {:scale-data scale-data
             :virtual-lines pitch-wheel-virtual-lines
+            :visualizer-theme visualizer-theme
             :compact? true}]]]
 
         (= visualizer :intervalic-table)
@@ -226,4 +228,5 @@
         :else
         [pitch-wheel/pitch-wheel-view
          {:scale-data scale-data
+          :visualizer-theme visualizer-theme
           :virtual-lines pitch-wheel-virtual-lines}])]]))
