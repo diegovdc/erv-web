@@ -48,17 +48,16 @@
       (str/replace #"\."  "i")
       (str/replace #"-"  "t")))
 
-(def cell-style {:style {:padding 10}})
 (defn- subset-row
   [cps [subcps-name subcps]]
   (let [degrees (str/join ", " (:degrees subcps))
         show-tidal-names? (:tidal-names @(rf/subscribe [:query-params]))]
     [:tr {:key subcps-name}
-     [:td cell-style subcps-name]
-     [:td cell-style degrees]
+     [:td subcps-name]
+     [:td degrees]
      (when show-tidal-names?
-       [:td cell-style (tidal-cps-name subcps-name)])
-     [:td cell-style [:button {:on-click
+       [:td (tidal-cps-name subcps-name)])
+     [:td [:button {:on-click
                                (fn []
                                  (reset! supersets-page 0)
                                  (reset! subsets-page 0)
@@ -114,14 +113,14 @@
       [:p (str (inc @page-atom) "/" total-pages)]
       [:button {:on-click (fn []
                             (swap! page-atom (comp #(min (dec total-pages) %) inc))) :class "ui-button"} ">>"]]
-     [:table
+     [:table {:class "ui-table"}
       [:thead
        [:tr
-        [:th cell-style "Set Name"]
-        [:th cell-style "Degrees"]
+        [:th "Set Name"]
+        [:th "Degrees"]
         (when show-tidal-names?
-          [:th cell-style "Tidal Name"])
-        [:th cell-style ""]]]
+          [:th "Tidal Name"])
+        [:th ""]]]
       [:tbody paged-subset-rows]]]))
 
 (defn- main-subset-rows

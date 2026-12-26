@@ -40,7 +40,7 @@
      [:p {:style {:margin-bottom 16, :max-width 400}}
       [:small
        "Note: This scale has duplicate notes that have been removed. Some rows may contain notes with multiple sets of factors that produce the same ratio. These sets of factors have been separated by the \"&\" symbol."]])
-   [:table {:border 1}
+   [:table {:class "ui-table"}
     [:thead
      [:tr
       [:th "Degree"]

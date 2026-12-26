@@ -3,15 +3,23 @@
    [clojure.string :as str]
    [erv.mos.degrees :as degrees]
    [erv.mos.v2.submos :as submos]
+   [reitit.frontend.easy :as rtfe]
+   [reagent.core :as r]
+   [wilson-tunings.marwa :as marwa]
+   [wilson-tunings.mos-horogram :as mos-horogram]
    [wilson-tunings.mos-inputs :as mos-inputs]
    [wilson-tunings.state :refer [state]]
    [wilson-tunings.utils :refer [format]]))
+
+(defonce result-view (r/atom :horogram))
+(defonce selected-ring (r/atom nil))
 
 (defn calculate-mos [state]
   (let [state-map @state
         data (mos-inputs/generate (state-map :mos/period)
                                   (state-map :mos/generator))]
     (swap! state assoc :mos/mos data)
+    (reset! selected-ring nil)
     data))
 
 (defn calculate-sub-mos [i state]
@@ -22,32 +30,53 @@
            :mos/submos-data (submos/make-all-submos (int (state-map :mos/generator))
                                                     selected-mos))))
 
+(defn marwa-permutations!
+  [intervals]
+  (marwa/set-marwa-mos-pattern-str! (str/join "," intervals))
+  (marwa/set-marwa! intervals)
+  (rtfe/push-state :routes/marwa))
+
 (defn render-mos-table [state mos]
   (let [unit (->> mos first (apply +) (/ 500) Math/round)]
     (map-indexed
      (fn [i intervals]
-       [:table {:key i}
-        [:thead [:tr [:td] [:td]]]
-        [:tbody
-         [:tr
-          [:td {:class "bg-surface-muted"}
-           (map-indexed
-            (fn [i interval]
-              [:span {:key i
-                      :style {:display "inline-block"
-                              :width (* unit interval)
-                      :border-bottom "1px solid var(--color-ink)"}}
-               [:span {:style {:border-left "1px solid var(--color-ink)"
-                               :padding-left 3}}
-                interval]])
-            intervals)]
-          [:td [:span {:style {:display "inline-block"
-                               :text-align "center"
-                               :width 20}}
-                (count intervals)]
-           [:button {:class "ui-button ml-0.5"
-                     :on-click #(calculate-sub-mos i state)}
-            "Generate Secondary MOS"]]]]])
+       (let [selected? (= i @selected-ring)
+             selected-style (when selected?
+                              {:background-color
+                               "color-mix(in srgb, var(--color-theme-control) 8%, white)"})]
+         [:table {:key i :class "ui-table ui-table--compact w-auto"}
+          [:tbody
+           [:tr {:class "cursor-pointer"
+                 :on-click (fn [_]
+                             (reset! selected-ring i)
+                             (mos-horogram/load-pattern-to-synth! intervals))}
+            [:td {:class (when-not selected? "bg-surface-muted")
+                  :style selected-style}
+             (map-indexed
+              (fn [i interval]
+                [:span {:key i
+                        :style {:display "inline-block"
+                                :width (* unit interval)
+                                :border-bottom "1px solid var(--color-ink)"}}
+                 [:span {:style {:border-left "1px solid var(--color-ink)"
+                                 :padding-left 3}}
+                  interval]])
+              intervals)]
+            [:td {:style selected-style}
+             [:span {:style {:display "inline-block"
+                             :text-align "center"
+                             :width 20}}
+              (count intervals)]
+             [:button {:class "ui-button ml-0.5"
+                       :on-click (fn [event]
+                                   (.stopPropagation event)
+                                   (calculate-sub-mos i state))}
+              "Generate Secondary MOS"]
+             [:button {:class "ui-button ml-0.5"
+                       :on-click (fn [event]
+                                   (.stopPropagation event)
+                                   (marwa-permutations! intervals))}
+              "Marwa Permutations"]]]]]))
      mos)))
 
 (defn order-submos-using-generator-strategy
@@ -127,6 +156,26 @@
               :style {:margin-top 5}
               :on-click #(calculate-mos state)} "Calculate"]]
    (when (@state :mos/mos)
-     (render-mos-table state (@state :mos/mos)))
+     (let [mos (@state :mos/mos)]
+       [:div
+        [mos-horogram/view-selector "mos2-result-view"
+         @result-view
+         #(reset! result-view %)]
+        (if (= :table @result-view)
+          (render-mos-table state mos)
+          [:div
+           (when (nil? @selected-ring)
+             [:p {:class "ui-meta mb-2.5 text-center"}
+              "Click a ring to select a pattern and load it to the synth."])
+           [mos-horogram/selected-ring-actions
+            {:mos mos
+             :selected-index @selected-ring
+             :on-secondary (fn [i] (calculate-sub-mos i state))
+             :on-marwa marwa-permutations!}]
+           [:div {:class "flex justify-center"}
+            [mos-horogram/horogram-view
+             {:mos mos
+              :selected-index @selected-ring
+              :on-ring-click #(reset! selected-ring %)}]]])]))
    (when (@state :mos/selected-mos)
      (render-submos-data state @state))])
