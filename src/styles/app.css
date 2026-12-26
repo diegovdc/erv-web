@@ -37,6 +37,20 @@
   --color-spectrum-magenta: #ff05c3;
   --color-spectrum-rose: #ff3782;
 
+  --color-nocturne-navy: #040054;
+  --color-nocturne-wine: #540028;
+  --color-nocturne-burgundy: #540004;
+  --color-nocturne-blue: #0074ff;
+  --color-nocturne-cyan: #00b0ff;
+  --color-nocturne-coral: #ff7e58;
+
+  --color-terrain-blue: #005096;
+  --color-terrain-green: #00873c;
+  --color-terrain-leaf: #008c00;
+  --color-terrain-orange: #ff8700;
+  --color-terrain-flame: #ff5000;
+  --color-terrain-red: #ff503c;
+
   --color-seed-plum: #1e001e;
   --color-seed-blue: #008cff;
   --color-seed-cyan: #00bebe;
@@ -288,135 +302,178 @@
     @apply text-sm text-ink;
   }
 
+  .ui-theme {
+    --color-accent: var(--color-theme-control);
+    --color-danger: var(--color-theme-danger);
+    --color-danger-soft: color-mix(in srgb, var(--color-theme-danger) 12%, white);
+    --color-warning: var(--color-theme-warning);
+    --color-warning-soft: color-mix(in srgb, var(--color-theme-warning) 12%, white);
+    --color-selection: var(--color-theme-selection);
+  }
+
   .ui-spectrum {
-    --color-accent: var(--color-spectrum-blue);
-    --color-danger: var(--color-spectrum-rose);
-    --color-danger-soft: color-mix(in srgb, var(--color-spectrum-rose) 12%, white);
-    --color-warning: var(--color-spectrum-orange);
-    --color-warning-soft: color-mix(in srgb, var(--color-spectrum-orange) 12%, white);
-    --color-selection: var(--color-spectrum-magenta);
+    --color-theme-cta: var(--color-spectrum-teal);
+    --color-theme-cta-ink: #ffffff;
+    --color-theme-control: var(--color-spectrum-blue);
+    --color-theme-table: var(--color-spectrum-teal);
+    --color-theme-strong: var(--color-spectrum-deep);
+    --color-theme-strong-ink: #ffffff;
+    --color-theme-danger: var(--color-spectrum-rose);
+    --color-theme-danger-ink: #ffffff;
+    --color-theme-warning: var(--color-spectrum-orange);
+    --color-theme-selection: var(--color-spectrum-magenta);
   }
 
-  .ui-spectrum .ui-link {
-    color: var(--color-spectrum-deep);
+  .ui-nocturne {
+    --color-theme-cta: var(--color-nocturne-blue);
+    --color-theme-cta-ink: #ffffff;
+    --color-theme-control: var(--color-nocturne-blue);
+    --color-theme-table: var(--color-nocturne-cyan);
+    --color-theme-strong: var(--color-nocturne-navy);
+    --color-theme-strong-ink: #ffffff;
+    --color-theme-danger: var(--color-nocturne-wine);
+    --color-theme-danger-ink: #ffffff;
+    --color-theme-warning: var(--color-nocturne-coral);
+    --color-theme-selection: var(--color-nocturne-burgundy);
   }
 
-  .ui-spectrum .ui-button,
-  .ui-spectrum .ui-tab {
-    border-color: var(--color-spectrum-blue);
+  .ui-terrain {
+    --color-theme-cta: var(--color-terrain-blue);
+    --color-theme-cta-ink: #ffffff;
+    --color-theme-control: var(--color-terrain-green);
+    --color-theme-table: var(--color-terrain-leaf);
+    --color-theme-strong: var(--color-terrain-blue);
+    --color-theme-strong-ink: #ffffff;
+    --color-theme-danger: var(--color-terrain-red);
+    --color-theme-danger-ink: #ffffff;
+    --color-theme-warning: var(--color-terrain-orange);
+    --color-theme-selection: var(--color-terrain-flame);
   }
 
-  .ui-spectrum .ui-button:hover:not(:disabled),
-  .ui-spectrum .ui-tab:hover:not(:disabled) {
-    background-color: color-mix(in srgb, var(--color-spectrum-blue) 10%, white);
+  .ui-theme .ui-link {
+    color: var(--color-theme-strong);
   }
 
-  .ui-spectrum .ui-button--primary {
-    border-color: var(--color-spectrum-teal);
-    background-color: var(--color-spectrum-teal);
-    color: #ffffff;
+  .ui-theme .ui-button,
+  .ui-theme .ui-tab {
+    border-color: var(--color-theme-control);
   }
 
-  .ui-spectrum .ui-button--primary:hover:not(:disabled) {
-    background-color: color-mix(in srgb, var(--color-spectrum-teal) 82%, var(--color-spectrum-deep));
+  .ui-theme .ui-button:hover:not(:disabled),
+  .ui-theme .ui-tab:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--color-theme-control) 10%, white);
+  }
+
+  .ui-theme .ui-button--primary {
+    border-color: var(--color-theme-cta);
+    background-color: var(--color-theme-cta);
+    color: var(--color-theme-cta-ink);
+  }
+
+  .ui-theme .ui-button--primary:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--color-theme-cta) 82%, var(--color-theme-strong));
     opacity: 1;
   }
 
-  .ui-spectrum .ui-tab--active {
-    border-color: var(--color-spectrum-deep);
-    background-color: var(--color-spectrum-deep);
-    color: #ffffff;
+  .ui-theme .ui-tab--active {
+    border-color: var(--color-theme-strong);
+    background-color: var(--color-theme-strong);
+    color: var(--color-theme-strong-ink);
   }
 
-  .ui-spectrum .ui-tab--active:hover:not(:disabled) {
-    background-color: color-mix(in srgb, var(--color-spectrum-deep) 85%, var(--color-spectrum-blue));
+  .ui-theme .ui-tab--active:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--color-theme-strong) 85%, var(--color-theme-control));
     opacity: 1;
   }
 
-  .ui-spectrum .ui-button--danger {
-    border-color: var(--color-spectrum-rose);
-    background-color: var(--color-spectrum-rose);
-    color: #ffffff;
+  .ui-theme .ui-button--danger {
+    border-color: var(--color-theme-danger);
+    background-color: var(--color-theme-danger);
+    color: var(--color-theme-danger-ink);
   }
 
-  .ui-spectrum .ui-button--danger:hover:not(:disabled) {
-    background-color: color-mix(in srgb, var(--color-spectrum-rose) 85%, black);
+  .ui-theme .ui-button--danger:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--color-theme-danger) 85%, black);
     opacity: 1;
   }
 
-  .ui-spectrum .ui-button--ghost {
+  .ui-theme .ui-button--ghost {
     border-color: transparent;
     background-color: transparent;
-    color: var(--color-spectrum-deep);
+    color: var(--color-theme-strong);
   }
 
-  .ui-spectrum .ui-button--ghost:hover:not(:disabled) {
-    background-color: color-mix(in srgb, var(--color-spectrum-blue) 10%, white);
+  .ui-theme .ui-button--ghost:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--color-theme-control) 10%, white);
   }
 
-  .ui-spectrum .ui-icon-button {
-    color: var(--color-spectrum-deep);
+  .ui-theme .ui-icon-button {
+    color: var(--color-theme-strong);
   }
 
-  .ui-spectrum .ui-icon-button:hover:not(:disabled) {
-    background-color: color-mix(in srgb, var(--color-spectrum-blue) 10%, white);
+  .ui-theme .ui-icon-button:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--color-theme-control) 10%, white);
   }
 
-  .ui-spectrum .ui-input,
-  .ui-spectrum .ui-select,
-  .ui-spectrum .ui-textarea {
-    border-color: var(--color-spectrum-blue);
+  .ui-theme .ui-input,
+  .ui-theme .ui-select,
+  .ui-theme .ui-textarea {
+    border-color: var(--color-theme-control);
   }
 
-  .ui-spectrum .ui-input,
-  .ui-spectrum .ui-textarea {
-    caret-color: var(--color-spectrum-orange);
+  .ui-theme .ui-input,
+  .ui-theme .ui-textarea {
+    caret-color: var(--color-theme-warning);
   }
 
-  .ui-spectrum .ui-select {
+  .ui-theme .ui-select {
     @apply appearance-none;
     padding-right: 1.5rem;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%231e8ce1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-    background-position: right 0.4rem center;
+    background-image:
+      linear-gradient(45deg, transparent 50%, var(--color-theme-control) 50%),
+      linear-gradient(135deg, var(--color-theme-control) 50%, transparent 50%);
+    background-position:
+      calc(100% - 14px) 50%,
+      calc(100% - 9px) 50%;
+    background-size: 5px 5px;
     background-repeat: no-repeat;
-    background-size: 0.6rem 0.4rem;
   }
 
-  .ui-spectrum .ui-input:focus,
-  .ui-spectrum .ui-select:focus,
-  .ui-spectrum .ui-textarea:focus {
-    border-color: var(--color-spectrum-deep);
+  .ui-theme .ui-input:focus,
+  .ui-theme .ui-select:focus,
+  .ui-theme .ui-textarea:focus {
+    border-color: var(--color-theme-strong);
   }
 
-  .ui-spectrum .ui-check {
-    accent-color: var(--color-selection);
+  .ui-theme .ui-check {
+    accent-color: var(--color-theme-selection);
   }
 
-  .ui-spectrum .ui-table th,
-  .ui-spectrum .ui-table td {
-    border-color: color-mix(in srgb, var(--color-spectrum-teal) 38%, white);
+  .ui-theme .ui-table th,
+  .ui-theme .ui-table td {
+    border-color: color-mix(in srgb, var(--color-theme-table) 38%, white);
   }
 
-  .ui-spectrum .ui-table thead th {
-    background-color: color-mix(in srgb, var(--color-spectrum-teal) 8%, white);
-    color: var(--color-spectrum-deep);
+  .ui-theme .ui-table thead th {
+    background-color: color-mix(in srgb, var(--color-theme-table) 8%, white);
+    color: var(--color-theme-strong);
   }
 
-  .ui-spectrum .ui-badge {
-    border-color: color-mix(in srgb, var(--color-spectrum-blue) 35%, white);
-    background-color: color-mix(in srgb, var(--color-spectrum-blue) 6%, white);
-    color: var(--color-spectrum-deep);
+  .ui-theme .ui-badge {
+    border-color: color-mix(in srgb, var(--color-theme-control) 35%, white);
+    background-color: color-mix(in srgb, var(--color-theme-control) 6%, white);
+    color: var(--color-theme-strong);
   }
 
-  .ui-spectrum .ui-alert--danger {
-    border-color: var(--color-spectrum-rose);
+  .ui-theme .ui-alert--danger {
+    border-color: var(--color-theme-danger);
     background-color: var(--color-danger-soft);
-    color: color-mix(in srgb, var(--color-spectrum-rose) 55%, black);
+    color: color-mix(in srgb, var(--color-theme-danger) 55%, black);
   }
 
-  .ui-spectrum .ui-alert--warning {
-    border-color: var(--color-spectrum-orange);
+  .ui-theme .ui-alert--warning {
+    border-color: var(--color-theme-warning);
     background-color: var(--color-warning-soft);
-    color: color-mix(in srgb, var(--color-spectrum-orange) 55%, black);
+    color: color-mix(in srgb, var(--color-theme-warning) 55%, black);
   }
 }

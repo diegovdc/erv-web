@@ -263,6 +263,12 @@
        [:a {:class "ui-link text-xs"
             :href (href :routes/design-system-tailwind-spectrum)}
         "Spectrum UI"]
+       [:a {:class "ui-link text-xs"
+            :href (href :routes/design-system-tailwind-nocturne)}
+        "Nocturne UI"]
+       [:a {:class "ui-link text-xs"
+            :href (href :routes/design-system-tailwind-terrain)}
+        "Terrain UI"]
        [:a {:class "ui-link text-xs" :href (href :routes/design-system)}
         "Legacy inventory"]]]
      [:h1 {:class "ui-title"} "Hexany color explorations"]

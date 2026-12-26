@@ -1,9 +1,9 @@
-(ns wilson-tunings.design-system-tailwind-spectrum
-  "Spectrum-palette version of the normalized Tailwind design-system candidate.
+(ns wilson-tunings.design-system-tailwind-themes
+  "Shared themeable design-system candidates.
 
-  Existing tool views remain unchanged. This page is a review artifact that
-  applies the Spectrum UI palette and shows live visualizer specimens using
-  the seed palette."
+  Spectrum, Nocturne, and Terrain all render the same page and components.
+  The page wrapper supplies one theme class; that class only changes semantic
+  role tokens. Existing tool views remain unchanged."
   (:require
    [wilson-tunings.design-system-visualizers :as design-system-visualizers]
    [wilson-tunings.utils :refer [href]]))
@@ -58,7 +58,7 @@
   [{:name "Spectrum blue"
     :value "#1e8ce1"
     :swatch "bg-spectrum-blue"
-    :usage "Focus, secondary control borders, dropdown carets, and badge accents."}
+    :usage "Focus, control accents, dropdown carets, and badge accents."}
    {:name "Spectrum teal"
     :value "#1ebea0"
     :swatch "bg-spectrum-teal"
@@ -79,6 +79,78 @@
     :value "#ff3782"
     :swatch "bg-spectrum-rose"
     :usage "Danger buttons with white text, danger alerts, and error accents."}])
+
+(def nocturne-color-tokens
+  [{:name "Nocturne blue"
+    :value "#0074ff"
+    :swatch "bg-nocturne-blue"
+    :usage "CTA buttons and control/focus accents."}
+   {:name "Nocturne cyan"
+    :value "#00b0ff"
+    :swatch "bg-nocturne-cyan"
+    :usage "Table rules and table-header tint."}
+   {:name "Nocturne coral"
+    :value "#ff7e58"
+    :swatch "bg-nocturne-coral"
+    :usage "Warnings and text-input carets."}
+   {:name "Nocturne navy"
+    :value "#040054"
+    :swatch "bg-nocturne-navy"
+    :usage "Active tabs, links, and text on tints."}
+   {:name "Nocturne burgundy"
+    :value "#540004"
+    :swatch "bg-nocturne-burgundy"
+    :usage "Selection and checkbox accent."}
+   {:name "Nocturne wine"
+    :value "#540028"
+    :swatch "bg-nocturne-wine"
+    :usage "Danger buttons with white text, danger alerts, and error accents."}])
+
+(def terrain-color-tokens
+  [{:name "Terrain blue"
+    :value "#005096"
+    :swatch "bg-terrain-blue"
+    :usage "CTA buttons, active tabs, links, and text on tints."}
+   {:name "Terrain green"
+    :value "#00873c"
+    :swatch "bg-terrain-green"
+    :usage "Focus, control accents, dropdown carets, and badge accents."}
+   {:name "Terrain leaf"
+    :value "#008c00"
+    :swatch "bg-terrain-leaf"
+    :usage "Table rules and table-header tint."}
+   {:name "Terrain orange"
+    :value "#ff8700"
+    :swatch "bg-terrain-orange"
+    :usage "Warnings and text-input carets."}
+   {:name "Terrain flame"
+    :value "#ff5000"
+    :swatch "bg-terrain-flame"
+    :usage "Selection and checkbox accent."}
+   {:name "Terrain red"
+    :value "#ff503c"
+    :swatch "bg-terrain-red"
+    :usage "Danger buttons with white text, danger alerts, and error accents."}])
+
+(def themes
+  {:spectrum {:id :spectrum
+              :label "Spectrum"
+              :scope "ui-spectrum"
+              :route-name :routes/design-system-tailwind-spectrum
+              :color-tokens spectrum-color-tokens}
+   :nocturne {:id :nocturne
+              :label "Nocturne"
+              :scope "ui-nocturne"
+              :route-name :routes/design-system-tailwind-nocturne
+              :color-tokens nocturne-color-tokens}
+   :terrain {:id :terrain
+             :label "Terrain"
+             :scope "ui-terrain"
+             :route-name :routes/design-system-tailwind-terrain
+             :color-tokens terrain-color-tokens}})
+
+(def theme-order
+  [:spectrum :nocturne :terrain])
 
 (def seed-color-tokens
   [{:name "seed/plum"
@@ -153,8 +225,8 @@
 
 (def overview-metrics
   [{:value "6"
-    :label "Spectrum UI colors"
-    :note "controls, carets, rules, and states"}
+    :label "theme UI colors"
+    :note "role tokens, not page hexes"}
    {:value "6"
     :label "seed data colors"
     :note "visualizer ink and highlights"}
@@ -166,8 +238,8 @@
     :note "one ui-* vocabulary"}])
 
 (def rules-to-use
-  ["Use ui-* classes for chrome and shared visual behavior; this page scopes the palette with ui-spectrum."
-   "Use Spectrum tokens for controls, focus, carets, table rules, badges, and alerts."
+  ["Use ui-* classes for chrome and shared visual behavior; apply ui-theme plus one theme class."
+   "Use theme role tokens for controls, focus, carets, CTAs, table rules, badges, and alerts."
    "Use seed tokens for visualizer lines and data highlights; keep them separate from general UI chrome."
    "Use semantic tokens for color instead of raw hex values."
    "Use the shared size, weight, radius, and shadow scale."])
@@ -197,7 +269,7 @@
     "ui radius, full radius, modal shadow"]])
 
 (def exceptions
-  ["Visualizer data colors use the seed palette: white canvases, plum lines, and seed-colored note or cell highlights. They are demonstrated in the Visualizers section and stay separate from Spectrum UI chrome."
+  ["Visualizer data colors use the seed palette: white canvases, plum lines, and seed-colored note or cell highlights. They are demonstrated in the Visualizers section and stay separate from theme UI chrome."
    "Sticky table headers/columns, especially in the Beating Analyzer and intervalic table, keep their layout-specific behavior. They should inherit table tokens where that can be done without changing the data interaction."
    "Beating Analyzer's page-level invert filter and canvas/SVG drawing are out of scope for this pass."
    "Tailwind preflight is intentionally not loaded yet. A scoped body rule only affects pages using ui-page; existing views and the old global stylesheet remain untouched until the views are migrated."])
@@ -296,18 +368,18 @@
      ^{:key (:name token)} [color-card token])])
 
 (defn- overview
-  []
+  [theme]
   (section "overview"
            "Overview"
-           "This is the Spectrum variant of the normalized Tailwind candidate. Spectrum applies to UI chrome; the seed palette drives the visualizer specimens."
+           (str "This is the " (:label theme) " theme variant of the normalized Tailwind candidate. The page and components are shared; only the theme role tokens change. The seed palette drives the visualizer specimens.")
            [:div {:class "grid gap-3 sm:grid-cols-2 lg:grid-cols-4"}
             (for [metric overview-metrics]
               ^{:key (:label metric)} [metric-card metric])]
            [:div {:class "ui-alert"}
-            "Views are not changed in this pass. The neutral normalized page and legacy inventory remain available for comparison."]))
+            "Switch themes above to compare. Views are not changed in this pass; the neutral normalized page and legacy inventory remain available."]))
 
 (defn- foundations
-  []
+  [theme]
   (section "foundations"
            "Foundations"
            "A small shared vocabulary replaces the current mix of ad-hoc colors, sizes, spacing, radii, and shadows."
@@ -315,10 +387,10 @@
                        [:p {:class "ui-copy"}
                         "White and black remain the base theme. These neutral tokens cover text, surfaces, and dividers."]
                        [color-grid base-color-tokens])
-           (subsection "Spectrum UI"
+           (subsection (str (:label theme) " UI")
                        [:p {:class "ui-copy"}
-                        "Six Spectrum colors cover focus, secondary borders, carets, table rules, warnings, primary controls, selection, and errors. They are scoped to ui-spectrum on this page."]
-                       [color-grid spectrum-color-tokens])
+                        "Six theme colors cover focus, controls, carets, table rules, warnings, selection, and errors. Switching the theme class swaps this token set for the shared components."]
+                       [color-grid (:color-tokens theme)])
            (subsection "Seed data"
                        [:p {:class "ui-copy"}
                         "Six seed colors stay with the visualizers: plum ink for lines, blue and orange for interval seeds, cyan and favorite pink for highlighted notes and cells, and yellow for the selected ring."]
@@ -375,7 +447,7 @@
   []
   (section "buttons"
            "Buttons & tabs"
-           "CTA buttons use Spectrum teal with white text, default outlines use Spectrum blue, danger uses Spectrum rose with white text, and active tabs use deep. Hover, focus, and disabled behavior is defined once."
+           "CTA buttons use the theme CTA color with white text, default outlines use the control color, danger uses the danger color with white text, and active tabs use the strong color. Hover, focus, and disabled behavior is defined once."
            (specimen "Button hierarchy"
                      "ui-button · ui-button--primary · ui-button--ghost · ui-button--danger"
                      [:div {:class "flex flex-wrap items-center gap-2"}
@@ -404,7 +476,7 @@
   []
   (section "forms"
            "Forms"
-           "Fields share one label, control, help, focus, and disabled treatment. Spectrum blue borders and dropdown carets, orange text-input carets, and magenta checkbox accents keep controls readable."
+           "Fields share one label, control, help, focus, and disabled treatment. Theme control borders and dropdown carets, warning text-input carets, and selection checkbox accents keep controls readable."
            [:div {:class "ui-panel grid gap-4 md:grid-cols-2"}
             [:label {:class "ui-field"}
              [:span {:class "ui-label"} "Scale name"]
@@ -441,7 +513,7 @@
   []
   (section "visualizers"
            "Visualizers"
-           "The pitch wheel, lattice, and horogram examples use white canvases and plum seed ink. Their highlighted notes and cells use the seed palette; the page chrome around them uses the Spectrum UI palette."
+           "The pitch wheel, lattice, and horogram examples use white canvases and plum seed ink. Their highlighted notes and cells use the seed palette; the page chrome around them uses the active theme palette."
            [:div {:class "grid gap-4 xl:grid-cols-2"}
             [visualizer-card
              "pitch-wheel-sample"
@@ -464,7 +536,7 @@
   []
   (section "data"
            "Tables & badges"
-           "Base and dense tables share the same structure and use Spectrum teal rules and header tint. Badges use a subtle Spectrum blue surface; semantic status belongs in alerts."
+           "Base and dense tables share the same structure and use the theme table color for rules and header tint. Badges use a subtle control tint; semantic status belongs in alerts."
            (specimen "Base table"
                      "ui-panel--flush · ui-table"
                      [:div {:class "ui-panel--flush"} [data-table "ui-table"]])
@@ -483,7 +555,7 @@
   []
   (section "feedback"
            "Alerts"
-           "Use alerts for semantic feedback. Spectrum rose and orange carry danger and warning; neutral alerts stay neutral."
+           "Use alerts for semantic feedback. The theme danger and warning roles carry danger and warning; neutral alerts stay neutral."
            [:div {:class "space-y-2"}
             [:div {:class "ui-alert"}
              "A neutral notice uses the default surface treatment."]
@@ -555,13 +627,27 @@
            [:p {:class "ui-copy"}
             "After review, the migration sequence should be: shared controls and panels, then page shells, then data tables, then the visualizer-specific colors and canvas art. The raw inventory stays available for comparison."]))
 
+(defn- theme-switcher
+  [current-theme]
+  [:nav {:aria-label "Design system themes"
+         :class "flex flex-wrap items-center gap-2"}
+   [:span {:class "ui-meta"} "Theme"]
+   (for [theme-id theme-order
+         :let [theme (get themes theme-id)
+               active? (= (:id current-theme) theme-id)]]
+     ^{:key theme-id}
+     [:a {:class (str "ui-tab no-underline text-xs" (when active? " ui-tab--active"))
+          :href (href (:route-name theme))
+          :aria-current (when active? "page")}
+      (:label theme)])])
+
 (defn screen
-  []
-  [:div {:class "ui-page ui-spectrum"}
+  [theme]
+  [:div {:class (str "ui-page ui-theme " (:scope theme))}
    [:div {:class "mx-auto max-w-7xl space-y-10"}
     [:header {:class "space-y-3"}
      [:div {:class "flex flex-wrap items-center justify-between gap-2"}
-      [:span {:class "ui-badge"} "Tailwind candidate · Spectrum"]
+      [:span {:class "ui-badge"} (str "Tailwind candidate · " (:label theme))]
       [:div {:class "flex flex-wrap items-center gap-4"}
        [:a {:class "ui-link text-xs" :href (href :routes/home)} "Home"]
        [:a {:class "ui-link text-xs"
@@ -572,15 +658,16 @@
         "Color palettes"]
        [:a {:class "ui-link text-xs" :href (href :routes/design-system)}
         "Legacy raw inventory"]]]
-     [:h1 {:class "ui-title"} "Spectrum UI system"]
+     [:h1 {:class "ui-title"} (str (:label theme) " UI system")]
      [:p {:class "ui-lead"}
-      "A Spectrum-palette variant of the normalized Tailwind vocabulary, with live white-canvas visualizer examples using the seed palette."]
-     [:nav {:aria-label "Spectrum design system sections" :class "flex flex-wrap gap-x-4 gap-y-1"}
+      (str "A " (:label theme) "-palette variant of the normalized Tailwind vocabulary. The page and components are shared; only the theme role tokens change. Live white-canvas visualizers use the seed palette.")]
+     [theme-switcher theme]
+     [:nav {:aria-label "Design system sections" :class "flex flex-wrap gap-x-4 gap-y-1"}
       (for [[id label] section-links]
         ^{:key id}
         [:a {:class "ui-link text-xs" :href (str "#" id)} label])]]
-    [overview]
-    [foundations]
+    [overview theme]
+    [foundations theme]
     [typography]
     [buttons]
     [forms]
@@ -591,8 +678,16 @@
     [rules]
     [exceptions-section]
     [:footer {:class "ui-meta border-t border-line-soft pt-4"}
-     "Existing views are unchanged. This Spectrum candidate is for review alongside the neutral normalized page."]]])
+     (str "Existing views are unchanged. The " (:label theme) " theme is for review alongside the neutral normalized page.")]]])
 
-(defn main
+(defn spectrum-main
   []
-  [screen])
+  [screen (:spectrum themes)])
+
+(defn nocturne-main
+  []
+  [screen (:nocturne themes)])
+
+(defn terrain-main
+  []
+  [screen (:terrain themes)])

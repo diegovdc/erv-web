@@ -496,7 +496,13 @@
        [:a {:class "ui-link text-xs" :href (href :routes/home)} "Home"]
        [:a {:class "ui-link text-xs"
             :href (href :routes/design-system-tailwind-spectrum)}
-        "Spectrum version"]
+        "Spectrum UI"]
+       [:a {:class "ui-link text-xs"
+            :href (href :routes/design-system-tailwind-nocturne)}
+        "Nocturne UI"]
+       [:a {:class "ui-link text-xs"
+            :href (href :routes/design-system-tailwind-terrain)}
+        "Terrain UI"]
        [:a {:class "ui-link text-xs"
             :href (href :routes/design-system-palettes)}
         "Color palettes"]
