@@ -74,7 +74,7 @@
                      (js/document.getElementById scale-input-id)
                      .-value
                      parse-scale)]
-          (set-marwa! scale)))}
+          (set-marwa! scale))) :class "ui-button"}
      "Calculate generators"]]])
 
 (defn generator-sequences [state]
@@ -104,7 +104,7 @@
            [:td [:button {:on-click
                           #(swap! state assoc
                                   :marwa/selected-generator-sequence-data
-                                  data)}
+                                  data) :class "ui-button"}
                  "Permutate"]]])
         seqs)]]]))
 
@@ -119,7 +119,7 @@
    {:on-click
     (fn [_]
       #_(scale/demo-scale*
-         (:scale (edo/from-pattern scale))))}
+         (:scale (edo/from-pattern scale)))) :class "ui-button"}
    "Demo"])
 
 (defn permutations [state]

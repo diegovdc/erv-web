@@ -14,7 +14,7 @@
                :disabled (boolean loading?)
                :on-click (fn [_]
                            (rf/dispatch
-                            [:editor/generate-share-link kind]))}
+                            [:editor/generate-share-link kind])) :class "ui-button"}
       button-label]
      (when loading?
        [:p {:style {:color "var(--color-ink-muted)"}} "Generating link..."])
@@ -34,7 +34,7 @@
                           :margin-top 4}}]]
         [:button {:type "button"
                   :on-click (fn [_]
-                              (rf/dispatch [:editor/copy-text url]))}
+                              (rf/dispatch [:editor/copy-text url])) :class "ui-button"}
          copy-label]])]))
 
 

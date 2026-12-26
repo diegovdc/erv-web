@@ -123,7 +123,7 @@
      [:p
       [:button {:type "button"
                 :disabled (= state :enabling)
-                :on-click (fn [_] (enable!))}
+                :on-click (fn [_] (enable!)) :class "ui-button"}
        (case state
          :enabling "Enabling..."
          :enabled "Refresh MIDI inputs"
@@ -149,7 +149,7 @@
       [synth/synth-controls]]
      [:p
       [:button {:type "button"
-                :on-click (fn [_] (play-test-note!))}
+                :on-click (fn [_] (play-test-note!)) :class "ui-button"}
        "Test note"]]
      [:div {:style {:margin-top 20}}
       [:h2 "Presets"]

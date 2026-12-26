@@ -64,7 +64,7 @@
                                  (reset! subsets-page 0)
                                  (reset! modal-data {:cps cps
                                                      :subcps-name subcps-name
-                                                     :subcps subcps}))}
+                                                     :subcps subcps})) :class "ui-button"}
                       "Show Details"]]]))
 
 (defn filter-factors
@@ -110,10 +110,10 @@
         show-tidal-names? (:tidal-names @(rf/subscribe [:query-params]))]
     [:div
      [:div {:style {:display "flex" :justify-content "center" :gap 16}}
-      [:button {:on-click (fn [] (swap! page-atom (comp #(max 0 %) dec)))} "<<"]
+      [:button {:on-click (fn [] (swap! page-atom (comp #(max 0 %) dec))) :class "ui-button"} "<<"]
       [:p (str (inc @page-atom) "/" total-pages)]
       [:button {:on-click (fn []
-                            (swap! page-atom (comp #(min (dec total-pages) %) inc)))} ">>"]]
+                            (swap! page-atom (comp #(min (dec total-pages) %) inc))) :class "ui-button"} ">>"]]
      [:table
       [:thead
        [:tr

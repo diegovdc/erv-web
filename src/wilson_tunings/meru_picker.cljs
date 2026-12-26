@@ -102,13 +102,13 @@
                :disabled (not selected)
                :on-click (fn [_]
                            (when (and selected on-test-note)
-                             (on-test-note)))}
+                             (on-test-note))) :class "ui-button"}
       "Test note"]
      [:button {:type "button"
                :disabled (not selected)
                :on-click (fn [_]
                            (when selected
-                             (on-choose selected)))}
+                             (on-choose selected))) :class "ui-button"}
       "Use selected ring as tuning"]
      (when-not selected
        [:span {:style {:font-size 12
@@ -175,7 +175,7 @@
        series
        [:div
         [:button {:type "button"
-                  :on-click (fn [_] (reset! meru/selected-horogram nil))}
+                  :on-click (fn [_] (reset! meru/selected-horogram nil)) :class "ui-button"}
          "Back to favorites"]
         [favorite-series-detail
          {:series series

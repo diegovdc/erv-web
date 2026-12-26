@@ -251,10 +251,10 @@
      [:p [:b {:style {:color "blue"}} "Note"] ": no filters are selected by default. To populate the table select something. Using \"Select All\" can slow down the page."]
      [:div {:style {:display "flex" :gap 8 :flex-wrap "wrap"}}
       [:button
-       {:on-click (fn [] (update-all-filters beat-hz :beat-freqs false))}
+       {:on-click (fn [] (update-all-filters beat-hz :beat-freqs false)) :class "ui-button"}
        "Deselect All"]
       [:button
-       {:on-click (fn [] (update-all-filters beat-hz :beat-freqs true))}
+       {:on-click (fn [] (update-all-filters beat-hz :beat-freqs true)) :class "ui-button"}
        "Select All"]]
      [:div {:style {:display "flex" :gap 8 :flex-wrap "wrap"}}
       (map (fn [bf]
@@ -283,10 +283,10 @@
      [:h3 "Degrees filter"]
      [:div {:style {:display "flex" :gap 8 :flex-wrap "wrap"}}
       [:button
-       {:on-click (fn [] (update-all-filters degrees :degrees false))}
+       {:on-click (fn [] (update-all-filters degrees :degrees false)) :class "ui-button"}
        "Deselect All"]
       [:button
-       {:on-click (fn [] (update-all-filters degrees :degrees true))}
+       {:on-click (fn [] (update-all-filters degrees :degrees true)) :class "ui-button"}
        "Select All"]]
      [:div {:style {:display "flex" :gap 8 :flex-wrap "wrap"}}
       (map (fn [degree]
@@ -310,10 +310,10 @@
      [:h3 "Period filter"]
      [:div {:style {:display "flex" :gap 8 :flex-wrap "wrap"}}
       [:button
-       {:on-click (fn [] (update-all-filters periods :periods false))}
+       {:on-click (fn [] (update-all-filters periods :periods false)) :class "ui-button"}
        "Deselect All"]
       [:button
-       {:on-click (fn [] (update-all-filters periods :periods true))}
+       {:on-click (fn [] (update-all-filters periods :periods true)) :class "ui-button"}
        "Select All"]]
      [:div {:style {:display "flex" :gap 8 :flex-wrap "wrap"}}
       (map (fn [period]
@@ -737,7 +737,7 @@
      [:div
       [:button {:on-click (fn []
                             (rf/dispatch [::init])
-                            (rf/dispatch [::set-beat-data]))}
+                            (rf/dispatch [::set-beat-data])) :class "ui-button"}
        "Analyze Scale Beating"]]]))
 
 (rf/reg-fx
@@ -951,19 +951,19 @@
                   beat-freqs)]
             [:span
              [:button
-              {:on-click (fn [] (update-fn :lfo-mult synth-index 1))}
+              {:on-click (fn [] (update-fn :lfo-mult synth-index 1)) :class "ui-button"}
               "1"]
              [:button
-              {:on-click (fn [] (update-fn :lfo-mult synth-index (* lfo-mult 2)))}
+              {:on-click (fn [] (update-fn :lfo-mult synth-index (* lfo-mult 2))) :class "ui-button"}
               "*2"]
              [:button
-              {:on-click (fn [] (update-fn :lfo-mult synth-index (* lfo-mult 0.5)))}
+              {:on-click (fn [] (update-fn :lfo-mult synth-index (* lfo-mult 0.5))) :class "ui-button"}
               "/2"]]
             [:div
              [:button
               {:on-click (fn [] (rf/dispatch [::apply-beating-synth-lfo
                                               synth-index
-                                              pair-id]))}
+                                              pair-id])) :class "ui-button"}
               "Apply LFO@" (pretty-float 8 (* lfo-mult lfo-freq)) "hz"]]]]]))
 
 (defn beating-synth-controls-modal
@@ -1065,7 +1065,7 @@
                                    :params (nth synth-pairs-params 1)})]
 
                    [:div {:style {:display "flex" :justify-content "center" :gap 32}}
-                    [:button {:on-click (fn [] (rf/dispatch [::toggle-harmonic-pair-synth pair-data]))}
+                    [:button {:on-click (fn [] (rf/dispatch [::toggle-harmonic-pair-synth pair-data])) :class "ui-button"}
                      (if playing? "Stop Synth" "Start Synth")]]]}))))
 
 (defn main []
@@ -1085,7 +1085,7 @@ filter: invert(1);
         (degrees-filter)
         (periods-filter)
         (synth-controls)
-        [:div [:button {:on-click (fn [] (rf/dispatch [::stop-all-synths]))}  "Stop all synths"]]
+        [:div [:button {:on-click (fn [] (rf/dispatch [::stop-all-synths])) :class "ui-button"}  "Stop all synths"]]
         #_(table)
         (table2)
         (beating-synth-controls-modal)])]))

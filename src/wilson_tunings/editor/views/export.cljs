@@ -107,7 +107,7 @@
             [:p {:style {:margin "0 0 8px"}}
              (:warning export-data)]
             [:button {:type "button"
-                      :on-click (fn [_] (add-normalize-step!))}
+                      :on-click (fn [_] (add-normalize-step!)) :class "ui-button"}
              "Add normalize step"]])
          (when (:error export-data)
            [:p {:role "alert"
@@ -115,7 +115,7 @@
             (:error export-data)])
          [:div {:style {:margin-top 12}}
           [:button {:type "button"
-                    :on-click (fn [_] (export-scale!))}
+                    :on-click (fn [_] (export-scale!)) :class "ui-button"}
            (if (= format :scl-kbm)
              "Download .scl + .kbm"
              "Download .scl")]]])})))

@@ -44,14 +44,14 @@
                   :align-items "center"
                   :margin "8px 0"}}
     [:button {:type "button"
-              :on-click (fn [_] (on-preview scale-data))}
+              :on-click (fn [_] (on-preview scale-data)) :class "ui-button"}
      "Preview scale"]
     [:button {:type "button"
               :disabled (not preview?)
-              :on-click (fn [_] (on-test-note))}
+              :on-click (fn [_] (on-test-note)) :class "ui-button"}
      "Test note"]
     [:button {:type "button"
-              :on-click (fn [_] (on-use scale-data))}
+              :on-click (fn [_] (on-use scale-data)) :class "ui-button"}
      "Use this scale"]]
    [:p {:style {:margin "0 0 8px"
                 :font-size 12
@@ -89,7 +89,7 @@
                              (on-period-change
                               (.. event -target -value)))}]]]
      [:button {:type "button"
-               :on-click (fn [_] (on-generate))}
+               :on-click (fn [_] (on-generate)) :class "ui-button"}
       "Generate EDO"]
      (when error
        [:p {:style {:color "var(--color-danger)"}} error])
@@ -161,7 +161,7 @@
                   :color "var(--color-ink-muted)"}}
       "Ratios may be integers or fractions; separators can be commas or spaces."]
      [:button {:type "button"
-               :on-click (fn [_] (on-generate))}
+               :on-click (fn [_] (on-generate)) :class "ui-button"}
       "Generate Custom"]
      (when error
        [:p {:style {:color "var(--color-danger)"}} error])
@@ -205,7 +205,7 @@
                   :color "var(--color-ink-muted)"}}
       "Enter exactly three ratios; integers and fractions are both accepted."]
      [:button {:type "button"
-               :on-click (fn [_] (on-generate))}
+               :on-click (fn [_] (on-generate)) :class "ui-button"}
       "Generate Tritriadic"]
      (when error
        [:p {:style {:color "var(--color-danger)"}} error])
@@ -253,15 +253,15 @@
                                   (.. event -target -value)))}]]
           [:button {:type "button"
                     :disabled (= 1 (count sets))
-                    :on-click (fn [_] (on-remove-set index))}
+                    :on-click (fn [_] (on-remove-set index)) :class "ui-button"}
            "Remove"]])
        sets)]
      [:button {:type "button"
-               :on-click (fn [_] (on-add-set))}
+               :on-click (fn [_] (on-add-set)) :class "ui-button"}
       "+ Add ratio set"]
      [:div {:style {:margin-top 8}}
       [:button {:type "button"
-                :on-click (fn [_] (on-generate))}
+                :on-click (fn [_] (on-generate)) :class "ui-button"}
        "Generate Cross-set"]]
      (when error
        [:p {:style {:color "var(--color-danger)"}} error])
@@ -305,7 +305,7 @@
                   :color "var(--color-ink-muted)"}}
       "Factors may be integers or fractions; separators can be commas or spaces."]
      [:button {:type "button"
-               :on-click (fn [_] (on-generate))}
+               :on-click (fn [_] (on-generate)) :class "ui-button"}
       "Generate Diamond"]
      (when error
        [:p {:style {:color "var(--color-danger)"}} error])
@@ -346,7 +346,7 @@
                              (on-period-change
                               (.. event -target -value)))}]]
       [:button {:type "button"
-                :on-click (fn [_] (on-generate))}
+                :on-click (fn [_] (on-generate)) :class "ui-button"}
        "Generate Ratio MOS"]]
      (when error
        [:p {:style {:color "var(--color-danger)"}} error])
@@ -397,7 +397,7 @@
        :on-set-size-change on-set-size-change
        :on-period-change on-period-change}]
      [:button {:type "button"
-               :on-click (fn [_] (on-generate))}
+               :on-click (fn [_] (on-generate)) :class "ui-button"}
       "Generate CPS"]
      (when error
        [:p {:style {:color "var(--color-danger)"}} error])

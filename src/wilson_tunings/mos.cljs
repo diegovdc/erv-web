@@ -48,10 +48,10 @@
                                :text-align "center"
                                :width 20}}
                 (count intervals)]
-           [:button {:class "wt__mos-table-generate-secondary-mos-button"
+           [:button {:class "wt__mos-table-generate-secondary-mos-button ui-button"
                      :on-click #(calculate-sub-mos i state)}
             "Generate Secondary MOS"]
-           [:button {:class "wt__mos-table-generate-secondary-mos-button"
+           [:button {:class "wt__mos-table-generate-secondary-mos-button ui-button"
                      :on-click (fn [_]
                                  (marwa/set-marwa-mos-pattern-str!
                                   (str/join "," intervals))
@@ -130,7 +130,7 @@
      [:small {:class "wt__mos-secondary-data-mos-description"}
       "Row: " (count pattern) ", MOS: " (str/join ", " pattern)]
      [:div
-      [:button {:class (str "wt__mos-secondary-data-button "
+      [:button {:class (str "wt__mos-secondary-data-button ui-button "
                             (when (= :all-modes (state-map :mos/submos-representation-mode))
                               "selected"))
                 :on-click #(swap! state assoc
@@ -138,7 +138,7 @@
                 :style (when (= :all-modes (state-map :mos/submos-representation-mode))
                          {:background-color "var(--color-selection)"})}
        "Show modes"]
-      [:button {:class (str "wt__mos-secondary-data-button "
+      [:button {:class (str "wt__mos-secondary-data-button ui-button "
                             (when (= :unique-mos (state-map :mos/submos-representation-mode))
                               "selected"))
                 :on-click #(swap! state assoc
@@ -176,7 +176,7 @@
       :generator (@state :mos/generator)
       :on-period-change #(swap! state assoc :mos/period %)
       :on-generator-change #(swap! state assoc :mos/generator %)}]
-    [:button {:class "wt__mos-form-button"
+    [:button {:class "wt__mos-form-button ui-button"
               :style {:margin-top 5}
               :on-click #(calculate-mos state)} "Calculate"]]
    (when (@state :mos/mos)

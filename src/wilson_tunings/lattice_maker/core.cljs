@@ -219,7 +219,7 @@
   []
   [:div
    [:h1 "Lattice Maker"]
-   [:button {:on-click (fn [] (reset! scale-modal-open? true))} "Edit Scale"]
+   [:button {:on-click (fn [] (reset! scale-modal-open? true)) :class "ui-button"} "Edit Scale"]
    [:button {:type "button"
              :disabled (empty? @lattice-ratios)
              :title "Load this lattice's scale into the MIDI player"
@@ -229,7 +229,7 @@
                            (load-scale-to-midi!)
                            (catch :default e
                              (js/alert "There was an error loading the lattice scale into MIDI")
-                             (js/console.error e))))}
+                             (js/console.error e)))) :class "ui-button"}
     "Load scale to MIDI"]
    [:span {:style {:margin-left 16
                    :margin-right 16}}
@@ -264,7 +264,7 @@
                                                     (set-body-scrolling! true)
                                                     (catch :default e
                                                       (js/alert "There was an error generating the lattice")
-                                                      (js/console.error e))))}
+                                                      (js/console.error e)))) :class "ui-button"}
                              "Create Lattice"]]})
    [:div {:display "flex"}]
    [lattice-view]])

@@ -355,7 +355,7 @@
                         :cursor "pointer"
                         :font-family "inherit"
                         :font-size "inherit"
-                        :text-align "left"}}
+                        :text-align "left"} :class "ui-button"}
        [:div {:style {:min-width 0}}
         [:div {:style {:font-weight 600}}
          (transform-type-label (model/step-type step))]
@@ -372,7 +372,7 @@
                         :border "1px solid var(--color-line-soft)"
                         :background "var(--color-surface)"
                         :cursor "pointer"
-                        :font-size 11}}
+                        :font-size 11} :class "ui-button"}
        "Remove"]]
      (when open?
        [:div
@@ -384,7 +384,7 @@
          [:span "Transformation type"]
          [:strong (transform-type-label (model/step-type step))]
          [:button {:type "button"
-                   :on-click (fn [_] (rf/dispatch [:editor/apply-step id]))}
+                   :on-click (fn [_] (rf/dispatch [:editor/apply-step id])) :class "ui-button"}
           "Transform"]]
         (step-controls step input-scale)
         [:div {:style {:margin-top 8
@@ -422,7 +422,7 @@
                       :background "none"
                       :cursor (if enabled? "pointer" "default")
                       :opacity (if enabled? 1 0.5)
-                      :text-align "left"}}
+                      :text-align "left"} :class "ui-button"}
      "+ Add new step"]))
 
 
@@ -436,7 +436,7 @@
                     :border "1px solid var(--color-line-soft)"
                     :background "var(--color-surface)"
                     :cursor "pointer"
-                    :font-family "inherit"}}
+                    :font-family "inherit"} :class "ui-button"}
    [:div {:style {:font-weight 600}} label]
    [:div {:style {:font-size 12
                   :color "var(--color-ink-muted)"

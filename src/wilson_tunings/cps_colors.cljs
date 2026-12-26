@@ -160,11 +160,11 @@
                                                       "g" (rand-int 256)
                                                       "b" (rand-int 256)
                                                       "a" 1}])
-                                                %))))}
+                                                %)))) :class "ui-button"}
         "Randomize colors"]
        [:button {:on-click (fn [_]
                              (reset! selected-blend-mode
-                                     (-> blend-modes keys rand-nth)))}
+                                     (-> blend-modes keys rand-nth))) :class "ui-button"}
         "Randomize blend mode"]]]
 
      [:div {:style {:display "flex"
@@ -181,9 +181,9 @@
               [:div {:position "absolute"}
                (if (-> @pickers k :show?)
                  [:div (color-picker k color)
-                  [:button {:on-click on-click}
+                  [:button {:on-click on-click :class "ui-button"}
                    "Hide"]]
-                 [:button {:on-click on-click}
+                 [:button {:on-click on-click :class "ui-button"}
                   "Change"])]]]))
         (take (@cps-config :num-factors) (sort-by first (seq @color-atom)))))]
      [:div (combinations factors combos)]

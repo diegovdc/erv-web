@@ -35,11 +35,11 @@
                           :justify-content "flex-end"}}
             [:button {:type "button"
                       :on-click (fn [_] (submit-scale-save-dialog!
-                                          dialog library))}
+                                          dialog library)) :class "ui-button"}
              "Replace"]
             [:button {:type "button"
                       :on-click (fn [_] (rf/dispatch
-                                         [:editor/close-scale-save-dialog]))}
+                                         [:editor/close-scale-save-dialog])) :class "ui-button"}
              "Cancel"]]]
           [:div
            [:h2 {:style {:margin-top 0}} "Save scale to library"]
@@ -67,11 +67,11 @@
                           :margin-top 12}}
             [:button {:type "button"
                       :on-click (fn [_] (submit-scale-save-dialog!
-                                          dialog library))}
+                                          dialog library)) :class "ui-button"}
              "Save"]
             [:button {:type "button"
                       :on-click (fn [_] (rf/dispatch
-                                         [:editor/close-scale-save-dialog]))}
+                                         [:editor/close-scale-save-dialog])) :class "ui-button"}
              "Cancel"]]]))})))
 
 
@@ -119,17 +119,17 @@
                       [:button {:type "button"
                                 :data-testid "scale-explorer-export-edn"
                                 :on-click (fn [_] (export-collection-edn!
-                                                   entries))}
+                                                   entries)) :class "ui-button"}
                "Export collection as EDN"]
                       [:button {:type "button"
                                 :data-testid "scale-explorer-export-json"
                                 :on-click (fn [_] (export-collection-json!
-                                                   entries))}
+                                                   entries)) :class "ui-button"}
                "Export collection as JSON"]
                       [:button {:type "button"
                                 :data-testid "scale-explorer-export-zip"
                                 :on-click (fn [_] (export-collection-zip!
-                                                   entries))}
+                                                   entries)) :class "ui-button"}
                "Download collection as .scl + .kbm zip"]]
              (when status
                [:p {:role "status"
@@ -227,10 +227,10 @@
                  [:div {:style {:display "flex"
                                 :gap 8}}
                   [:button {:type "button"
-                            :on-click (fn [_] (load-scale-entry! entry))}
+                            :on-click (fn [_] (load-scale-entry! entry)) :class "ui-button"}
                    "Load"]
                   [:button {:type "button"
-                            :on-click (fn [_] (delete-scale-entry! entry))}
+                            :on-click (fn [_] (delete-scale-entry! entry)) :class "ui-button"}
                    "Delete"]]])
               [:p "No saved scales match these filters."])
             (when (seq filtered)
@@ -243,7 +243,7 @@
                          :on-click (fn [_]
                                      (rf/dispatch
                                       [:editor/set-scale-explorer-page
-                                       (max 0 (dec page))]))}
+                                       (max 0 (dec page))])) :class "ui-button"}
                 "Previous"]
                [:span (str "Page " (inc page) " of " page-count)]
                [:button {:type "button"
@@ -252,7 +252,7 @@
                                      (rf/dispatch
                                       [:editor/set-scale-explorer-page
                                        (min (dec page-count)
-                                            (inc page))]))}
+                                            (inc page))])) :class "ui-button"}
                 "Next"]])]
            [:p "No saved scales yet."])])})))
 
@@ -280,11 +280,11 @@
                           :justify-content "flex-end"}}
             [:button {:type "button"
                       :on-click (fn [_] (submit-session-save-dialog!
-                                          dialog library))}
+                                          dialog library)) :class "ui-button"}
              "Replace"]
             [:button {:type "button"
                       :on-click (fn [_] (rf/dispatch
-                                         [:editor/close-session-save-dialog]))}
+                                         [:editor/close-session-save-dialog])) :class "ui-button"}
              "Cancel"]]]
           [:div
            [:h2 {:style {:margin-top 0}} "Save session to library"]
@@ -320,11 +320,11 @@
                           :margin-top 12}}
             [:button {:type "button"
                       :on-click (fn [_] (submit-session-save-dialog!
-                                          dialog library))}
+                                          dialog library)) :class "ui-button"}
              "Save"]
             [:button {:type "button"
                       :on-click (fn [_] (rf/dispatch
-                                         [:editor/close-session-save-dialog]))}
+                                         [:editor/close-session-save-dialog])) :class "ui-button"}
              "Cancel"]]]))})))
 
 
@@ -360,10 +360,10 @@
               [:div {:style {:display "flex"
                              :gap 8}}
                [:button {:type "button"
-                         :on-click (fn [_] (load-session-entry! entry))}
+                         :on-click (fn [_] (load-session-entry! entry)) :class "ui-button"}
                 "Load"]
                [:button {:type "button"
-                         :on-click (fn [_] (delete-session-entry! entry))}
+                         :on-click (fn [_] (delete-session-entry! entry)) :class "ui-button"}
                 "Delete"]]])
            [:p "No saved sessions yet."])])})))
 

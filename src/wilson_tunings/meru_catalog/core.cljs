@@ -945,7 +945,7 @@
                                (.stopPropagation event)
                                (reset! status nil)
                                (reset! include-synth? false)
-                               (reset! share-open? true))}
+                               (reset! share-open? true)) :class "ui-button"}
           label]
          [modal/modal
           {:open? @share-open?
@@ -978,12 +978,12 @@
                [:button {:type "button"
                          :on-click (fn [event]
                                      (.stopPropagation event)
-                                     (copy-url! @include-synth?))}
+                                     (copy-url! @include-synth?)) :class "ui-button"}
                 "Copy link"]
                [:button {:type "button"
                          :on-click (fn [event]
                                      (.stopPropagation event)
-                                     (reset! share-open? false))}
+                                     (reset! share-open? false)) :class "ui-button"}
                 "Cancel"]]])}]]))))
 
 (defn favorite-toggle-button
@@ -1005,7 +1005,7 @@
                       :cursor "pointer"
                       :display "inline-flex"
                       :align-items "center"
-                      :line-height 0}}
+                      :line-height 0} :class "ui-button"}
      [heart-icon {:size 20
                   :filled? is-favorite?
                   :color heart-color}]]))
@@ -1085,7 +1085,7 @@
                             :on-click (fn [event]
                                         (.stopPropagation event)
                                         (synth/link-preset-to-formula!
-                                         (:id preset) formula))}
+                                         (:id preset) formula)) :class "ui-button"}
                    (str "Link " (:name preset))])]
 
                (seq matches)
@@ -1100,7 +1100,7 @@
                   [:button {:type "button"
                             :on-click (fn [event]
                                         (.stopPropagation event)
-                                        (reset! saving? true))}
+                                        (reset! saving? true)) :class "ui-button"}
                    "Save current synth & link"])
                 (when @saving?
                   [synth/preset-details-form
@@ -1149,7 +1149,7 @@
                             :cursor "pointer"
                             :display "inline-flex"
                             :align-items "center"}
-                    :on-click (fn [_] (open-horogram! series))}
+                    :on-click (fn [_] (open-horogram! series)) :class "ui-button"}
            [horogram-icon]]
           [:span {:style {:color "blue"
                           :cursor "pointer"}
@@ -1485,7 +1485,7 @@
         "Only show selected size"]]]
 
      [:button {:type "button"
-               :on-click (fn [_] (search-fn))}
+               :on-click (fn [_] (search-fn)) :class "ui-button"}
       "Search"]])))
 
 (defn favorite-entries
@@ -1628,7 +1628,7 @@
         [:option {:value "json"} "JSON"]
         [:option {:value "csv"} "CSV"]]]
       [:button {:type "button"
-                :on-click (fn [_] (download-favorites! format))}
+                :on-click (fn [_] (download-favorites! format)) :class "ui-button"}
        "Download favorites"]]
      [:p {:style {:margin "8px 0 0"
                   :font-size 12
@@ -1647,14 +1647,14 @@
         [:div [:button
                {:on-click (fn [_]
                             (swap! display-data-page
-                                   (comp #(max % 0) dec)))}
+                                   (comp #(max % 0) dec))) :class "ui-button"}
                "<"]
          [:span (min (inc @display-data-page) max-pages) "/" max-pages]
          [:button
           {:on-click (fn [_]
                        (swap! display-data-page
                               (comp #(min % max-pages)
-                                    inc)))}
+                                    inc))) :class "ui-button"}
           ">"]]
         [:div {:style {:padding-top 16}}]])
      (data-view (->> @display-data
@@ -1985,7 +1985,7 @@
                                             (default-recurrent-seed coefs))]
                                   (reset! seed-input text)
                                   (reset! error nil)
-                                  (compute-convergence! text)))}
+                                  (compute-convergence! text))) :class "ui-button"}
            "All 1s"]
           [:button {:type "button"
                     :disabled busy?
@@ -1993,7 +1993,7 @@
                                 (let [text (seed->text (random-recurrent-seed coefs))]
                                   (reset! seed-input text)
                                   (reset! error nil)
-                                  (compute-convergence! text)))}
+                                  (compute-convergence! text))) :class "ui-button"}
            "Random"]]
          [:div {:style {:display "flex"
                         :align-items "center"
@@ -2014,7 +2014,7 @@
                                     (generate! event)))}]
           [:button {:type "button"
                     :disabled busy?
-                    :on-click generate!}
+                    :on-click generate! :class "ui-button"}
            (if @generating? "Generating..." "Generate horogram")]
           [:button {:type "button"
                     :aria-label favorite-label
@@ -2035,7 +2035,7 @@
                             :display "inline-flex"
                             :align-items "center"
                             :line-height 0
-                            :opacity (if current-valid? 1 0.35)}}
+                            :opacity (if current-valid? 1 0.35)} :class "ui-button"}
            [heart-icon {:size 20
                         :filled? current-favorite?
                         :color heart-color}]]]
@@ -2083,7 +2083,7 @@
             [:button {:type "button"
                       :disabled busy?
                       :on-click (fn [_]
-                                  (revert-to-converged-horogram!))}
+                                  (revert-to-converged-horogram!)) :class "ui-button"}
              "Use converged horogram"]])
          (when (seq saved-configs)
            [:div {:style {:margin-top 8
@@ -2112,12 +2112,12 @@
                                        (reset! index-input (str index))
                                        (reset! error nil)
                                        (compute-convergence! text)
-                                       (generate! event)))}
+                                       (generate! event))) :class "ui-button"}
                 "Recall"]
                [:button {:type "button"
                          :on-click (fn [event]
                                      (.stopPropagation event)
-                                     (toggle-seed-favorite! formula seed index))}
+                                     (toggle-seed-favorite! formula seed index)) :class "ui-button"}
                 "Remove"]])])
 ]))))
 
@@ -2213,7 +2213,7 @@
                         "Select a ring in the horogram first")
                :on-click (fn [_]
                            (when selected
-                             (download-selected-scl! selected)))}
+                             (download-selected-scl! selected))) :class "ui-button"}
       "Download .scl"]
      (when-not scale
        [:span {:style {:margin-left 8

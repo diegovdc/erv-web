@@ -45,7 +45,7 @@
                                                        (take 15))]
                            (println "local-state" scale-size chord target-chord)
                            #_(println "voice-leading-data" voice-leading-data)
-                           (swap! local-state assoc :voice-leading-data voice-leading-data)))}
+                           (swap! local-state assoc :voice-leading-data voice-leading-data))) :class "ui-button"}
     "Calculate Closest Chords"]])
 
 (def ^:private tdhead-style {:style {:text-align "center"}})

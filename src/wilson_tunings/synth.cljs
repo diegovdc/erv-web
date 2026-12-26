@@ -989,11 +989,11 @@
                                                   :tags (vec (filter @tags
                                                                      preset-tags))})
                                   (reset! name "")
-                                  (reset! tags #{})))}
+                                  (reset! tags #{}))) :class "ui-button"}
            submit-label]
           (when on-cancel
             [:button {:type "button"
-                      :on-click (fn [_] (on-cancel))}
+                      :on-click (fn [_] (on-cancel)) :class "ui-button"}
              "Cancel"])]]))))
 
 (defn preset-row
@@ -1025,13 +1025,13 @@
       [:button {:type "button"
                 :on-click (fn [event]
                             (.stopPropagation event)
-                            (load-preset! (:id preset)))}
+                            (load-preset! (:id preset))) :class "ui-button"}
        "Load"]
       (when (and formula allow-unlink?)
         [:button {:type "button"
                   :on-click (fn [event]
                               (.stopPropagation event)
-                              (unlink-preset-from-formula! (:id preset) formula))}
+                              (unlink-preset-from-formula! (:id preset) formula)) :class "ui-button"}
          "Unlink"])
       (when allow-delete?
         [:button {:type "button"
@@ -1040,7 +1040,7 @@
                               (when (js/confirm
                                      (str "Delete preset \"" (:name preset)
                                           "\"? This also removes all its formula links."))
-                                (delete-preset! (:id preset))))}
+                                (delete-preset! (:id preset)))) :class "ui-button"}
          "Delete"])]]))
 
 (defn preset-browser
@@ -1116,7 +1116,7 @@
                         :gap 8
                         :flex-wrap "wrap"}}
           [:button {:type "button"
-                    :on-click (fn [_] (download-presets!))}
+                    :on-click (fn [_] (download-presets!)) :class "ui-button"}
            "Download presets"]
           [:label {:style {:display "inline-block"
                            :cursor "pointer"

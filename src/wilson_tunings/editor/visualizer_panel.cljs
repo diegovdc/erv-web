@@ -188,7 +188,7 @@
                        :color "var(--color-ink-muted)"}}
          [:p "No scale loaded."]
          [:button {:type "button"
-                   :on-click (fn [_] (on-open-generator))}
+                   :on-click (fn [_] (on-open-generator)) :class "ui-button"}
           "Choose a tuning"]]
 
         (= visualizer :lattice)

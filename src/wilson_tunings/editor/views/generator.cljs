@@ -90,7 +90,7 @@
                        :font-family "inherit"
                        :font-size "inherit"
                        :font-weight 600
-                       :text-align "left"}}
+                       :text-align "left"} :class "ui-button"}
       [:span "Tuning generator"]
       [:span (if open? "▾" "▸")]]
      [:div {:style {:font-size 12
@@ -122,7 +122,7 @@
           [:option {:value "meru"} "Meru"]
           [:option {:value "scale-archive"} "Scale Archive"]]
          [:button {:type "button"
-                   :on-click (fn [_] (open-generator-picker!))}
+                   :on-click (fn [_] (open-generator-picker!)) :class "ui-button"}
           (case (:generator-type state)
             :edo "Open EDO generator"
             :ratio-mos "Open Ratio MOS generator"

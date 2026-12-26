@@ -60,10 +60,10 @@
            (map (fn [[factors degrees]]
                   [:button
                    {:key factors
-                    :on-click #(set-degrees! degrees)}
+                    :on-click #(set-degrees! degrees) :class "ui-button"}
                    (str "{" (str/join ", " factors) "}")]))
            ((fn [btns] (conj btns [:button {:key "all"
-                                            :on-click #(set-degrees! (range 0 (count scale)))}
+                                            :on-click #(set-degrees! (range 0 (count scale))) :class "ui-button"}
                                    "all"]))))))
   (factors-btns (cps/make 3 [1 3 4 5 6 7])))
 
@@ -182,12 +182,12 @@
           (map (fn [val] [:option {:key val :value val} val])
                (range 1 (inc size)))]]])
      [:button {:style {:background-color "var(--color-theme-cta)" :color "var(--color-ink-inverse)"}
-               :on-click start-playing}
+               :on-click start-playing :class "ui-button"}
       (if (@player :playing?) "Update" "Start playing")]
      (when (@player :playing?)
        [:button
         {:style {:background-color "var(--color-danger)" :color "var(--color-ink-inverse)"}
-         :on-click #(do (gp/stop) (swap! player assoc :playing? false))}
+         :on-click #(do (gp/stop) (swap! player assoc :playing? false)) :class "ui-button"}
         "Stop"])
      (when (@player :playing?)
        [:div "Current note: set {"
@@ -241,7 +241,7 @@
                                                            factors
                                                            period)]
                        (swap! state assoc :cps/cps-scale scale-data)
-                       (swap! player assoc :min-shared-factors 0))))}
+                       (swap! player assoc :min-shared-factors 0)))) :class "ui-button"}
      "Generate CPS"]]
    (show-scale-data state)
    (y-space)

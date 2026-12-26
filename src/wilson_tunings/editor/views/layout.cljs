@@ -52,7 +52,7 @@
                     :border "none"
                     :background "none"
                     :cursor "pointer"
-                    :color "var(--color-ink)"}}
+                    :color "var(--color-ink)"} :class "ui-icon-button"}
    [stairs-icon]])
 
 
@@ -135,7 +135,7 @@
                 :on-click (fn [_] (open-scale-save-dialog!))
                 :style {:padding "4px 6px"
                         :cursor (if (str/blank? name) "default" "pointer")
-                        :opacity (if (str/blank? name) 0.5 1)}}
+                        :opacity (if (str/blank? name) 0.5 1)} :class "ui-button"}
        "Save to library"]]
      [:div {:style {:display "flex"
                     :gap 4
@@ -143,16 +143,16 @@
                     :align-items "center"
                     :flex "0 0 auto"}}
       [:button {:type "button"
-                :on-click (fn [_] (rf/dispatch [:editor/open-scale-explorer]))}
+                :on-click (fn [_] (rf/dispatch [:editor/open-scale-explorer])) :class "ui-button"}
        "Scale library"]
       [:button {:type "button"
-                :on-click (fn [_] (open-session-save-dialog! session))}
+                :on-click (fn [_] (open-session-save-dialog! session)) :class "ui-button"}
        "Save session"]
       [:button {:type "button"
-                :on-click (fn [_] (rf/dispatch [:editor/open-session-library]))}
+                :on-click (fn [_] (rf/dispatch [:editor/open-session-library])) :class "ui-button"}
        "Session library"]
       [:button {:type "button"
-                :on-click (fn [_] (rf/dispatch [:editor/open-share-dialog]))}
+                :on-click (fn [_] (rf/dispatch [:editor/open-share-dialog])) :class "ui-button"}
        "Share"]]]))
 
 
@@ -225,7 +225,7 @@
                          :opacity (if (seq (:scale (:scale-data state)))
                                     1
                                     0.5)
-                         :text-align "left"}}
+                         :text-align "left"} :class "ui-button"}
         "Export scale"]
        [:div {:style {:margin-top "auto"
                       :align-self "flex-end"

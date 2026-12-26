@@ -206,7 +206,7 @@
   [:div
    [:h1 "Constant Structure Analyzer"]
    [:button {:on-click
-             (fn [] (reset! show-instructions? true))}
+             (fn [] (reset! show-instructions? true)) :class "ui-button"}
     "Instructions"]
    (modal {:open? @show-instructions?
            :close-fn (fn [] (reset! show-instructions? false))
@@ -227,9 +227,9 @@
                   :value @scale-ratios
                   :on-change (fn [ev]
                                (reset! scale-ratios (-> ev .-target .-value)))}]]
-     [:button {:on-click regenerate-sketch} "Regenerate Graph"]
+     [:button {:on-click regenerate-sketch :class "ui-button"} "Regenerate Graph"]
      [:button {:type "button"
-               :on-click load-scale-to-midi!}
+               :on-click load-scale-to-midi! :class "ui-button"}
       "Load scale to MIDI"]]
     [:div
      [:label "Added Notes"]

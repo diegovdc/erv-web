@@ -393,7 +393,7 @@
               [:button {:type "button"
                         :on-click (fn [event]
                                     (.stopPropagation event)
-                                    (ensure-scale! entry))}
+                                    (ensure-scale! entry)) :class "ui-button"}
                "Retry"]]
        :else [:span {:style {:color "var(--color-ink-muted)"}} "Loading scale…"])]))
 
@@ -465,7 +465,7 @@
        [:option {:value "false"} "Non-rational"]]]
      [:button {:type "button"
                :data-testid "scale-archive-clear-filters"
-               :on-click reset-filters!}
+               :on-click reset-filters! :class "ui-button"}
       "Clear filters"]]))
 
 (defn- pagination
@@ -479,13 +479,13 @@
    [:button {:type "button"
              :aria-label "Previous page"
              :disabled (zero? current)
-             :on-click (fn [_] (set-page! (dec current)))}
+             :on-click (fn [_] (set-page! (dec current))) :class "ui-button"}
     "Previous"]
    [:span (str "Page " (inc current) " of " total)]
    [:button {:type "button"
              :aria-label "Next page"
              :disabled (>= (inc current) total)
-             :on-click (fn [_] (set-page! (inc current)))}
+             :on-click (fn [_] (set-page! (inc current))) :class "ui-button"}
     "Next"]])
 
 (defn- result-row
@@ -515,7 +515,7 @@
               :data-testid "scale-archive-open"
               :on-click (fn [event]
                           (.stopPropagation event)
-                          (select-entry! entry))}
+                          (select-entry! entry)) :class "ui-button"}
      "Preview"]]])
 
 (defn- results-view
@@ -569,7 +569,7 @@
     [:div {:data-testid "scale-archive-detail"}
      [:button {:type "button"
                :data-testid "scale-archive-back"
-               :on-click (fn [_] (reset! selected-filename nil))}
+               :on-click (fn [_] (reset! selected-filename nil)) :class "ui-button"}
       "Back to results"]
      [:h3 {:style {:margin-bottom 4}} (:description entry)]
      [:div {:style {:font-size 12
@@ -583,7 +583,7 @@
        [:div
         [:p {:style {:color "var(--color-danger)"}} error]
         [:button {:type "button"
-                  :on-click (fn [_] (select-entry! entry))}
+                  :on-click (fn [_] (select-entry! entry)) :class "ui-button"}
          "Retry"]]
 
        scale
@@ -602,12 +602,12 @@
                        :flex-wrap "wrap"}}
          [:button {:type "button"
                    :disabled loading?
-                   :on-click (fn [_] (on-test-note))}
+                   :on-click (fn [_] (on-test-note)) :class "ui-button"}
           "Test note"]
          [:button {:type "button"
                    :data-testid "scale-archive-use"
                    :on-click (fn [_]
-                               (on-choose (archive-scale-data entry scale)))}
+                               (on-choose (archive-scale-data entry scale))) :class "ui-button"}
           "Use this scale"]]]
 
        :else
@@ -629,7 +629,7 @@
        [:div
         [:p {:style {:color "var(--color-danger)"}} error]
         [:button {:type "button"
-                  :on-click (fn [_] (ensure-directory!))}
+                  :on-click (fn [_] (ensure-directory!)) :class "ui-button"}
          "Retry"]]
 
        (nil? directory)
