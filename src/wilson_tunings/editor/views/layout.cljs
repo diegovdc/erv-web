@@ -87,22 +87,22 @@
                      :title (str "Switch to tab " (inc index))
                      :aria-selected active?
                      :on-click (fn [_] (switch-tab! (:id tab)))
+                     :class (str "ui-tab"
+                                 (when active? " ui-tab--active"))
                      :style {:min-width 28
-                             :padding "4px 8px"
-                             :border "1px solid var(--color-line)"
-                             :background (if active? "var(--color-theme-strong)" "var(--color-surface)")
-                             :color (if active? "var(--color-theme-strong-ink)" "var(--color-ink)")
-                             :cursor "pointer"}}
+                             :padding "4px 8px"}}
             (str (inc index))]))]
       [:button {:type "button"
                 :title "Add tab"
                 :on-click (fn [_] (add-tab!))
+                :class "ui-button"
                 :style {:padding "4px 8px"
                         :cursor "pointer"}}
        "+"]
       [:button {:type "button"
                 :disabled (<= tab-count 1)
                 :on-click (fn [_] (delete-current-tab!))
+                :class "ui-button"
                 :style {:padding "4px 8px"
                         :cursor (if (<= tab-count 1) "default" "pointer")
                         :opacity (if (<= tab-count 1) 0.5 1)}}

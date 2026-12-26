@@ -19,35 +19,22 @@
                 (close-fn)
                 (restore-body-scrolling!))]
     [:div {:data-wilson-modal true
-           :style {:position "fixed"
-                   :top 0
-                   :left 0
-                   :z-index z-index
-                   :background-color "var(--color-overlay)"
-                   :height "100vh"
-                   :width  "100vw"
-                   :padding 16}
+           :class "ui-modal-backdrop items-start"
+           :style {:z-index z-index}
            :on-click (fn [ev]
                        (when stop-propagation? (.stopPropagation ev))
                        (when (identical? (.-target ev) (.-currentTarget ev))
                          (close)))}
-     [:div {:style {:width "100%"
-                    :max-width max-width
-                    :margin "0 auto"
-                    :background-color "var(--color-surface)"
-                    :padding 16
-                    :max-height "100%"
-                    :position "relative"
-                    :overflow-y "auto"}
+     [:div {:class "ui-modal"
+            :style {:max-width max-width
+                    :max-height "100%"}
             :on-click (when stop-propagation?
                         (fn [ev] (.stopPropagation ev)))}
-      [:div {:style {:position "absolute"
-                     :top 4
-                     :right 8
-                     :font-size 16
-                     :cursor "pointer"}
-             :on-click close}
-       "X"]
+      [:button {:type "button"
+                :class "ui-icon-button absolute right-2 top-2"
+                :aria-label "Close dialog"
+                :on-click close}
+       "×"]
       children]]))
 
 (def modal-content-class
