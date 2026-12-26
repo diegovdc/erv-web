@@ -7,6 +7,8 @@
   # Deployment mode and database name are not secrets and appear throughout
   # the app and bundle. Keep this narrowly scoped; do not add credential keys.
   SECRETS_SCAN_OMIT_KEYS = "APP_ENV,MONGODB_DB"
+  # MongoDB Node driver 8 requires Node >=22.24.0.
+  NODE_VERSION = "24"
 
 [[redirects]]
   from = "/api/*"

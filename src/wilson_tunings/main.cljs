@@ -1,7 +1,7 @@
 (ns wilson-tunings.main
   (:require
    [re-frame.core :as rf]
-   [reagent.dom :as dom]
+   [reagent.dom.client :as rdom]
    [taoensso.timbre :as timbre]
    [wilson-tunings.i18n :as i18n]
    [wilson-tunings.player :as player]
@@ -11,6 +11,8 @@
    [wilson-tunings.themes :as themes]))
 
 (timbre/set-level! :info)
+
+(defonce react-root (atom nil))
 
 (defn root-component []
   (let [current-route @(rf/subscribe [:current-route])
@@ -33,10 +35,11 @@
   ([element-id]
    (rf/clear-subscription-cache!)
    (let [root-el (.getElementById js/document element-id)
-     _router (router.setup/init! routes/routes)]
+         _router (router.setup/init! routes/routes)
+         root (or @react-root
+                  (reset! react-root (rdom/create-root root-el)))]
      (player/install-runtime-hooks!)
-     #_(dom/unmount-component-at-node root-el)
-     (dom/render [root-component] root-el))))
+     (rdom/render root [root-component]))))
 
 (defn stop []
   (println "Restarting"))
