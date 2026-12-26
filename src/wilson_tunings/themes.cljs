@@ -12,7 +12,7 @@
   [{:name "Spectrum blue"
     :value "#1e8ce1"
     :swatch "bg-spectrum-blue"
-    :usage "Focus, control accents, dropdown carets, and badge accents."}
+    :usage "Focus, control accents, links, dropdown carets, and badge accents."}
    {:name "Spectrum teal"
     :value "#1ebea0"
     :swatch "bg-spectrum-teal"
@@ -24,7 +24,7 @@
    {:name "Spectrum deep"
     :value "#003241"
     :swatch "bg-spectrum-deep"
-    :usage "Active tabs, links, and text on tints."}
+    :usage "Active tabs and text on tints."}
    {:name "Spectrum magenta"
     :value "#ff05c3"
     :swatch "bg-spectrum-magenta"
@@ -38,7 +38,7 @@
   [{:name "Nocturne blue"
     :value "#0074ff"
     :swatch "bg-nocturne-blue"
-    :usage "CTA buttons and control/focus accents."}
+    :usage "CTA buttons, links, and control/focus accents."}
    {:name "Nocturne cyan"
     :value "#00b0ff"
     :swatch "bg-nocturne-cyan"
@@ -50,7 +50,7 @@
    {:name "Nocturne navy"
     :value "#040054"
     :swatch "bg-nocturne-navy"
-    :usage "Active tabs, links, and text on tints."}
+    :usage "Active tabs and text on tints."}
    {:name "Nocturne burgundy"
     :value "#540004"
     :swatch "bg-nocturne-burgundy"
@@ -64,11 +64,11 @@
   [{:name "Terrain blue"
     :value "#005096"
     :swatch "bg-terrain-blue"
-    :usage "CTA buttons, active tabs, links, and text on tints."}
+    :usage "CTA buttons, active tabs, and text on tints."}
    {:name "Terrain green"
     :value "#00873c"
     :swatch "bg-terrain-green"
-    :usage "Focus, control accents, dropdown carets, and badge accents."}
+    :usage "Focus, control accents, links, dropdown carets, and badge accents."}
    {:name "Terrain leaf"
     :value "#008c00"
     :swatch "bg-terrain-leaf"

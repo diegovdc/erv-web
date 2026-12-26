@@ -168,8 +168,8 @@
   [:div
    [:h1 {:class "wt__title wt__mos-title"} "Moments of symmetry calculator"]
    [:div {:class "wt__credits"}
-    "Developed by: " [:a {:href "https://echoic.space"} "Diego Villaseñor"] " with guidance by Kraig Grady and Billy Stiltner. "
-    [:a {:href "https://github.com/diegovdc/erv-web"} "Source code"]]
+    "Developed by: " [:a {:class "ui-link" :href "https://echoic.space"} "Diego Villaseñor"] " with guidance by Kraig Grady and Billy Stiltner. "
+    [:a {:class "ui-link" :href "https://github.com/diegovdc/erv-web"} "Source code"]]
    [:div {:class "wt__mos-form"}
     [mos-inputs/inputs
      {:period (@state :mos/period)

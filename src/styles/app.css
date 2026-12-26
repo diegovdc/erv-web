@@ -355,7 +355,7 @@
   }
 
   .ui-theme .ui-link {
-    color: var(--color-theme-strong);
+    color: var(--color-theme-control);
   }
 
   .ui-theme .ui-button,

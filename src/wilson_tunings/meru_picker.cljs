@@ -167,7 +167,8 @@
        [:div
         [:p "You haven't favorited any Meru formulas yet."]
         [:p "Go to the Meru catalog and favorite some formulas, then return here."]
-        [:a {:href (href :routes/meru-catalog)
+        [:a {:class "ui-link"
+             :href (href :routes/meru-catalog)
              :on-click (fn [_] (on-close))}
          "Open the Meru catalog"]]
 

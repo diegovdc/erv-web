@@ -100,7 +100,7 @@
     [:p "To function this tool requires three parameters. A scale size (often the size of an EDO), the initial chord (in degrees) and the target chord (in degrees). The chords should be both have the same amount of notes, otherwise the results will not be correct."]
     [:p "Note that the target chord's root degree is actually unimportant, as the algorithm will return the  closest progression for that chord type sorted by the voice leading balance."]
     [:p "To build a chord progression simply choose a chord from the results and feed it back as the initial chord in the calculator."]
-    [:p "To try out your chord progressions you can use " [:a {:href "https://luphoria.com/xenpaper/"} "Xenpaper"] ", which uses the same chord syntax as the target chords produced by this calculator."]]
+    [:p "To try out your chord progressions you can use " [:a {:class "ui-link" :href "https://luphoria.com/xenpaper/"} "Xenpaper"] ", which uses the same chord syntax as the target chords produced by this calculator."]]
 
    [:div
     [:h2 "Purpose and theory"]

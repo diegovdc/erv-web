@@ -209,7 +209,8 @@
             (make-tidal-scale scale-data)]]
           [:div
            [:h3 "Scala file"]
-           [:a {:href (str "data:text/plain;charset=utf-8," (js/encodeURIComponent content))
+           [:a {:class "ui-link"
+                :href (str "data:text/plain;charset=utf-8," (js/encodeURIComponent content))
                 :download filename} (str "Download: " filename)]
            [:pre {:style {:background-color "var(--color-surface-muted)"}} content]]])
        [:small "Incomplete input. Click on the \"Generate\" button or check that the input data makes sense."]))])
@@ -218,7 +219,7 @@
   [:div
    [:h1 "Combination Product Sets Maker"]
    [:p "A tool for creating scales inspired by Erv Wilson's theories. "
-    [:a {:href "http://anaphoria.com/wilsoncps.html"} "http://anaphoria.com/wilsoncps.html"]]
+    [:a {:class "ui-link" :href "http://anaphoria.com/wilsoncps.html"} "http://anaphoria.com/wilsoncps.html"]]
    [:small "This is a work in progress, currenlty focusing on creating scales for use on Tidal Cycles."]
    [:form
     [:h2 "Input:"]
