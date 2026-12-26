@@ -598,8 +598,8 @@
     opacity: 1;
   }
 
-  /* Beating Analyzer intentionally inverts its page. Keep its sticky table
-     behavior and data-specific colors as a dedicated visualizer exception. */
+  /* Beating Analyzer keeps sticky headers/columns as a layout-specific
+     behavior; its data colors come from the visualizer palette. */
   .beating-analyzer__table {
     position: relative;
   }
@@ -608,7 +608,7 @@
   .beating-analyzer__table th,
   .beating-analyzer__table td {
     border-collapse: collapse;
-    border: 1px solid black;
+    border: 1px solid var(--color-line-soft);
   }
 
   .beating-analyzer__table th {
@@ -675,6 +675,6 @@
   .beating-analyzer__table tr:hover,
   .beating-analyzer__table tr:hover td:nth-child(1),
   .beating-analyzer__table tr:hover td:nth-child(2) {
-    background-color: beige;
+    background-color: var(--color-surface-muted);
   }
 }

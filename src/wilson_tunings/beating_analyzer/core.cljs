@@ -8,6 +8,7 @@
    [wilson-tunings.beating-analyzer.synths :as bas]
    [wilson-tunings.intervals :as intervals]
    [wilson-tunings.modal :refer [modal]]
+   [wilson-tunings.themes :as themes]
    [wilson-tunings.synthesis :as wt.s]
    [wilson-tunings.utils :refer [format parse-integers]]))
 
@@ -248,7 +249,7 @@
         filters @(rf/subscribe [::filters])]
     [:div
      [:h3 "Beat Frequencies filter"]
-     [:p [:b {:style {:color "blue"}} "Note"] ": no filters are selected by default. To populate the table select something. Using \"Select All\" can slow down the page."]
+     [:p [:b {:style {:color "var(--color-theme-control)"}} "Note"] ": no filters are selected by default. To populate the table select something. Using \"Select All\" can slow down the page."]
      [:div {:style {:display "flex" :gap 8 :flex-wrap "wrap"}}
       [:button
        {:on-click (fn [] (update-all-filters beat-hz :beat-freqs false)) :class "ui-button"}
@@ -431,9 +432,9 @@
                        :keys [ratio-1-partial ratio-2-partial]}]
                    (let [id (::id pair-data)]
                      [:span {:key id
-                             :style {:border "1px solid orange"
+                             :style {:border "1px solid var(--beating-pair-border)"
                                      :cursor "pointer"
-                                     :background-color (if (get synths id) "cyan" "transparent")}
+                                     :background-color (if (get synths id) "var(--beating-active-pair)" "transparent")}
                              :on-click (fn [] (rf/dispatch [::toggle-harmonic-pair-synth pair-data]))}
                       (str (eu/make-readable ratio-1-partial)
                            ","
@@ -469,9 +470,9 @@
       (into [:tr {:key (str root-label "-" deg-pair-label)}
              [:td root-label]
              [:td
-              [:span {:style {:border "1px solid orange"
+              [:span {:style {:border "1px solid var(--beating-pair-border)"
                               :cursor "pointer"
-                              :background-color (if (get synths synth-id) "cyan" "transparent")}
+                              :background-color (if (get synths synth-id) "var(--beating-active-pair)" "transparent")}
                       :on-click (fn []
                                   (rf/dispatch
                                    [::toggle-degree-pair-synth
@@ -602,7 +603,7 @@
   [:span {:style {:display "block"
                   :height 8
                   :width 8
-                  :background-color "red"
+                  :background-color "var(--beating-playing)"
                   :position "absolute"
                   :top 0
                   :right 0}}])
@@ -624,9 +625,9 @@
      (->> pairs
           (map (fn [{:keys [id label pair-data]}]
                  [:span {:key id
-                         :style {:border "1px solid orange"
+                         :style {:border "1px solid var(--beating-pair-border)"
                                  :cursor "pointer"
-                                 :background-color (if (get synths id) "cyan" "transparent")}
+                                 :background-color (if (get synths id) "var(--beating-active-pair)" "transparent")}
                          :on-context-menu (fn [ev]
                                             (.preventDefault ev)
                                             (rf/dispatch [::toggle-beating-synth-controls id]))
@@ -651,9 +652,9 @@
            [:td root-label]
            [:td
             {:position "relative"}
-            [:span {:style {:border "1px solid orange"
+            [:span {:style {:border "1px solid var(--beating-pair-border)"
                             :cursor "pointer"
-                            :background-color (if (get synths synth-id) "cyan" "transparent")}
+                            :background-color (if (get synths synth-id) "var(--beating-active-pair)" "transparent")}
                     :on-click (fn []
                                 (rf/dispatch
                                  [::toggle-degree-pair-synth
@@ -853,7 +854,7 @@
                         partial]))
                    partial-amps)]
      [:p "Note: the partials considered in table are " (str/join ", " partials)]
-     [:p [:b {:style {:color  "blue"}} "Tip"] ": right-click on the harmonic pairs synth button to bring up their controls."]]))
+     [:p [:b {:style {:color "var(--color-theme-control)"}} "Tip"] ": right-click on the harmonic pairs synth button to bring up their controls."]]))
 
 (rf/reg-event-fx
  ::toggle-beating-synth-controls
@@ -1068,14 +1069,18 @@
                     [:button {:on-click (fn [] (rf/dispatch [::toggle-harmonic-pair-synth pair-data])) :class "ui-button"}
                      (if playing? "Stop Synth" "Start Synth")]]]}))))
 
-(defn main []
-  (let [beat-data @(rf/subscribe [::beat-data])]
+(defn- css-rgb
+  [color]
+  (str "rgb(" (str/join ", " color) ")"))
 
+(defn main []
+  (let [beat-data @(rf/subscribe [::beat-data])
+        palette (themes/visualizer-colors
+                 @(rf/subscribe [:theme/visualizer]))]
     [:div
-     [:style "html {
-background: white;
-filter: invert(1);
-}"]
+     {:style {"--beating-pair-border" (css-rgb (:highlight-warm palette))
+              "--beating-active-pair" (css-rgb (:highlight-cool palette))
+              "--beating-playing" (css-rgb (:selected-ring palette))}}
      [:h1 "Beating Analyzer"]
      (ratios-input)
 
