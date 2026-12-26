@@ -5,6 +5,7 @@
    [re-frame.core :as rf]
    [reagent.core :as r]
    [wilson-tunings.modal :refer [modal]]
+   [wilson-tunings.i18n :refer [tr]]
    [wilson-tunings.intervals :as intervals]
    [wilson-tunings.runtime :as runtime]
    [wilson-tunings.themes :as themes]))
@@ -203,44 +204,46 @@
       [:div {:id pitch-wheel-host-id}])}))
 
 (defonce show-instructions? (r/atom false))
-(def instructions
-  [:div [:p "This tools allows you to visualize if a scale is a constant structure or not and figure out which notes to add to convert your scale into one. When a scale is not a constant structure red arcs will appear in the scale circle. Usually you will want to add notes to bissect some of these arcs. Added notes will appear as colored radius lines. When all arcs disappear then you have a constant structure."]
-   [:p "Notes should be specified as ratios (i.e. 3/2)."]
-   [:p "The period defaults to 2/1 and can be changed to any ratio."]
-   [:p "All notes should be written in a new line. And you can remove a note or add a comment by prefacing a line with a \";\" symbol."]])
+(defn instructions
+  []
+  [:div
+   [:p (tr :constant-structure.instructions.visualize)]
+   [:p (tr :constant-structure.instructions.ratios)]
+   [:p (tr :constant-structure.instructions.period)]
+   [:p (tr :constant-structure.instructions.comments)]])
 
 (defn main
   []
   [:div
-   [:h1 "Constant Structure Analyzer"]
+   [:h1 (tr :constant-structure.title)]
    [:button {:on-click
              (fn [] (reset! show-instructions? true)) :class "ui-button"}
-    "Instructions"]
+    (tr :constant-structure.instructions-button)]
    (modal {:open? @show-instructions?
            :close-fn (fn [] (reset! show-instructions? false))
-           :children instructions})
+           :children (instructions)})
    [:div {:style {:display "flex"
                   :gap 20}}
     [:div
-     [:label "Period"]
+     [:label (tr :constant-structure.period)]
      [:div
       [:input {:type "text"
                :value @period-string
                :on-change (fn [ev]
                             (reset! period-string (-> ev .-target .-value))) :class "ui-input w-auto"}]]
-     [:label "Scale Ratios"]
+     [:label (tr :constant-structure.scale-ratios)]
      [:div
       [:textarea {:style {:width 200}
                   :rows 24
                   :value @scale-ratios
                   :on-change (fn [ev]
                                (reset! scale-ratios (-> ev .-target .-value))) :class "ui-textarea w-auto"}]]
-     [:button {:on-click regenerate-sketch :class "ui-button"} "Regenerate Graph"]
+     [:button {:on-click regenerate-sketch :class "ui-button"} (tr :constant-structure.regenerate)]
      [:button {:type "button"
                :on-click load-scale-to-midi! :class "ui-button"}
-      "Load scale to MIDI"]]
+      (tr :constant-structure.load-midi)]]
     [:div
-     [:label "Added Notes"]
+     [:label (tr :constant-structure.added-notes)]
      [:div
       [:textarea {:style {:width 400}
                   :rows 12

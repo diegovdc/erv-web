@@ -655,3 +655,48 @@ beating-analyzer.synth.lfo-depth,LFO Depth,Profundidad de LFO
 beating-analyzer.synth.start,Start Synth,Iniciar sintetizador
 beating-analyzer.synth.stop,Stop Synth,Detener sintetizador
 beating-analyzer.stop-all,Stop all synths,Detener todos los sintetizadores
+constant-structure.title,Constant Structure Analyzer,Analizador de estructura constante
+constant-structure.instructions-button,Instructions,Instrucciones
+constant-structure.period,Period,Periodo
+constant-structure.scale-ratios,Scale Ratios,Razones de la escala
+constant-structure.regenerate,Regenerate Graph,Regenerar gráfica
+constant-structure.load-midi,Load scale to MIDI,Cargar escala en MIDI
+constant-structure.added-notes,Added Notes,Notas añadidas
+constant-structure.instructions.visualize,This tools allows you to visualize if a scale is a constant structure or not and figure out which notes to add to convert your scale into one. When a scale is not a constant structure red arcs will appear in the scale circle. Usually you will want to add notes to bissect some of these arcs. Added notes will appear as colored radius lines. When all arcs disappear then you have a constant structure.,"Esta herramienta te permite visualizar si una escala es de estructura constante o no y averiguar qué notas añadir para convertirla en una. Cuando una escala no es de estructura constante, aparecerán arcos rojos en el círculo de la escala. Normalmente querrás añadir notas para bisecar algunos de esos arcos. Las notas añadidas aparecerán como líneas radiales coloreadas. Cuando desaparezcan todos los arcos, tendrás una estructura constante."
+constant-structure.instructions.ratios,Notes should be specified as ratios (i.e. 3/2).,"Las notas deben especificarse como razones (p. ej., 3/2)."
+constant-structure.instructions.period,The period defaults to 2/1 and can be changed to any ratio.,El periodo es 2/1 por defecto y puede cambiarse a cualquier razón.
+constant-structure.instructions.comments,"All notes should be written in a new line. And you can remove a note or add a comment by prefacing a line with a "";"" symbol.",Todas las notas deben escribirse en una línea nueva. Puedes eliminar una nota o añadir un comentario anteponiendo el símbolo «;» a una línea.
+lattice-maker.title,Lattice Maker,Creador de retículas
+lattice-maker.edit-scale,Edit Scale,Editar escala
+lattice-maker.load-midi-title,Load this lattice's scale into the MIDI player,Cargar la escala de esta retícula en el reproductor MIDI
+lattice-maker.load-midi-error,There was an error loading the lattice scale into MIDI,Hubo un error al cargar la escala de la retícula en MIDI
+lattice-maker.load-midi,Load scale to MIDI,Cargar escala en MIDI
+lattice-maker.labels,Labels,Etiquetas
+lattice-maker.ratios,Ratios,Razones
+lattice-maker.factors,Factors,Factores
+lattice-maker.period,Period,Periodo
+lattice-maker.scale,Scale,Escala
+lattice-maker.generate-error,There was an error generating the lattice,Hubo un error al generar la retícula
+lattice-maker.create,Create Lattice,Crear retícula
+voice-leading.title,Voice leading tool,Herramienta de conducción de voces
+voice-leading.attribution,"Based on and inspired by Dmitri Tymozcko's ""A Geometry of Music""",Basada en e inspirada por «A Geometry of Music» de Dmitri Tymozcko
+voice-leading.subtitle,See below for the description of the tool the instructions.,Consulta más abajo la descripción de la herramienta y las instrucciones.
+voice-leading.scale-size,Scale Size,Tamaño de la escala
+voice-leading.initial-chord,Initial Chord,Acorde inicial
+voice-leading.target-chord,Target Chord,Acorde objetivo
+voice-leading.target-same-notes,IMPORTANT: Make sure that the target chord has the same amount of tones.,IMPORTANTE: asegúrate de que el acorde objetivo tenga la misma cantidad de notas.
+voice-leading.target-empty-help,If the target chord is of the same type as the initial chord this can be left empty.,"Si el acorde objetivo es del mismo tipo que el acorde inicial, puedes dejarlo vacío."
+voice-leading.calculate,Calculate Closest Chords,Calcular acordes más cercanos
+voice-leading.balance,Balance,Balance
+voice-leading.voice-movement,Voice Movement,Movimiento de voces
+voice-leading.initial-intervals,Initial Intervals,Intervalos iniciales
+voice-leading.target-intervals,Target Intervals,Intervalos objetivo
+voice-leading.instructions-heading,Instructions,Instrucciones
+voice-leading.instructions.p1,"To function this tool requires three parameters. A scale size (often the size of an EDO), the initial chord (in degrees) and the target chord (in degrees). The chords should be both have the same amount of notes, otherwise the results will not be correct.","Para funcionar, esta herramienta requiere tres parámetros: un tamaño de escala (a menudo el tamaño de un EDO), el acorde inicial (en grados) y el acorde objetivo (en grados). Ambos acordes deben tener la misma cantidad de notas; de lo contrario, los resultados no serán correctos."
+voice-leading.instructions.p2,"Note that the target chord's root degree is actually unimportant, as the algorithm will return the  closest progression for that chord type sorted by the voice leading balance.","Ten en cuenta que la nota raíz del acorde objetivo en realidad no es importante, ya que el algoritmo devolverá la progresión más cercana para ese tipo de acorde, ordenada por el balance de conducción de voces."
+voice-leading.instructions.p3,To build a chord progression simply choose a chord from the results and feed it back as the initial chord in the calculator.,"Para construir una progresión de acordes, elige un acorde de los resultados y úsalo de nuevo como acorde inicial en la calculadora."
+voice-leading.xenpaper,"To try out your chord progressions you can use {xenpaper}, which uses the same chord syntax as the target chords produced by this calculator.","Para probar tus progresiones de acordes puedes usar {xenpaper}, que usa la misma sintaxis de acordes que los acordes objetivo que produce esta calculadora."
+voice-leading.theory-heading,Purpose and theory,Propósito y teoría
+voice-leading.theory.p1,"The followig algorithm will provide the 15 closest target chords to any chord. The closeness of one chord to another is judged by the sum of the movements of each individual voice (positive if the voice moves to a higher pitch, and negative if it moves to a lower pitch). According to Tymozcko balanced chord progressions, where the voice movement is near 0 leads to smooth voice leading, which is often a desired characteristic in common practice music styles (obviously this is a matter of taste).","El algoritmo siguiente proporciona los 15 acordes objetivo más cercanos a cualquier acorde. La cercanía entre un acorde y otro se juzga por la suma de los movimientos de cada voz individual (positiva si la voz se mueve a una altura mayor, y negativa si se mueve a una altura menor). Según Tymozcko, las progresiones de acordes equilibradas, donde el movimiento de las voces se acerca a 0, conducen a una conducción de voces suave, que a menudo es una característica deseable en los estilos de música de práctica común (obviamente, esto es cuestión de gustos)."
+voice-leading.theory.p2,"For Tymozcko, a particular type of chord progression that is of interest is one where a chord leads to another chord of the same type. To facilitate finding such progressions one can leave the ""target chord"" field empty. Another chord progression of interest according to Tymozcko would be one where the intervals of a target chord are a permutation of the initial chord (i.e. in 12EDO a major chord (4 3 5) leading to a minor chord (3 4 5)). So the user of this tool may find it interesting to try out such chords.","Para Tymozcko, un tipo particular de progresión de acordes que resulta interesante es aquel en el que un acorde lleva a otro acorde del mismo tipo. Para facilitar encontrar esas progresiones, se puede dejar vacío el campo «acorde objetivo». Otra progresión de acordes interesante según Tymozcko sería aquella en la que los intervalos de un acorde objetivo son una permutación del acorde inicial (es decir, en 12EDO un acorde mayor (4 3 5) que lleva a un acorde menor (3 4 5)). Así que a quien use esta herramienta puede parecerle interesante probar tales acordes."
+voice-leading.theory.p3,"Lastly for Tymozcko the best progressions for a given EDO usually revolve around chords whose intervals are almost an equal division of such EDO. So for example, in 12EDO (4 4 4) divides the scale in three equal parts, thus chords like (4 3 5) and (3 4 5) which are near the symmetrical division will work very well at producing balanced voice leading. This of course poses a problem of what to do with prime EDOs, and as Tymozcko only deals with 12EDO, then the question remains open. Regardless of this, the tool will provide the most balanced options for any give chord pair.","Por último, para Tymozcko las mejores progresiones para un EDO dado suelen girar en torno a acordes cuyos intervalos son casi una división igual de dicho EDO. Por ejemplo, en 12EDO (4 4 4) divide la escala en tres partes iguales, así que acordes como (4 3 5) y (3 4 5), que están cerca de la división simétrica, funcionarán muy bien para producir una conducción de voces equilibrada. Esto plantea, por supuesto, el problema de qué hacer con los EDO primos, y como Tymozcko solo trata con 12EDO, la cuestión queda abierta. Independientemente de esto, la herramienta proporcionará las opciones más equilibradas para cualquier par de acordes dado."

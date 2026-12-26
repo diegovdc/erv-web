@@ -8,6 +8,7 @@
    [reagent.core :as r]
    [wilson-tunings.intervals :as intervals]
    [wilson-tunings.modal :as modal]
+   [wilson-tunings.i18n :refer [tr]]
    [wilson-tunings.runtime :as runtime]
    [wilson-tunings.themes :as themes]
    [wilson-tunings.utils :refer [set-body-scrolling!]]))
@@ -226,40 +227,40 @@
 (defn main
   []
   [:div
-   [:h1 "Lattice Maker"]
-   [:button {:on-click (fn [] (reset! scale-modal-open? true)) :class "ui-button"} "Edit Scale"]
+   [:h1 (tr :lattice-maker.title)]
+   [:button {:on-click (fn [] (reset! scale-modal-open? true)) :class "ui-button"} (tr :lattice-maker.edit-scale)]
    [:button {:type "button"
              :disabled (empty? @lattice-ratios)
-             :title "Load this lattice's scale into the MIDI player"
+             :title (tr :lattice-maker.load-midi-title)
              :style {:margin-left 8}
              :on-click (fn []
                          (try
                            (load-scale-to-midi!)
                            (catch :default e
-                             (js/alert "There was an error loading the lattice scale into MIDI")
+                             (js/alert (tr :lattice-maker.load-midi-error))
                              (js/console.error e)))) :class "ui-button"}
-    "Load scale to MIDI"]
+    (tr :lattice-maker.load-midi)]
    [:span {:style {:margin-left 16
                    :margin-right 16}}
-    "Labels  "
+    (str (tr :lattice-maker.labels) "  ")
     [:label [:input {:type "radio"
                      :name "text"
                      :checked (= :ratios @text-type)
-                     :on-change (fn [_] (set-text-type! :ratios)) :class "ui-check"}] "Ratios"]
+                     :on-change (fn [_] (set-text-type! :ratios)) :class "ui-check"}] (tr :lattice-maker.ratios)]
     [:label [:input {:type "radio"
                      :name "text"
                      :checked (= :factors @text-type)
-                     :on-change (fn [_] (set-text-type! :factors)) :class "ui-check"}] "Factors"]]
+                     :on-change (fn [_] (set-text-type! :factors)) :class "ui-check"}] (tr :lattice-maker.factors)]]
    (modal/modal {:open? @scale-modal-open?
                  :close-fn (fn [] (reset! scale-modal-open? false))
                  :children [:div
-                            [:div [:label "Period"]]
+                            [:div [:label (tr :lattice-maker.period)]]
                             [:input {:type "text"
                                      :value @period-string
                                      :on-change (fn [ev]
                                                   (reset! period-string
                                                           (-> ev .-target .-value))) :class "ui-input w-auto"}]
-                            [:div [:label "Scale"]]
+                            [:div [:label (tr :lattice-maker.scale)]]
                             [:textarea {:rows 30
                                         :value @scale-string
                                         :on-change (fn [ev]
@@ -271,8 +272,8 @@
                                                     (reset! scale-modal-open? false)
                                                     (set-body-scrolling! true)
                                                     (catch :default e
-                                                      (js/alert "There was an error generating the lattice")
+                                                      (js/alert (tr :lattice-maker.generate-error))
                                                       (js/console.error e)))) :class "ui-button"}
-                             "Create Lattice"]]})
+                             (tr :lattice-maker.create)]]})
    [:div {:display "flex"}]
    [lattice-view]])
