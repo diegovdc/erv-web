@@ -1,0 +1,100 @@
+const { test, expect } = require('./fixtures');
+
+test('Spanish override applies, persists, and is removed from the query string', async ({ page }) => {
+  await page.goto('/?lang=es-MX&keep=yes#section');
+
+  await expect(page).toHaveTitle('Explorador de afinaciones de Erv Wilson');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+
+  const url = new URL(page.url());
+  expect(url.searchParams.has('lang')).toBe(false);
+  expect(url.searchParams.get('keep')).toBe('yes');
+  expect(url.hash).toBe('#section');
+  expect(await page.evaluate(
+    () => localStorage.getItem('erv-web/i18n/locale'),
+  )).toBe('es');
+
+  await page.reload();
+  await expect(page).toHaveTitle('Explorador de afinaciones de Erv Wilson');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+
+  await page.getByRole('button', { name: 'Ajustes MIDI', exact: true }).click();
+  const modal = page.locator('[data-wilson-modal]');
+  await expect(modal.getByRole('heading', {
+    name: 'Configuración MIDI',
+    exact: true,
+  })).toBeVisible();
+  await expect(modal.getByRole('button', {
+    name: 'Activar MIDI',
+    exact: true,
+  })).toBeVisible();
+  await modal.getByRole('button', {
+    name: 'Cerrar diálogo',
+    exact: true,
+  }).click();
+});
+
+test.describe('Spanish browser locale', () => {
+  test.use({ locale: 'es-MX' });
+
+  test('is detected without being persisted', async ({ page }) => {
+    await page.goto('/');
+    await expect(page).toHaveTitle('Explorador de afinaciones de Erv Wilson');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+    expect(new URL(page.url()).searchParams.has('lang')).toBe(false);
+    expect(await page.evaluate(
+      () => localStorage.getItem('erv-web/i18n/locale'),
+    )).toBeNull();
+  });
+});
+
+test.describe('unsupported browser locale', () => {
+  test.use({ locale: 'fr-FR' });
+
+  test('falls back to English without persisting', async ({ page }) => {
+    await page.goto('/');
+    await expect(page).toHaveTitle("Erv Wilson's Tunings Explorer");
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    expect(await page.evaluate(
+      () => localStorage.getItem('erv-web/i18n/locale'),
+    )).toBeNull();
+  });
+});
+
+test('Meru share links omit the language query parameter', async ({ page }) => {
+  const formula = 'Hn = Hn-2 + Hn-1';
+  await page.goto(`/meru-catalog?formula=${encodeURIComponent(formula)}`);
+  const shareButton = page.getByRole('button', {
+    name: 'Share this formula',
+    exact: true,
+  });
+  await expect(shareButton).toBeVisible();
+
+  await page.evaluate(() => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('lang', 'es');
+    window.history.replaceState(window.history.state, '', url);
+    window.__copiedShareUrl = null;
+    Object.defineProperty(window.navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text) => {
+          window.__copiedShareUrl = text;
+        },
+      },
+    });
+  });
+
+  await shareButton.click();
+  await expect(page.getByRole('heading', {
+    name: 'Share formula',
+    exact: true,
+  })).toBeVisible();
+  await page.getByRole('button', { name: 'Copy link', exact: true }).click();
+  await page.waitForFunction(() => window.__copiedShareUrl !== null);
+
+  const copied = await page.evaluate(() => window.__copiedShareUrl);
+  const shareUrl = new URL(copied);
+  expect(shareUrl.searchParams.has('lang')).toBe(false);
+  expect(shareUrl.searchParams.get('formula')).toBe(formula);
+});

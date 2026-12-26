@@ -1,6 +1,7 @@
 (ns wilson-tunings.modal
   (:require
    [reagent.core :as r]
+   [wilson-tunings.i18n :refer [tr]]
    [wilson-tunings.utils :refer [set-body-scrolling!]]))
 
 (defn- restore-body-scrolling!
@@ -32,7 +33,7 @@
                         (fn [ev] (.stopPropagation ev)))}
       [:button {:type "button"
                 :class "ui-icon-button absolute right-2 top-2"
-                :aria-label "Close dialog"
+                :aria-label (tr :modal.close)
                 :on-click close}
        "×"]
       children]]))

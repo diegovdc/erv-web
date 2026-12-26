@@ -5,6 +5,7 @@
    [erv.scale.core :as scale]
    [reagent.core :as r]
    [shadow.resource :as resource]
+   [wilson-tunings.i18n :refer [tr]]
    [wilson-tunings.midi :as midi]
    [wilson-tunings.modal :as modal]
    [wilson-tunings.runtime :as runtime]
@@ -98,10 +99,10 @@
 (defn velocity-range-control
   []
   (let [range* @velocity-range]
-    [:label {:style {:display "block"
+     [:label {:style {:display "block"
                      :margin-bottom 8
                      :font-size "var(--text-xs)"}}
-     "MIDI velocity range: "
+     (tr :player.velocity.label) " "
      [:input {:type "range"
               :min 0
               :max 1
@@ -113,46 +114,46 @@
      [:span {:style {:margin-left 8}}
       (str (.toFixed range* 2))]
      [:div {:style {:font-size "var(--text-2xs)" :color "var(--color-ink-muted)"}}
-      "0 = max amplitude always; 1 = full MIDI velocity range"]]))
+      (tr :player.velocity.help)]]))
 
 (defn settings-panel
   []
   (let [{:keys [state inputs error]} @midi/status]
     [:div
-     [:p "Connect a MIDI controller, enable MIDI, then play some notes."]
+     [:p (tr :player.midi.instruction)]
      [:p
       [:button {:type "button"
                 :disabled (= state :enabling)
                 :on-click (fn [_] (enable!)) :class "ui-button"}
        (case state
-         :enabling "Enabling..."
-         :enabled "Refresh MIDI inputs"
-         "Enable MIDI")]]
+         :enabling (tr :player.midi.enabling)
+         :enabled (tr :player.midi.refresh)
+         (tr :player.midi.enable))]]
      (when error
        [:p {:style {:color "var(--color-danger)"}}
-        "Error: " error])
+        (tr :player.midi.error {:message error})])
      (when (= state :enabled)
        [:div
-        [:p "MIDI is enabled."]
+        [:p (tr :player.midi.enabled)]
         (if (seq inputs)
           [:div
-           [:p "Inputs:"]
+           [:p (tr :player.midi.inputs)]
            (into [:ul]
                  (for [input-name inputs]
                    [:li {:key input-name} input-name]))]
-          [:p "No MIDI inputs detected. Connect a controller and click \"Refresh MIDI inputs\"."])])
+          [:p (tr :player.midi.no-inputs)])])
      [:div {:style {:margin-top 20}}
-      [:h2 "Performance"]
+      [:h2 (tr :player.performance)]
       [velocity-range-control]]
      [:div {:style {:margin-top 20}}
-      [:h2 "Synth (MonoSynth)"]
+      [:h2 (tr :player.synth)]
       [synth/synth-controls]]
      [:p
       [:button {:type "button"
                 :on-click (fn [_] (play-test-note!)) :class "ui-button"}
-       "Test note"]]
+       (tr :player.test-note)]]
      [:div {:style {:margin-top 20}}
-      [:h2 "Presets"]
+      [:h2 (tr :player.presets)]
       [synth/preset-management]]]))
 
 (defn piano-icon
@@ -166,7 +167,9 @@
 (defn settings-button
   []
   (let [enabled? (= :enabled (:state @midi/status))
-        label (if enabled? "MIDI settings (MIDI enabled)" "MIDI settings")]
+        label (if enabled?
+                (tr :player.settings.button.enabled)
+                (tr :player.settings.button))]
     [:button {:type "button"
               :aria-label label
               :title label
@@ -183,7 +186,7 @@
      [piano-icon]
      (when enabled?
        [:span {:aria-hidden "true"
-               :title "MIDI enabled"
+               :title (tr :player.midi.enabled-tooltip)
                :style {:position "absolute"
                        :top 3
                        :right 3
@@ -207,7 +210,7 @@
       :children
       (when open?
         [:div
-         [:h2 {:style {:margin-top 0}} "MIDI Settings"]
+         [:h2 {:style {:margin-top 0}} (tr :player.settings.title)]
          [settings-panel]])}]))
 
 (defn test-page

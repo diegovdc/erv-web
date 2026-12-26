@@ -863,6 +863,7 @@
          coefs (:coefs series)
          seed (get-in series [:recurrent-series :seed])
          index (get-in series [:recurrent-series :index])]
+     (.delete params "lang")
      (if coefs
        (do
          (.set params "formula" (coefs->formula coefs))

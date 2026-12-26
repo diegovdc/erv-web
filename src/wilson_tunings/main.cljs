@@ -3,6 +3,7 @@
    [re-frame.core :as rf]
    [reagent.dom :as dom]
    [taoensso.timbre :as timbre]
+   [wilson-tunings.i18n :as i18n]
    [wilson-tunings.player :as player]
    [wilson-tunings.router.routes :as routes]
    [wilson-tunings.router.setup :as router.setup]
@@ -41,6 +42,7 @@
   (println "Restarting"))
 
 (defn ^:export init [opts]
+  (i18n/init!)
   (rf/dispatch [:initialize])
   (let [element-id
         (-> opts js->clj

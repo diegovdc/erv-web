@@ -1,0 +1,21 @@
+id,en,es
+app.title,Erv Wilson's Tunings Explorer,Explorador de afinaciones de Erv Wilson
+modal.close,Close dialog,Cerrar diálogo
+player.settings.button,MIDI settings,Ajustes MIDI
+player.settings.button.enabled,MIDI settings (MIDI enabled),Ajustes MIDI (MIDI activado)
+player.settings.title,MIDI Settings,Configuración MIDI
+player.midi.instruction,"Connect a MIDI controller, enable MIDI, then play some notes.","Conecta un controlador MIDI, activa MIDI y luego toca algunas notas."
+player.midi.enable,Enable MIDI,Activar MIDI
+player.midi.enabling,Enabling...,Activando...
+player.midi.refresh,Refresh MIDI inputs,Actualizar entradas MIDI
+player.midi.error,Error: {message},Error: {message}
+player.midi.enabled,MIDI is enabled.,MIDI está activado.
+player.midi.enabled-tooltip,MIDI enabled,MIDI activado
+player.midi.inputs,Inputs:,Entradas:
+player.midi.no-inputs,"No MIDI inputs detected. Connect a controller and click ""Refresh MIDI inputs"".","No se detectaron entradas MIDI. Conecta un controlador y haz clic en ""Actualizar entradas MIDI""."
+player.velocity.label,MIDI velocity range:,Rango de velocidad MIDI:
+player.velocity.help,0 = max amplitude always; 1 = full MIDI velocity range,0 = amplitud máxima siempre; 1 = rango completo de velocidad MIDI
+player.performance,Performance,Rendimiento
+player.synth,Synth (MonoSynth),Sintetizador (MonoSynth)
+player.test-note,Test note,Probar nota
+player.presets,Presets,Preajustes
