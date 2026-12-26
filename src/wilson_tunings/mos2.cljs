@@ -8,8 +8,8 @@
    [wilson-tunings.marwa :as marwa]
    [wilson-tunings.mos-horogram :as mos-horogram]
    [wilson-tunings.mos-inputs :as mos-inputs]
-   [wilson-tunings.state :refer [state]]
-   [wilson-tunings.utils :refer [format]]))
+   [wilson-tunings.i18n :refer [tr]]
+   [wilson-tunings.state :refer [state]]))
 
 (defonce result-view (r/atom :horogram))
 (defonce selected-ring (r/atom nil))
@@ -71,12 +71,12 @@
                        :on-click (fn [event]
                                    (.stopPropagation event)
                                    (calculate-sub-mos i state))}
-              "Generate Secondary MOS"]
+              (tr :mos.generate-secondary)]
              [:button {:class "ui-button ml-0.5"
                        :on-click (fn [event]
                                    (.stopPropagation event)
                                    (marwa-permutations! intervals))}
-              "Marwa Permutations"]]]]]))
+              (tr :mos.marwa-permutations)]]]]]))
      mos)))
 
 (defn order-submos-using-generator-strategy
@@ -95,18 +95,18 @@
     [:div [:b {:class "wt__mos-secondary-data-detail-description"}
            (str (count pattern) ")" generator "/" period)]]
     [:small {:class "my-0"}
-     "Generator: " generator ", "]
+     (tr :mos.submos.generator {:generator generator})]
     [:small {:class "my-0"}
-     "MOS: [" (str/join ", " pattern) "]"]]
+     (tr :mos.submos.mos {:pattern (str/join ", " pattern)})]]
    (->> submos
         (map-indexed
          (fn [i {:keys [mos degree mos-degrees]}]
            [:div {:key i :class "wt__mos-secondary-data-main-data"}
             [:code
-             (format "mode %s: [%s], degrees: [%s]"
-                     degree
-                     (str/join ", " mos)
-                     (str/join ", " mos-degrees))]])))])
+             (tr :mos.mode-label
+                     {:mode degree
+                      :mos (str/join ", " mos)
+                      :degrees (str/join ", " mos-degrees)})]])))])
 
 (defn get-submos-data [state-map]
   #_(state-map :mos/submos-data)
@@ -120,32 +120,46 @@
         submos-data (get-submos-data state-map)
         submos (filter :true-submos? submos-data)
         neighboring-submos (remove :true-submos? submos-data)
-        nothing-to-see (fn [] [:small "nil"])]
+        nothing-to-see (fn [] [:small (tr :mos.no-submos)])]
     [:div
-     [:h4 {:class "mb-0"} (str "Viewing data for: ") (count pattern) ")" (apply + pattern)]
+     [:h4 {:class "mb-0"} (tr :mos.viewing-data
+                                {:count (count pattern)
+                                 :sum (apply + pattern)})]
      [:small {:class "mt-0"}
-      "Row: " (count pattern) ", MOS: " (str/join ", " pattern)]
+      (tr :mos.row-label
+          {:count (count pattern)
+           :pattern (str/join ", " pattern)})]
      [:div
-      [:div [:label "Hide MOS with generator 1"
+      [:div [:label (tr :mos.hide-generator-1)
              [:input
               {:type "checkbox"
                :class "ui-check"
                :checked (@state :mos/remove-generator-1)
                :on-click #(swap! state update :mos/remove-generator-1 not)}]]]]
      [:div {:class "mb-5"}
-      [:h3 {:class "mb-0"} "Secondary MOS"]
+      [:h3 {:class "mb-0"} (tr :mos.secondary-mos)]
       (if (seq submos)
         (reverse (map-indexed (partial render-submos-data* @state) submos))
         (nothing-to-see))]]))
 
+(defn attribution
+  []
+  (let [[before rest] (str/split (tr :mos.attribution) #"\{developer\}" 2)
+        [middle after] (str/split (or rest "") #"\{source\}" 2)]
+    [:div {:class "mb-5 text-2xs"}
+     before
+     [:a {:class "ui-link" :href "https://echoic.space"} "Diego Villaseñor"]
+     middle
+     [:a {:class "ui-link" :href "https://github.com/diegovdc/erv-web"}
+      (tr :mos.source-code)]
+     (or after "")]))
+
 (defn main []
   [:div
-   [:h1 {:class "mb-2.5"} "Moments of symmetry calculator (V2)"]
+   [:h1 {:class "mb-2.5"} (tr :mos.title-v2)]
    [:div {:class "mb-5 text-2xs"}
-    "This is an version of the MOS calculator that has been optimized for calculating secondary MOS for large MOS. Therefore it does not show traverse MOS because at present they are only found in a sort of brute force way. At the moment this version does not have buttons for switching between different kinds of representation of the secondary MOS, and because of this, it only shows all modes for any given MOS."]
-   [:div {:class "mb-5 text-2xs"}
-    "Developed by: " [:a {:class "ui-link" :href "https://echoic.space"} "Diego Villaseñor"] " with guidance by Kraig Grady and Billy Stiltner. "
-    [:a {:class "ui-link" :href "https://github.com/diegovdc/erv-web"} "Source code"]]
+    (tr :mos.v2-description)]
+   [attribution]
    [:div {:class "wt__mos-form mb-2.5"}
     [mos-inputs/inputs
      {:period (@state :mos/period)
@@ -154,7 +168,7 @@
       :on-generator-change #(swap! state assoc :mos/generator %)}]
     [:button {:class "wt__mos-form-button ui-button"
               :style {:margin-top 5}
-              :on-click #(calculate-mos state)} "Calculate"]]
+              :on-click #(calculate-mos state)} (tr :mos.calculate)]]
    (when (@state :mos/mos)
      (let [mos (@state :mos/mos)]
        [:div
@@ -166,7 +180,7 @@
           [:div
            (when (nil? @selected-ring)
              [:p {:class "ui-meta mb-2.5 text-center"}
-              "Click a ring to select a pattern and load it to the synth."])
+              (tr :mos.click-ring)])
            [mos-horogram/selected-ring-actions
             {:mos mos
              :selected-index @selected-ring

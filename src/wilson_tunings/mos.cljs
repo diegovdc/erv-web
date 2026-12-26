@@ -8,6 +8,7 @@
    [wilson-tunings.marwa :as marwa]
    [wilson-tunings.mos-horogram :as mos-horogram]
    [wilson-tunings.mos-inputs :as mos-inputs]
+   [wilson-tunings.i18n :refer [tr]]
    [wilson-tunings.state :refer [state]]
    [wilson-tunings.utils :refer [format]]))
 
@@ -72,12 +73,12 @@
                        :on-click (fn [event]
                                    (.stopPropagation event)
                                    (calculate-sub-mos i state))}
-              "Generate Secondary MOS"]
+              (tr :mos.generate-secondary)]
              [:button {:class "ui-button ml-0.5"
                        :on-click (fn [event]
                                    (.stopPropagation event)
                                    (marwa-permutations! intervals))}
-              "Marwa Permutations"]]]]]))
+              (tr :mos.marwa-permutations)]]]]]))
      mos)))
 
 (defn order-submos-using-generator-strategy
@@ -96,9 +97,9 @@
     [:div [:b {:class "wt__mos-secondary-data-detail-description"}
            (str (count pattern) ")" generator "/" period)]]
     [:small {:class "my-0"}
-     "Generator: " generator ", "]
+     (tr :mos.submos.generator {:generator generator})]
     [:small {:class "my-0"}
-     "MOS: [" (str/join ", " pattern) "]"]]
+     (tr :mos.submos.mos {:pattern (str/join ", " pattern)})]]
    (case (state-map :mos/submos-representation-mode)
      :all-modes (->> submos
                      (order-submos-using-generator-strategy generator)
@@ -106,10 +107,10 @@
                       (fn [i {:keys [mos degree mos-degrees]}]
                         [:div {:key i :class "wt__mos-secondary-data-main-data"}
                          [:code
-                          (format "mode %s: [%s], degrees: [%s]"
-                                  degree
-                                  (str/join ", " mos)
-                                  (str/join ", " mos-degrees))]])))
+                          (tr :mos.mode-label
+                              {:mode degree
+                               :mos (str/join ", " mos)
+                               :degrees (str/join ", " mos-degrees)})]])))
      :unique-mos (map (fn [[mos group]]
                         (let [zero-rotation
                               (->> group
@@ -123,7 +124,7 @@
                             (format "[%s]"
                                     (str/join "," (or zero-rotation mos)))
                             (when-not zero-rotation
-                              [:small " this secondary MOS has no rotation to the first degree"])]]))
+                              [:small (str " " (tr :mos.unique-no-rotation))])]]))
                       submos-by-mos)
      nil)])
 
@@ -144,50 +145,64 @@
         neighboring-submos (maybe-remove-generator-1
                             (state-map :mos/remove-generator-1)
                             (remove :true-submos? submos-data))
-        nothing-to-see (fn [] [:small "nil"])]
+        nothing-to-see (fn [] [:small (tr :mos.no-submos)])]
     [:div
-     [:h4 {:class "mb-0"} (str "Viewing data for: ") (count pattern) ")" (apply + pattern)]
+     [:h4 {:class "mb-0"} (tr :mos.viewing-data
+                                {:count (count pattern)
+                                 :sum (apply + pattern)})]
      [:small {:class "mt-0"}
-      "Row: " (count pattern) ", MOS: " (str/join ", " pattern)]
+      (tr :mos.row-label
+          {:count (count pattern)
+           :pattern (str/join ", " pattern)})]
      [:div
       [:button {:class (str "ui-button "
                             (when (= :all-modes (state-map :mos/submos-representation-mode))
                               "bg-selection"))
                 :on-click #(swap! state assoc
                                   :mos/submos-representation-mode :all-modes)}
-       "Show modes"]
+       (tr :mos.show-modes)]
       [:button {:class (str "ui-button "
                             (when (= :unique-mos (state-map :mos/submos-representation-mode))
                               "bg-selection"))
                 :on-click #(swap! state assoc
                                   :mos/submos-representation-mode :unique-mos)}
-       "Show unique secondary MOS" [:small " (rotated to the first degree of the MOS)"]]
-      [:div [:label "Hide MOS with generator 1"
+       (tr :mos.show-unique) [:small (str " " (tr :mos.show-unique-help))]]
+      [:div [:label (tr :mos.hide-generator-1)
              [:input
               {:type "checkbox"
                :checked (@state :mos/remove-generator-1)
                :on-click #(swap! state update :mos/remove-generator-1 not) :class "ui-check"}]
-             [:small " (NOTE: if a secondary MOS is hidden we will let you know.)"]]]]
+             [:small (str " " (tr :mos.hide-generator-1-help))]]]]
      [:div {:class "mb-5"}
-      [:h3 {:class "mb-0"} "Secondary MOS"]
+      [:h3 {:class "mb-0"} (tr :mos.secondary-mos)]
       (when (> (count submos*) (count submos))
         [:div [:small {:style {:color "var(--color-danger)"}}
-               "A secondary MOS with generator 1 has been hidden."]])
+               (tr :mos.hidden-secondary)]])
       (if (seq submos)
         (reverse (map-indexed (partial render-submos-data* @state) submos))
         (nothing-to-see))
-      [:h3 {:class "mb-0"} "Traverse MOS"]
-      [:div [:small "A Transverse MOS is a MOS cycle that shares the same period but uses a different generator."]]
+      [:h3 {:class "mb-0"} (tr :mos.traverse-mos)]
+      [:div [:small (tr :mos.traverse-description)]]
       (if (seq neighboring-submos)
         (reverse (map-indexed (partial render-submos-data* @state) neighboring-submos))
         (nothing-to-see))]]))
 
+(defn attribution
+  []
+  (let [[before rest] (str/split (tr :mos.attribution) #"\{developer\}" 2)
+        [middle after] (str/split (or rest "") #"\{source\}" 2)]
+    [:div {:class "mb-5 text-2xs"}
+     before
+     [:a {:class "ui-link" :href "https://echoic.space"} "Diego Villaseñor"]
+     middle
+     [:a {:class "ui-link" :href "https://github.com/diegovdc/erv-web"}
+      (tr :mos.source-code)]
+     (or after "")]))
+
 (defn main []
   [:div
-   [:h1 {:class "mb-2.5"} "Moments of symmetry calculator"]
-   [:div {:class "mb-5 text-2xs"}
-    "Developed by: " [:a {:class "ui-link" :href "https://echoic.space"} "Diego Villaseñor"] " with guidance by Kraig Grady and Billy Stiltner. "
-    [:a {:class "ui-link" :href "https://github.com/diegovdc/erv-web"} "Source code"]]
+   [:h1 {:class "mb-2.5"} (tr :mos.title)]
+   [attribution]
    [:div {:class "wt__mos-form mb-2.5"}
     [mos-inputs/inputs
      {:period (@state :mos/period)
@@ -196,7 +211,7 @@
       :on-generator-change #(swap! state assoc :mos/generator %)}]
     [:button {:class "wt__mos-form-button ui-button"
               :style {:margin-top 5}
-              :on-click #(calculate-mos state)} "Calculate"]]
+              :on-click #(calculate-mos state)} (tr :mos.calculate)]]
    (when (@state :mos/mos)
      (let [mos (@state :mos/mos)]
        [:div
@@ -208,7 +223,7 @@
           [:div
            (when (nil? @selected-ring)
              [:p {:class "ui-meta mb-2.5 text-center"}
-              "Click a ring to select a pattern and load it to the synth."])
+              (tr :mos.click-ring)])
            [mos-horogram/selected-ring-actions
             {:mos mos
              :selected-index @selected-ring

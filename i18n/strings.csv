@@ -755,3 +755,50 @@ cps-colors.randomize-colors,Randomize colors,Aleatorizar colores
 cps-colors.randomize-blend,Randomize blend mode,Aleatorizar modo de mezcla
 cps-colors.hide,Hide,Ocultar
 cps-colors.change,Change,Cambiar
+mos.generate-secondary,Generate Secondary MOS,Generar MOS secundario
+mos.marwa-permutations,Marwa Permutations,Permutaciones de Marwa
+mos.submos.generator,"Generator: {generator}, ","Generador: {generator}, "
+mos.submos.mos,MOS: [{pattern}],MOS: [{pattern}]
+mos.mode-label,"mode {mode}: [{mos}], degrees: [{degrees}]","modo {mode}: [{mos}], grados: [{degrees}]"
+mos.unique-no-rotation,this secondary MOS has no rotation to the first degree,este MOS secundario no tiene rotación al primer grado
+mos.no-submos,nil,ninguno
+mos.viewing-data,Viewing data for: {count}){sum},Viendo datos para: {count}){sum}
+mos.row-label,"Row: {count}, MOS: [{pattern}]","Fila: {count}, MOS: [{pattern}]"
+mos.show-modes,Show modes,Mostrar modos
+mos.show-unique,Show unique secondary MOS,Mostrar MOS secundarios únicos
+mos.show-unique-help,(rotated to the first degree of the MOS),(rotados al primer grado del MOS)
+mos.hide-generator-1,Hide MOS with generator 1,Ocultar MOS con generador 1
+mos.hide-generator-1-help,(NOTE: if a secondary MOS is hidden we will let you know.),"(NOTA: si se oculta un MOS secundario, te lo indicaremos.)"
+mos.secondary-mos,Secondary MOS,MOS secundarios
+mos.hidden-secondary,A secondary MOS with generator 1 has been hidden.,Se ha ocultado un MOS secundario con generador 1.
+mos.traverse-mos,Traverse MOS,MOS transversales
+mos.traverse-description,A Transverse MOS is a MOS cycle that shares the same period but uses a different generator.,Un MOS transversal es un ciclo MOS que comparte el mismo periodo pero usa un generador diferente.
+mos.title,Moments of symmetry calculator,Calculadora de momentos de simetría
+mos.title-v2,Moments of symmetry calculator (V2),Calculadora de momentos de simetría (V2)
+mos.attribution,Developed by: {developer} with guidance by Kraig Grady and Billy Stiltner. {source},Desarrollado por: {developer} con la orientación de Kraig Grady y Billy Stiltner. {source}
+mos.source-code,Source code,Código fuente
+mos.calculate,Calculate,Calcular
+mos.click-ring,Click a ring to select a pattern and load it to the synth.,Haz clic en un anillo para seleccionar un patrón y cargarlo en el sintetizador.
+mos.v2-description,"This is an version of the MOS calculator that has been optimized for calculating secondary MOS for large MOS. Therefore it does not show traverse MOS because at present they are only found in a sort of brute force way. At the moment this version does not have buttons for switching between different kinds of representation of the secondary MOS, and because of this, it only shows all modes for any given MOS.","Esta es una versión de la calculadora MOS optimizada para calcular MOS secundarios de MOS grandes. Por ello no muestra MOS transversales, ya que por ahora solo se encuentran por fuerza bruta. En este momento esta versión no tiene botones para cambiar entre distintos tipos de representación de los MOS secundarios y, por ello, solo muestra todos los modos de cualquier MOS."
+mos-horogram.title,MOS horogram,Horograma MOS
+mos-horogram.view,View,Vista
+mos-horogram.horogram,Horogram,Horograma
+mos-horogram.table,Table,Tabla
+mos-horogram.pattern,Pattern: [{pattern}] · {count} notes,Patrón: [{pattern}] · {count} notas
+marwa.title,Marwa permutations,Permutaciones de Marwa
+marwa.input-heading,Input a MOS scale,Introduce una escala MOS
+marwa.input-note,"Note: if the scale is not a MOS, you may get unisons in your permutations (intervals of size 0)","Nota: si la escala no es un MOS, puedes obtener unísonos en tus permutaciones (intervalos de tamaño 0)"
+marwa.scale,Scale,Escala
+marwa.scale-placeholder,"scale i.e. 2,2,1,2,2,2,1","escala, p. ej. 2,2,1,2,2,2,1"
+marwa.calculate-generators,Calculate generators,Calcular generadores
+marwa.choose-generator-sequence,Choose a generator sequence for the permutations,Elige una secuencia de generadores para las permutaciones
+marwa.scale-generator,Scale Generator,Generador de escala
+marwa.generator-list,Generator List,Lista de generadores
+marwa.tone-generator,{count}-tone generator,generador de {count} tonos
+marwa.counting-tones,Counting all {count} tones of the scale,Se cuentan los {count} tonos de la escala
+marwa.permutate,Permutate,Permutar
+marwa.demo,Demo,Demostración
+marwa.permutations,Permutations,Permutaciones
+marwa.remove-unisons,Remove unisons,Eliminar unísonos
+marwa.warning-rotated,Warning: The scale has been rotated to {rotation},Advertencia: la escala se ha rotado a {rotation}
+marwa.original-rotated,Original scale (rotated),Escala original (rotada)

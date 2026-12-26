@@ -4,6 +4,7 @@
    [erv.edo.core :as edo]
    [erv.marwa.v1 :as marwa]
    [erv.scale.core :as scale]
+   [wilson-tunings.i18n :refer [tr]]
    [wilson-tunings.state :refer [state]]))
 
 (defn parse-scale [input-value]
@@ -59,14 +60,14 @@
 (def scale-input-id "marwa-input-scale")
 (defn scale-input [state]
   [:div
-   [:h2 "Input a MOS scale"]
-   [:small "Note: if the scale is not a MOS, you may get unisons in your permutations (intervals of size 0)"]
+   [:h2 (tr :marwa.input-heading)]
+   [:small (tr :marwa.input-note)]
    [:div
-    [:label "Scale: "
+    [:label (str (tr :marwa.scale) ": ")
      [:input {:id scale-input-id
               :value (:marwa/mos-str @state)
               :on-change (fn [ev] (set-marwa-mos-pattern-str! (-> ev .-target .-value)))
-              :placeholder "scale i.e. 2,2,1,2,2,2,1" :class "ui-input w-auto"}]]
+              :placeholder (tr :marwa.scale-placeholder) :class "ui-input w-auto"}]]
     [:button
      {:on-click
       (fn [_]
@@ -75,22 +76,23 @@
                      .-value
                      parse-scale)]
           (set-marwa! scale))) :class "ui-button"}
-     "Calculate generators"]]])
+     (tr :marwa.calculate-generators)]]])
 
 (defn generator-sequences [state]
   (when-let [seqs (filter :best-sequence? (@state :marwa/possible-generator-sequences))]
     [:div
-     [:h2 "Choose a generator sequence for the permutations"]
+     [:h2 (tr :marwa.choose-generator-sequence)]
      [:table
       [:thead
        [:tr
         [:th
-         [:div "Scale Generator"]
-         [:small (count (@state :marwa/input-scale)) "-tone generator"]]
+         [:div (tr :marwa.scale-generator)]
+         [:small (tr :marwa.tone-generator
+                      {:count (count (@state :marwa/input-scale))})]]
         [:th
-         [:div "Generator List"]
-         [:small "Counting all " (apply + (@state :marwa/input-scale))
-          " tones of the scale"]]
+         [:div (tr :marwa.generator-list)]
+         [:small (tr :marwa.counting-tones
+                      {:count (apply + (@state :marwa/input-scale))})]]
         [:th]]]
       [:tbody
        (map
@@ -105,7 +107,7 @@
                           #(swap! state assoc
                                   :marwa/selected-generator-sequence-data
                                   data) :class "ui-button"}
-                 "Permutate"]]])
+                 (tr :marwa.permutate)]]])
         seqs)]]]))
 
 (do
@@ -120,7 +122,7 @@
     (fn [_]
       #_(scale/demo-scale*
          (:scale (edo/from-pattern scale)))) :class "ui-button"}
-   "Demo"])
+   (tr :marwa.demo)])
 
 (defn permutations [state]
   (let [input-scale (@state :marwa/input-scale)
@@ -131,26 +133,26 @@
         (permutation-options input-scale selected-data remove-unisons?)]
     (when sequence
       [:div
-       [:h2 "Permutations" [:small " (" (count permutations) ")"]]
-       [:div [:label "Remove unisons: "
+       [:h2 (tr :marwa.permutations) [:small " (" (count permutations) ")"]]
+       [:div [:label (str (tr :marwa.remove-unisons) ": ")
               [:input {:type "checkbox"
                        :checked (@state :marwa/remove-unisons?)
                        :on-change #(swap! state assoc
                                           :marwa/remove-unisons?
                                           (-> % .-target .-checked)) :class "ui-check"}]]]
        (when rotated?
-         [:div "Warning: The scale has been rotated to "
-          (str scale-rotation)])
+         [:div (tr :marwa.warning-rotated
+                    {:rotation (str scale-rotation)})])
        [:table
         [:thead
-         [:tr [:th "Scale"] [:th "Generator List"] [:th] [:th]]]
+         [:tr [:th (tr :marwa.scale)] [:th (tr :marwa.generator-list)] [:th] [:th]]]
         [:tbody
          (concat
           [[:tr {:key "original"}
             [:td (str scale-rotation)]
             [:td (str sequence)]
             [:td #_(demo-button scale-rotation)]
-            [:td (when rotated? "Original scale (rotated)")]]]
+            [:td (when rotated? (tr :marwa.original-rotated))]]]
           (map (fn [{:keys [scale generator-seq]}]
                  [:tr {:key generator-seq}
                   [:td (str scale)]
@@ -161,7 +163,7 @@
 
 (defn main []
   [:div
-   [:h1 "Marwa permutations"]
+   [:h1 (tr :marwa.title)]
    (scale-input state)
    (generator-sequences state)
    (permutations state)])

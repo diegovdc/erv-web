@@ -6,6 +6,7 @@
    [re-frame.core :as rf]
    [reagent.core :as r]
    [wilson-tunings.runtime :as runtime]
+   [wilson-tunings.i18n :refer [tr]]
    [wilson-tunings.themes :as themes]))
 
 (def horogram-id :mos-horogram)
@@ -81,7 +82,7 @@
         {:id horogram-id
          :host horogram-host-id
          :scale-data scale-data
-         :title "MOS horogram"
+         :title (tr :mos-horogram.title)
          :width (or size horogram-size)
          :height (or size horogram-size)
          :frame-rate 24
@@ -121,7 +122,7 @@
 (defn view-selector
   [radio-name view on-change]
   [:div {:class "mb-2.5 flex flex-wrap items-center gap-4"}
-   [:span {:class "ui-meta"} "View"]
+   [:span {:class "ui-meta"} (tr :mos-horogram.view)]
    [:label
     [:input {:type "radio"
              :name radio-name
@@ -129,7 +130,7 @@
              :checked (= view :horogram)
              :on-change (fn [_] (on-change :horogram))
              :class "ui-check"}]
-    " Horogram"]
+    (str " " (tr :mos-horogram.horogram))]
    [:label
     [:input {:type "radio"
              :name radio-name
@@ -137,7 +138,7 @@
              :checked (= view :table)
              :on-change (fn [_] (on-change :table))
              :class "ui-check"}]
-    " Table"]])
+    (str " " (tr :mos-horogram.table))]])
 
 (defn selected-ring-actions
   [{:keys [mos selected-index on-secondary on-marwa]}]
@@ -148,11 +149,12 @@
       [:div {:class "mb-2.5 flex flex-wrap items-center justify-center gap-2"
              :data-testid "mos-ring-actions"}
        [:span {:class "ui-meta" :data-testid "mos-pattern"}
-        (str "Pattern: [" (str/join ", " pattern) "] · "
-             (count pattern) " notes")]
+        (tr :mos-horogram.pattern
+             {:pattern (str/join ", " pattern)
+              :count (count pattern)})]
        [:button {:class "ui-button"
                  :on-click (fn [_] (on-secondary selected-index))}
-        "Generate Secondary MOS"]
+        (tr :mos.generate-secondary)]
        [:button {:class "ui-button"
                  :on-click (fn [_] (on-marwa pattern))}
-        "Marwa Permutations"]])))
+        (tr :mos.marwa-permutations)]])))
