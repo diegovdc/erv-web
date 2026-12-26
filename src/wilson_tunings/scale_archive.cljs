@@ -378,7 +378,7 @@
                               (tr :scale-archive.error.directory))))))))
 
 (defn- mini-filter-entries
-  []
+  [rational-only?]
   (let [size-text (str/trim (str (or @mini-size "")))]
     (if (str/blank? size-text)
       []
@@ -387,7 +387,7 @@
             {:size size-text
              :description ""
              :filename ""
-             :rational @mini-rational})
+             :rational (if rational-only? true @mini-rational)})
            (sort-by (fn [entry]
                       (str/lower-case (str (:filename entry)))))
            vec))))
@@ -410,11 +410,14 @@
   (clear-mini-selection!))
 
 (defn- mini-selected-entry
-  []
-  (some (fn [entry]
-          (when (= (:id entry) @mini-selected-id)
-            entry))
-        @archive-directory))
+  ([] (mini-selected-entry false))
+  ([rational-only?]
+   (some (fn [entry]
+           (when (and (= (:id entry) @mini-selected-id)
+                      (or (not rational-only?)
+                          (:rational? entry)))
+             entry))
+         @archive-directory)))
 
 (defn- commit-mini-entry!
   [entry on-commit]
@@ -437,8 +440,8 @@
                        (clear-mini-selection!)))))))))
 
 (defn- apply-mini-rotation!
-  [rotation on-commit]
-  (when-let [entry (mini-selected-entry)]
+  [rotation on-commit rational-only?]
+  (when-let [entry (mini-selected-entry rational-only?)]
     (when-let [parsed (get @scale-cache (:id entry))]
       (let [base-scale (:scale parsed)
             note-count (count base-scale)]
@@ -458,18 +461,18 @@
               (reset! mini-rotation-input (str previous-rotation)))))))))
 
 (defn- rotate-mini-scale!
-  [delta on-commit]
-  (apply-mini-rotation! (+ @mini-rotation delta) on-commit))
+  [delta on-commit rational-only?]
+  (apply-mini-rotation! (+ @mini-rotation delta) on-commit rational-only?))
 
 (defn- set-mini-rotation-input!
-  [value on-commit]
+  [value on-commit rational-only?]
   (reset! mini-rotation-input value)
   (let [text (str/trim (str value))]
     (when (re-matches #"-?\d+" text)
       (let [rotation (js/parseInt text 10)]
         (when (and (not (js/Number.isNaN rotation))
                    (not= rotation @mini-rotation))
-          (apply-mini-rotation! rotation on-commit))))))
+          (apply-mini-rotation! rotation on-commit rational-only?))))))
 
 (defn sync-mini-selection!
   "Mirror a scale chosen elsewhere into the mini archive browser."
@@ -847,17 +850,18 @@
   [picker-component props])
 
 (defn- mini-browser-view
-  [on-commit]
-  (let [entries (mini-filter-entries)
+  [on-commit rational-only?]
+  (let [entries (mini-filter-entries rational-only?)
         options (mapv (fn [entry]
                         {:value (:id entry)
                          :label (:filename entry)
                          :description (:description entry)})
                       entries)
         size-text (str/trim (str (or @mini-size "")))
-        selected (mini-selected-entry)
-        base-scale (when-let [id @mini-selected-id]
-                     (get-in @scale-cache [id :scale]))
+        selected (mini-selected-entry rational-only?)
+        selected-id (when selected (:id selected))
+        base-scale (when selected-id
+                     (get-in @scale-cache [selected-id :scale]))
         directory-ready? (some? @archive-directory)
         placeholder (cond
                       @directory-error (tr :scale-archive.archive-unavailable)
@@ -893,31 +897,32 @@
                         :box-sizing "border-box"}
                 :on-change (fn [event]
                              (set-mini-size! (.. event -target -value))) :class "ui-input w-auto"}]]
-      [:label {:style {:display "flex"
-                       :flex-direction "column"
-                       :gap 2
-                       :font-size "var(--text-xs)"
-                       :flex "1 1 100px"}}
-       [:span (tr :scale-archive.filter.rational)]
-       [:select {:value (case @mini-rational
-                          :any "any"
-                          true "true"
-                          false "false")
-                 :data-testid "scale-archive-mini-rational"
-                 :style {:width "100%"}
-                 :on-change (fn [event]
-                              (set-mini-rational!
-                               (case (.. event -target -value)
-                                 "true" true
-                                 "false" false
-                                 :any))) :class "ui-select w-auto"}
-        [:option {:value "any"} (tr :scale-archive.filter.any)]
-        [:option {:value "true"} (tr :scale-archive.filter.rational-value)]
-        [:option {:value "false"} (tr :scale-archive.filter.non-rational)]]]]
+      (when-not rational-only?
+        [:label {:style {:display "flex"
+                         :flex-direction "column"
+                         :gap 2
+                         :font-size "var(--text-xs)"
+                         :flex "1 1 100px"}}
+         [:span (tr :scale-archive.filter.rational)]
+         [:select {:value (case @mini-rational
+                            :any "any"
+                            true "true"
+                            false "false")
+                   :data-testid "scale-archive-mini-rational"
+                   :style {:width "100%"}
+                   :on-change (fn [event]
+                                (set-mini-rational!
+                                 (case (.. event -target -value)
+                                   "true" true
+                                   "false" false
+                                   :any))) :class "ui-select w-auto"}
+          [:option {:value "any"} (tr :scale-archive.filter.any)]
+          [:option {:value "true"} (tr :scale-archive.filter.rational-value)]
+          [:option {:value "false"} (tr :scale-archive.filter.non-rational)]]])]
      [quick-select/quick-select
       {:id "editor-scale-archive-mini-select"
        :label (tr :scale-archive.table.scale)
-       :value @mini-selected-id
+       :value selected-id
        :options options
        :placeholder placeholder
        :disabled? (or (not directory-ready?)
@@ -932,9 +937,10 @@
                                                  entry))
                                             entries)]
                         (commit-mini-entry! entry on-commit))))
-       :on-left (fn [_] (rotate-mini-scale! -1 on-commit))
-       :on-right (fn [_] (rotate-mini-scale! 1 on-commit))}]
-     (when-let [error (get @scale-errors @mini-selected-id)]
+       :on-left (fn [_] (rotate-mini-scale! -1 on-commit rational-only?))
+       :on-right (fn [_] (rotate-mini-scale! 1 on-commit rational-only?))}]
+     (when-let [error (when selected-id
+                        (get @scale-errors selected-id))]
        [:p {:style {:margin "4px 0 0"
                     :font-size "var(--text-2xs)"
                     :color "var(--color-danger)"}}
@@ -957,19 +963,21 @@
                  :on-change (fn [event]
                               (set-mini-rotation-input!
                                (.. event -target -value)
-                               on-commit)) :class "ui-input w-auto"}]])]))
+                               on-commit
+                               rational-only?)) :class "ui-input w-auto"}]])]))
 
 (defn- mini-browser-component
   []
   (r/create-class
    {:component-did-mount
-    (fn [_]
+    (fn [this]
       (ensure-directory!)
-      (when-let [entry (mini-selected-entry)]
-        (ensure-scale! entry)))
+      (let [rational-only? (:rational-only? (r/props this))]
+        (when-let [entry (mini-selected-entry rational-only?)]
+          (ensure-scale! entry))))
     :reagent-render
     (fn [props]
-      [mini-browser-view (:on-commit props)])}))
+      [mini-browser-view (:on-commit props) (:rational-only? props)])}))
 
 (defonce mini-browser-instance
   (mini-browser-component))

@@ -844,6 +844,9 @@ harmonic-experience.tuning.custom-name,Custom scale,Escala personalizada
 harmonic-experience.tuning.source.archive,Scale Archive,Archivo de escalas
 harmonic-experience.tuning.source.library,My library,Mi biblioteca
 harmonic-experience.tuning.source.custom,Custom,Personalizada
+harmonic-experience.tuning.rational-only,Only rational scales are allowed because the lattice requires exact ratios.,Solo se admiten escalas racionales porque la retícula requiere proporciones exactas.
+harmonic-experience.tuning.custom.rational,Enter exact rational ratios and an exact rational period.,Introduce proporciones racionales exactas y un periodo racional exacto.
+harmonic-experience.tuning.url-invalid,The tuning in this link is invalid or not rational; the current tuning was kept.,La afinación de este enlace no es válida o no es racional; se mantuvo la afinación actual.
 harmonic-experience.tuning.library.help,Choose a scale saved from the editor. Select it to use it here.,Elige una escala guardada en el editor. Selecciónala para usarla aquí.
 harmonic-experience.tuning.library.choose,Choose a saved scale,Elige una escala guardada
 harmonic-experience.tuning.library.refresh,Refresh library,Actualizar biblioteca

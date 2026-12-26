@@ -3,6 +3,7 @@
    [reagent.core :as r]
    [wilson-tunings.harmonic-experience.audio :as audio]
    [wilson-tunings.harmonic-experience.lattice :as lattice-view]
+   [wilson-tunings.harmonic-experience.share :as share]
    [wilson-tunings.harmonic-experience.tuning :as tuning]
    [wilson-tunings.i18n :refer [tr]]
    [wilson-tunings.midi :as midi]
@@ -43,6 +44,7 @@
   []
   (let [scale-data (tuning/default-scale-data)]
     {:source :custom
+     :applied-source :custom
      :scale-data scale-data
      :tuning-name nil
      :tuning-description nil
@@ -67,6 +69,7 @@
                :last-interval nil}
      :master-volume 0.7
      :lattice-fullscreen? false
+     :tuning-error nil
      :audio-error nil}))
 
 (defonce state (r/atom (initial-state)))
@@ -99,6 +102,10 @@
 (defn- close-lattice-fullscreen!
   []
   (swap! state assoc :lattice-fullscreen? false))
+
+(defn- sync-tuning-url!
+  []
+  (share/sync-tuning-url! (share/encode-tuning @state)))
 
 (declare drone-specs)
 
@@ -268,7 +275,8 @@
 (defn- filtered-library-entries
   [state-map]
   (let [filters (effective-library-filters state-map)]
-    (tuning/library-filter (library-entries state-map) filters)))
+    (tuning/library-filter (library-entries state-map)
+                           (assoc filters :rational true))))
 
 (defn- load-library!
   []
@@ -281,53 +289,90 @@
     (load-library!)))
 
 (defn- apply-tuning!
-  [scale-data source name description selected-library-name]
-  (when-let [scale-data (tuning/normalize-scale scale-data)]
-    (when (pos? (tuning/scale-size scale-data))
-      (stop-everything!)
-      (swap! state
-             (fn [s]
-               (-> s
-                   (assoc :source source
-                          :scale-data scale-data
-                          :tuning-name name
-                          :tuning-description description)
-                   (assoc-in [:library :selected-name]
-                             selected-library-name)
-                   (assoc-in [:drone :pitches] (initial-drone-pitches))
-                   (assoc-in [:drone :next-id] 2)
-                   (assoc-in [:drone :running?] false)
-                   (assoc-in [:trainer :degrees]
-                             (set (range (tuning/scale-size scale-data))))
-                   (assoc-in [:trainer :running?] false)
-                   (assoc-in [:trainer :last-note] nil)
-                   (assoc-in [:trainer :last-interval] nil)))))))
+  ([scale-data source name description selected-library-name]
+   (apply-tuning! scale-data source name description selected-library-name {}))
+  ([scale-data source name description selected-library-name
+    {:keys [root-midi custom-ratios custom-period sync-url?]
+     :or {sync-url? true}}]
+   (if-let [scale-data (tuning/normalize-scale scale-data)]
+     (if (and (pos? (tuning/scale-size scale-data))
+              (tuning/rational-scale? scale-data))
+       (do
+         (stop-everything!)
+         (swap! state
+                (fn [s]
+                  (cond-> (-> s
+                              (assoc :source source
+                                     :applied-source source
+                                     :scale-data scale-data
+                                     :tuning-name name
+                                     :tuning-description description
+                                     :tuning-error nil)
+                              (assoc-in [:library :selected-name]
+                                        selected-library-name)
+                              (assoc-in [:drone :pitches]
+                                        (initial-drone-pitches))
+                              (assoc-in [:drone :next-id] 2)
+                              (assoc-in [:drone :running?] false)
+                              (assoc-in [:trainer :degrees]
+                                        (set (range (tuning/scale-size
+                                                     scale-data))))
+                              (assoc-in [:trainer :running?] false)
+                              (assoc-in [:trainer :last-note] nil)
+                              (assoc-in [:trainer :last-interval] nil)
+                              (assoc-in [:custom :error] nil))
+                    (some? root-midi)
+                    (assoc :root-midi (int root-midi))
+
+                    (some? custom-ratios)
+                    (assoc-in [:custom :ratios] custom-ratios)
+
+                    (some? custom-period)
+                    (assoc-in [:custom :period] custom-period))))
+         (when sync-url?
+           (sync-tuning-url!))
+         true)
+       false)
+     false)))
 
 (defn- archive-scale-applied!
   [scale-data]
-  (when scale-data
+  (if (and scale-data (tuning/rational-scale? scale-data))
     (let [meta* (:meta scale-data)]
       (apply-tuning! scale-data
                      :archive
                      (:scale-archive/filename meta*)
                      (:scale-archive/description meta*)
-                     nil))))
+                     nil))
+    (do
+      (swap! state assoc :tuning-error
+             (tr :harmonic-experience.tuning.rational-only))
+      false)))
 
 (defn- library-entry-applied!
   [entry]
   (when-let [scale-data (tuning/library-scale-data entry)]
-    (apply-tuning! scale-data
-                   :library
-                   (:name entry)
-                   (:description entry)
-                   (:name entry))))
+    (if (tuning/rational-scale? scale-data)
+      (apply-tuning! scale-data
+                     :library
+                     (:name entry)
+                     (:description entry)
+                     (:name entry))
+      (do
+        (swap! state assoc :tuning-error
+               (tr :harmonic-experience.tuning.rational-only))
+        false))))
 
 (defn- apply-custom!
   []
   (let [{:keys [ratios period]} (:custom @state)
-        {:keys [scale-data error]} (tuning/generate-custom ratios period)]
-    (swap! state assoc-in [:custom :error] error)
-    (when scale-data
+        {:keys [scale-data error]} (tuning/generate-custom ratios period)
+        rational? (and scale-data (tuning/rational-scale? scale-data))
+        error* (or error
+                   (when (and scale-data (not rational?))
+                     (tr :harmonic-experience.tuning.custom.rational)))]
+    (swap! state assoc-in [:custom :error] error*)
+    (when (and scale-data rational? (not error))
       (apply-tuning! scale-data :custom nil nil nil))))
 
 (defn- set-root-midi!
@@ -339,7 +384,8 @@
     (stop-everything!)
     (swap! state assoc :root-midi (int value))
     (swap! state assoc-in [:trainer :last-note] nil)
-    (swap! state assoc-in [:trainer :last-interval] nil)))
+    (swap! state assoc-in [:trainer :last-interval] nil)
+    (sync-tuning-url!)))
 
 (defn- add-drone-pitch!
   []
@@ -605,13 +651,17 @@
      (case source
        :archive
        [scale-archive/mini-browser
-        {:on-commit archive-scale-applied!}]
+        {:on-commit archive-scale-applied!
+         :rational-only? true}]
 
        :library
        [library-source-panel state-map]
 
        :custom
-       [custom-source-panel state-map])]))
+       [custom-source-panel state-map])
+     [:p {:class "ui-meta mt-2"
+          :data-testid "harmonic-rational-only-note"}
+      (tr :harmonic-experience.tuning.rational-only)]]))
 
 (defn- custom-source-panel
   [state-map]
@@ -682,25 +732,6 @@
                                     [:library :filters :text]
                                     (.. event -target -value)))
                 :class "ui-input"}]]
-      [:label {:class "ui-field" :style {:flex "0 1 150px"}}
-       [:span {:class "ui-label"} (tr :editor.library.filter.rational)]
-       [:select {:value (case (:rational filters)
-                          :any "any"
-                          true "true"
-                          false "false")
-                 :aria-label (tr :editor.library.filter.rational)
-                 :data-testid "harmonic-library-rational"
-                 :on-change (fn [event]
-                              (swap! state assoc-in
-                                     [:library :filters :rational]
-                                     (case (.. event -target -value)
-                                       "true" true
-                                       "false" false
-                                       :any)))
-                 :class "ui-select"}
-        [:option {:value "any"} (tr :editor.library.filter.any)]
-        [:option {:value "true"} (tr :editor.library.filter.rational-value)]
-        [:option {:value "false"} (tr :editor.library.filter.non-rational)]]]
       [:button {:type "button"
                 :data-testid "harmonic-library-refresh"
                 :on-click (fn [_] (load-library!)) :class "ui-button"}
@@ -745,9 +776,14 @@
        (tr :harmonic-experience.tuning.current
            {:name name
             :count (tuning/scale-size scale-data)})]]
-     (when (seq (:tuning-description state-map))
-       [:p {:class "ui-meta mt-1"} (:tuning-description state-map)])
-     [tuning-source-panel state-map]
+    (when (seq (:tuning-description state-map))
+      [:p {:class "ui-meta mt-1"} (:tuning-description state-map)])
+    (when-let [message (:tuning-error state-map)]
+      [:p {:role "alert"
+           :class "ui-alert ui-alert--danger mt-2"
+           :data-testid "harmonic-tuning-error"}
+       message])
+    [tuning-source-panel state-map]
      [:div {:class "mt-3 flex flex-wrap items-end gap-3"}
       [:label {:class "ui-field" :style {:flex "0 1 180px"}}
        [:span {:class "ui-label"}
@@ -1069,11 +1105,53 @@
         [lattice-fullscreen-overlay
          {:scale-data (:scale-data state-map)}])]))
 
+(defn- matching-library-name
+  [restored]
+  (when (= :library (:source restored))
+    (let [name (:library-name restored)
+          restored-scale (:scale (:scale-data restored))]
+      (when name
+        (some (fn [entry]
+                (when (and (= name (:name entry))
+                           (tuning/library-entry-rational? entry)
+                           (= restored-scale
+                              (:scale (tuning/library-scale-data entry))))
+                  name))
+              (get-in @state [:library :entries]))))))
+
+(defn- restore-tuning-from-url!
+  [restored]
+  (let [source (:source restored)
+        library-name (matching-library-name restored)
+        opts (cond-> {:root-midi (:root-midi restored)
+                      :sync-url? false}
+               (= source :custom)
+               (assoc :custom-ratios (:custom-ratios restored)
+                      :custom-period (:custom-period restored)))]
+    (when (apply-tuning! (:scale-data restored)
+                         source
+                         (:tuning-name restored)
+                         (:tuning-description restored)
+                         library-name
+                         opts)
+      (when (= source :archive)
+        (scale-archive/sync-mini-selection! (:scale-data @state)))
+      true)))
+
 (defn- mount!
   []
   (stop-everything!)
-  (swap! state assoc :audio-error nil :lattice-fullscreen? false)
+  (swap! state assoc
+         :audio-error nil
+         :lattice-fullscreen? false
+         :tuning-error nil)
   (load-library!)
+  (when-let [token (share/read-tuning-token)]
+    (if-let [restored (share/decode-tuning-token token)]
+      (restore-tuning-from-url! restored)
+      (swap! state assoc :tuning-error
+             (tr :harmonic-experience.tuning.url-invalid))))
+  (sync-tuning-url!)
   (audio/set-master-volume! (:master-volume @state))
   (midi/set-note-handler-override!
    {:note-on midi-note-on!
