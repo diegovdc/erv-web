@@ -7,9 +7,11 @@
 (defonce status
   (r/atom {:state :idle
            :inputs []
+           :devices []
            :error nil}))
 
-(defonce ^:private attached-inputs (atom []))
+(defonce ^:private attached-listeners (atom []))
+(defonce ^:private disabled-input-ids (atom #{}))
 (defonce ^:private note-handler (atom nil))
 (defonce ^:private note-handler-override (atom nil))
 
@@ -53,24 +55,63 @@
   [event]
   (call-note-handler! :note-off (.-number (.-note event))))
 
+(defn- input-id
+  [input]
+  (.-id input))
+
+(defn- input-enabled?
+  [input-id]
+  (not (contains? @disabled-input-ids input-id)))
+
 (defn- detach-inputs!
   []
-  (doseq [input @attached-inputs]
+  (doseq [{:keys [input note-on note-off]} @attached-listeners]
     (try
-      (.removeListener input "noteon" handle-note-on)
-      (.removeListener input "noteoff" handle-note-off)
+      (.removeListener input "noteon" note-on)
+      (.removeListener input "noteoff" note-off)
       (catch :default _ nil)))
-  (reset! attached-inputs []))
+  (reset! attached-listeners []))
 
 (defn- attach-inputs!
   []
   (detach-inputs!)
-  (let [inputs (vec (array-seq (.-inputs webmidi/WebMidi)))]
-    (doseq [input inputs]
-      (.addListener input "noteon" handle-note-on)
-      (.addListener input "noteoff" handle-note-off))
-    (reset! attached-inputs inputs)
-    (swap! status assoc :inputs (mapv #(.-name %) inputs))))
+  (let [inputs (vec (array-seq (.-inputs webmidi/WebMidi)))
+        listeners
+        (mapv (fn [input]
+                (let [id (input-id input)
+                      note-on (fn [event]
+                                (when (input-enabled? id)
+                                  (handle-note-on event)))
+                      note-off handle-note-off]
+                  (.addListener input "noteon" note-on)
+                  (.addListener input "noteoff" note-off)
+                  {:input input
+                   :note-on note-on
+                   :note-off note-off}))
+              inputs)]
+    (reset! attached-listeners listeners)
+    (swap! status assoc
+           :inputs (mapv #(.-name %) inputs)
+           :devices (mapv (fn [input]
+                            {:id (input-id input)
+                             :name (.-name input)
+                             :enabled? (input-enabled? (input-id input))})
+                          inputs))))
+
+(defn set-input-enabled!
+  [input-id enabled?]
+  (swap! disabled-input-ids
+         (if enabled? disj conj)
+         input-id)
+  (swap! status
+         (fn [current]
+           (update current :devices
+                   (fn [devices]
+                     (mapv (fn [device]
+                             (if (= input-id (:id device))
+                               (assoc device :enabled? enabled?)
+                               device))
+                           devices))))))
 
 (defn enable!
   "Enable Web MIDI and attach note listeners.

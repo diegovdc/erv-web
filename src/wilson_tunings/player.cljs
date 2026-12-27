@@ -119,7 +119,9 @@
 
 (defn settings-panel
   []
-  (let [{:keys [state inputs error]} @midi/status]
+  (let [{:keys [state devices error]} @midi/status
+        devices (or devices [])
+        selected-preset (synth/selected-preset)]
     [:div
      [:p (tr :player.midi.instruction)]
      [:p
@@ -136,13 +138,37 @@
      (when (= state :enabled)
        [:div
         [:p (tr :player.midi.enabled)]
-        (if (seq inputs)
-          [:div
-           [:p (tr :player.midi.inputs)]
-           (into [:ul]
-                 (for [input-name inputs]
-                   [:li {:key input-name} input-name]))]
+        (if (seq devices)
+          [:details {:data-testid "midi-devices-section"}
+           [:summary {:class "ui-heading"
+                      :style {:cursor "pointer"}}
+            (tr :player.midi.devices-count {:count (count devices)})]
+           [:div {:style {:display "flex"
+                          :flex-direction "column"
+                          :gap 4
+                          :margin-top 8}}
+            (for [{:keys [id name enabled?]} devices]
+              ^{:key id}
+              [:label {:style {:display "inline-flex"
+                               :align-items "center"
+                               :gap 6}}
+               [:input {:type "checkbox"
+                        :checked (boolean enabled?)
+                        :on-change (fn [event]
+                                     (midi/set-input-enabled!
+                                      id (.. event -target -checked)))
+                        :class "ui-check"}]
+               (or name "MIDI input")])]]
           [:p (tr :player.midi.no-inputs)])])
+     [:details {:data-testid "midi-presets-section"
+                :style {:margin-top 20}}
+      [:summary {:class "ui-heading"
+                 :style {:cursor "pointer"}}
+       (str (tr :player.presets)
+            (when selected-preset
+              (str " · " (:name selected-preset))))]
+      [:div {:style {:margin-top 10}}
+       [synth/preset-management]]]
      [:div {:style {:margin-top 20}}
       [:h2 (tr :player.performance)]
       [velocity-range-control]]
@@ -152,10 +178,7 @@
      [:p
       [:button {:type "button"
                 :on-click (fn [_] (play-test-note!)) :class "ui-button"}
-       (tr :player.test-note)]]
-     [:div {:style {:margin-top 20}}
-      [:h2 (tr :player.presets)]
-      [synth/preset-management]]]))
+       (tr :player.test-note)]]]))
 
 (defn piano-icon
   []

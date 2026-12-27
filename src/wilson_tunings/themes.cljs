@@ -164,7 +164,9 @@
              :selected-ring :flame}})
 
 (def highlight-cycle-roles
-  [:base-small :base-large :highlight-cool :highlight-warm])
+  ;; Highlight-only roles keep active-note highlights distinct from the
+  ;; note colors used by the horogram and other visualizers.
+  [:highlight-cool :highlight-warm])
 
 (defn- hex->rgb
   [hex]

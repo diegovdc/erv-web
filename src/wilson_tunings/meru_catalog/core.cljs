@@ -1088,7 +1088,7 @@
     (fn [formula]
       (let [is-favorite? (favorite? formula)
             linked (synth/presets-for-formula formula)
-            matches (synth/matching-presets)
+            matches (remove :system? (synth/matching-presets))
             unlinked-matches (remove (fn [preset]
                                        (some #{formula} (:formulas preset)))
                                      matches)]
@@ -1146,10 +1146,13 @@
                     :submit-label (tr :meru-catalog.synth.save-link-submit)
                     :on-submit (fn [{:keys [name tags]}]
                                  (let [preset (synth/save-preset! name tags)]
-                                   (synth/link-preset-to-formula!
-                                    (:id preset) formula)
-                                   (reset! saving? false)
-                                   preset))
+                                   (if (:error preset)
+                                     preset
+                                     (do
+                                       (synth/link-preset-to-formula!
+                                        (:id preset) formula)
+                                       (reset! saving? false)
+                                       preset))))
                     :on-cancel (fn []
                                  (reset! saving? false))}])])
              [:p {:style {:margin "0 0 6px"
@@ -1749,10 +1752,10 @@
             base-colors (when (and (not= :fun color-mode)
                                    (seq ls-patterns)
                                    (every? string? ls-patterns))
+                          ;; Keep the library's default L/s palette so seeding
+                          ;; does not switch the horogram to theme note colors.
                           (horogram/ls-patterns->base-colors
-                           {:Ls-patterns ls-patterns
-                            :s-color (:base-small colors)
-                            :L-color (:base-large colors)}))
+                           {:Ls-patterns ls-patterns}))
             ring-border-colors (when selected?
                                  {selected-ring-index
                                   (:selected-ring colors)})

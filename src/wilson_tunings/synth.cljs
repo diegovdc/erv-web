@@ -6,6 +6,8 @@
    [clojure.string :as str]
    [goog.crypt.base64 :as base64]
    [reagent.core :as r]
+   [shadow.resource :as resource]
+   [wilson-tunings.favorites :as favorites]
    [wilson-tunings.i18n :refer [tr]]))
 
 (def default-effect-settings
@@ -60,6 +62,42 @@
            default-effect-settings)))
 
 (swap! mono-synth-settings #(merge default-effect-settings %))
+
+(def min-filter-frequency 20)
+(def max-filter-frequency 20000)
+
+(defn- clamp-number
+  [value minimum maximum]
+  (-> value (max minimum) (min maximum)))
+
+(defn- sanitize-filter-frequency
+  [frequency]
+  (if (number? frequency)
+    (clamp-number frequency min-filter-frequency max-filter-frequency)
+    frequency))
+
+(defn- sanitize-number-at
+  [settings path sanitize]
+  (if (number? (get-in settings path))
+    (update-in settings path sanitize)
+    settings))
+
+(defn sanitize-synth-settings
+  "Clamp settings that can destabilize the Web Audio filter. Tone's
+  MonoSynth drives the filter cutoff from the filter envelope, so both its
+  base frequency and the filter frequency need a safe floor."
+  [settings]
+  (if (map? settings)
+    (-> settings
+        (sanitize-number-at [:filter :frequency] sanitize-filter-frequency)
+        (sanitize-number-at [:filter :Q] #(clamp-number % 0 50))
+        (sanitize-number-at [:filterEnvelope :baseFrequency]
+                            sanitize-filter-frequency)
+        (sanitize-number-at [:filterEnvelope :octaves]
+                            #(clamp-number % 0 10))
+        (sanitize-number-at [:filterEnvelope :exponent]
+                            #(clamp-number % 0.1 10)))
+    settings))
 
 (def oscillator-source-type-params
   {:base #{:type :detune :frequency :phase :partialCount}
@@ -142,6 +180,28 @@
       (.setItem storage k (js/JSON.stringify (clj->js value))))
     (catch :default _ nil)))
 
+(defn- read-local-string
+  [k fallback]
+  (try
+    (let [storage (local-storage)
+          raw (when storage (.getItem storage k))]
+      (if raw raw fallback))
+    (catch :default _ fallback)))
+
+(defn- write-local-string!
+  [k value]
+  (try
+    (when-let [storage (local-storage)]
+      (.setItem storage k value))
+    (catch :default _ nil)))
+
+(defn- remove-local-value!
+  [k]
+  (try
+    (when-let [storage (local-storage)]
+      (.removeItem storage k))
+    (catch :default _ nil)))
+
 (defn preset?
   [preset]
   (and (map? preset)
@@ -162,7 +222,8 @@
            :formulas (->> formulas
                           (filter string?)
                           distinct
-                          vec))))
+                          vec)
+           :settings (sanitize-synth-settings (:settings preset)))))
 
 (def uuid-pattern
   #"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
@@ -204,16 +265,39 @@
             (assoc preset :id (new-preset-id))))
         preset-list))
 
+(defn- bundled-system-presets
+  []
+  (let [data (edn/read-string (resource/inline "./meru_presets.edn"))
+        presets-data (:presets data)]
+    (->> (if (map? presets-data) (vals presets-data) presets-data)
+         (filter preset?)
+         (map normalize-preset)
+         (map #(assoc % :system? true))
+         (sort-by (comp str/lower-case :name))
+         vec)))
+
+(def system-presets
+  (bundled-system-presets))
+
+(def system-preset-ids
+  (set (map :id system-presets)))
+
 (defonce presets
   (r/atom
    (let [stored (read-local-json presets-storage-key [])
+         stored-entries (if (sequential? stored) stored [])
          raw (if (sequential? stored)
                (->> stored
                     (filter preset?)
-                    (mapv normalize-preset))
+                    (map normalize-preset)
+                    (map #(dissoc % :system?))
+                    (remove #(contains? system-preset-ids (:id %)))
+                    vec)
                [])
-         with-ids (ensure-preset-ids raw)]
-     (when (not= raw with-ids)
+         with-ids (ensure-preset-ids raw)
+         removed? (or (not= (count stored-entries) (count with-ids))
+                      (some :system? (filter map? stored-entries)))]
+     (when (or (not= raw with-ids) removed?)
        (write-local-json! presets-storage-key with-ids))
      with-ids)))
 
@@ -221,12 +305,63 @@
   []
   (write-local-json! presets-storage-key @presets))
 
+(defn all-presets
+  []
+  (vec
+   (concat system-presets
+           (remove #(contains? system-preset-ids (:id %)) @presets))))
+
+(defn find-preset
+  [preset-id]
+  (some #(when (= preset-id (:id %)) %) (all-presets)))
+
+(def selected-preset-storage-key "wilson-tunings.midi/selected-preset")
+
+(defonce selected-preset-id
+  (r/atom (read-local-string selected-preset-storage-key nil)))
+
+(defn selected-preset
+  []
+  (when-let [preset-id @selected-preset-id]
+    (find-preset preset-id)))
+
+(defn set-selected-preset!
+  [preset-id]
+  (reset! selected-preset-id preset-id)
+  (if preset-id
+    (write-local-string! selected-preset-storage-key preset-id)
+    (remove-local-value! selected-preset-storage-key)))
+
+(defn preset-name-key
+  [name]
+  (str/lower-case (str/trim (or name ""))))
+
+(defn preset-name-taken?
+  ([name]
+   (preset-name-taken? name nil))
+  ([name exclude-id]
+   (let [name-key (preset-name-key name)]
+     (boolean
+      (some #(and (not= exclude-id (:id %))
+                  (= name-key (preset-name-key (:name %))))
+            (all-presets))))))
+
+(defn preset-name-error
+  [name exclude-id]
+  (let [clean-name (str/trim (or name ""))]
+    (cond
+      (str/blank? clean-name)
+      {:error (tr :synth.presets.error.empty-name)}
+
+      (preset-name-taken? clean-name exclude-id)
+      {:error (tr :synth.presets.error.duplicate-name {:name clean-name})})))
+
 (defn default-preset-name
   []
-  (let [names (set (map :name @presets))]
+  (let [names (set (map (comp preset-name-key :name) (all-presets)))]
     (loop [i 1]
       (let [candidate (str "synth " i)]
-        (if (contains? names candidate)
+        (if (contains? names (preset-name-key candidate))
           (recur (inc i))
           candidate)))))
 
@@ -241,30 +376,80 @@
                         (filter preset-tag-set)
                         distinct
                         vec)
-        preset {:id (new-preset-id)
-                :name clean-name
-                :tags clean-tags
-                :settings @mono-synth-settings
-                :formulas []}]
-    (swap! presets conj preset)
-    (save-presets!)
-    preset))
+        name-error (preset-name-error clean-name nil)]
+    (if name-error
+      name-error
+      (let [preset {:id (new-preset-id)
+                    :name clean-name
+                    :tags clean-tags
+                    :settings (sanitize-synth-settings @mono-synth-settings)
+                    :formulas []}]
+        (swap! presets conj preset)
+        (save-presets!)
+        (set-selected-preset! (:id preset))
+        preset))))
+
+(defn save-preset-copy!
+  [base-preset name]
+  (let [clean-name (str/trim (or name ""))
+        name-error (preset-name-error clean-name nil)]
+    (if name-error
+      name-error
+      (let [preset {:id (new-preset-id)
+                    :name clean-name
+                    :tags (vec (or (:tags base-preset) []))
+                    :settings (sanitize-synth-settings @mono-synth-settings)
+                    :formulas (vec (or (:formulas base-preset) []))}]
+        (swap! presets conj preset)
+        (save-presets!)
+        (set-selected-preset! (:id preset))
+        preset))))
+
+(defn update-preset!
+  [preset-id name]
+  (if-let [preset (some #(when (= preset-id (:id %)) %) @presets)]
+    (let [clean-name (str/trim (or name ""))
+          name-error (preset-name-error clean-name preset-id)]
+      (if name-error
+        name-error
+        (let [updated (assoc preset
+                             :name clean-name
+                             :settings (sanitize-synth-settings
+                                        @mono-synth-settings))]
+          (swap! presets
+                 (fn [current]
+                   (mapv #(if (= preset-id (:id %)) updated %) current)))
+          (save-presets!)
+          updated)))
+    {:error (if (some #(= preset-id (:id %)) system-presets)
+              (tr :synth.presets.error.system-readonly)
+              (tr :synth.presets.error.not-found))}))
 
 (defn delete-preset!
   [preset-id]
-  (swap! presets
-         (fn [current]
-           (filterv #(not= preset-id (:id %)) current)))
-  (save-presets!))
+  (when-not (contains? system-preset-ids preset-id)
+    (swap! presets
+           (fn [current]
+             (filterv #(not= preset-id (:id %)) current)))
+    (save-presets!)
+    (when (= preset-id @selected-preset-id)
+      (set-selected-preset! nil))))
+
+(defn restore-selected-preset!
+  []
+  (if-let [preset (selected-preset)]
+    (reset! mono-synth-settings
+            (sanitize-synth-settings (:settings preset)))
+    (set-selected-preset! nil)))
 
 (defn matching-presets
   []
   (let [current @mono-synth-settings]
-    (filterv #(= current (:settings %)) @presets)))
+    (filterv #(= current (:settings %)) (all-presets))))
 
 (defn presets-for-formula
   [formula]
-  (filterv #(some #{formula} (:formulas %)) @presets))
+  (filterv #(some #{formula} (:formulas %)) (all-presets)))
 
 (defn link-preset-to-formula!
   [preset-id formula]
@@ -358,13 +543,52 @@
                                      (normalize-preset
                                       (assoc preset :id preset-id)))))))
                             vec)
-              imported-by-id (presets-by-id imported)]
+              imported-by-id (presets-by-id imported)
+              imported (mapv #(dissoc % :system?)
+                             (vals imported-by-id))]
           (if (empty? imported-by-id)
             {:error (tr :synth.presets.error.no-valid)}
-            (let [imported (vals imported-by-id)
-                  old-ids (set (map :id @presets))
-                  updated (count (filter #(contains? old-ids (:id %)) imported))
-                  added (- (count imported) updated)]
+            (let [initial-names (into {}
+                                      (map (fn [preset]
+                                             [(preset-name-key (:name preset))
+                                              (:id preset)]))
+                                      (all-presets))
+                  {:keys [accepted added updated skipped]}
+                  (reduce
+                   (fn [{:keys [user names accepted added updated skipped]}
+                        preset]
+                     (let [preset-id (:id preset)
+                           existing (get user preset-id)
+                           old-name-key (when existing
+                                          (preset-name-key (:name existing)))
+                           names-without-old (if (and old-name-key
+                                                      (= preset-id
+                                                         (get names old-name-key)))
+                                               (dissoc names old-name-key)
+                                               names)
+                           new-name-key (preset-name-key (:name preset))
+                           blocked? (or (contains? system-preset-ids preset-id)
+                                        (contains? names-without-old new-name-key))]
+                       (if blocked?
+                         {:user user
+                          :names names
+                          :accepted accepted
+                          :added added
+                          :updated updated
+                          :skipped (inc skipped)}
+                         {:user (assoc user preset-id preset)
+                          :names (assoc names-without-old new-name-key preset-id)
+                          :accepted (conj accepted preset)
+                          :added (if existing added (inc added))
+                          :updated (if existing (inc updated) updated)
+                          :skipped skipped})))
+                   {:user (presets-by-id @presets)
+                    :names initial-names
+                    :accepted []
+                    :added 0
+                    :updated 0
+                    :skipped 0}
+                   imported)]
               (swap! presets
                      (fn [current]
                        (reduce (fn [acc preset]
@@ -373,11 +597,12 @@
                                      (mapv #(if (= preset-id (:id %)) preset %) acc)
                                      (conj acc preset))))
                                current
-                               imported)))
+                               accepted)))
               (save-presets!)
-              {:imported (count imported)
+              {:imported (count accepted)
                :added added
-               :updated updated})))))
+               :updated updated
+               :skipped skipped})))))
     (catch :default error
       {:error (or (.-message error) (str error))})))
 
@@ -403,7 +628,7 @@
 
 (defn synth-settings
   []
-  (let [settings @mono-synth-settings
+  (let [settings (sanitize-synth-settings @mono-synth-settings)
         oscillator (:oscillator settings)]
     (-> settings
         (dissoc :pingPong :reverb)
@@ -639,8 +864,10 @@
 
 (defn load-preset!
   [preset-id]
-  (when-let [preset (some #(when (= preset-id (:id %)) %) @presets)]
-    (reset! mono-synth-settings (:settings preset))
+  (when-let [preset (find-preset preset-id)]
+    (reset! mono-synth-settings
+            (sanitize-synth-settings (:settings preset)))
+    (set-selected-preset! preset-id)
     (apply-all-settings!)
     preset))
 
@@ -662,10 +889,13 @@
     (let [settings (edn/read-string (base64/decodeString text))]
       (when (map? settings)
         (reset! mono-synth-settings
-                (merge-synth-settings @mono-synth-settings settings))
+                (sanitize-synth-settings
+                 (merge-synth-settings @mono-synth-settings settings)))
         (apply-all-settings!)
         true))
     (catch :default _ nil)))
+
+(restore-selected-preset!)
 
 
 (defn note-on!
@@ -733,13 +963,13 @@
 
 (def amplitude-envelope-params
   [{:path [:envelope :attack] :label :synth.param.amplitude-envelope.attack
-    :type :range :min 0 :max 2 :step 0.001 :unit " s"}
+    :type :range :min 0 :max 10 :step 0.001 :unit " s"}
    {:path [:envelope :decay] :label :synth.param.amplitude-envelope.decay
-    :type :range :min 0 :max 2 :step 0.001 :unit " s"}
+    :type :range :min 0 :max 10 :step 0.001 :unit " s"}
    {:path [:envelope :sustain] :label :synth.param.amplitude-envelope.sustain
     :type :range :min 0 :max 1 :step 0.001 :unit ""}
    {:path [:envelope :release] :label :synth.param.amplitude-envelope.release
-    :type :range :min 0 :max 3 :step 0.001 :unit " s"}
+    :type :range :min 0 :max 10 :step 0.001 :unit " s"}
    {:path [:envelope :attackCurve]
     :label :synth.param.amplitude-envelope.attack-curve
     :type :select :options envelope-curves :parse :string}
@@ -785,8 +1015,6 @@
 (def filter-params
   [{:path [:filter :type] :label :synth.param.filter.type
     :type :select :options filter-types :parse :string}
-   {:path [:filter :frequency] :label :synth.param.filter.frequency
-    :type :number :min 20 :max 20000 :step 1 :unit " Hz"}
    {:path [:filter :Q] :label :synth.param.filter.q
     :type :number :min 0 :max 50 :step 0.1 :unit ""}
    {:path [:filter :gain] :label :synth.param.filter.gain
@@ -843,9 +1071,8 @@
    {:id :amplitude-envelope :title :synth.section.amplitude-envelope
     :controls amplitude-envelope-params}
    {:id :oscillator :title :synth.section.oscillator :controls oscillator-params}
-   {:id :filter :title :synth.section.filter :controls filter-params}
-   {:id :filter-envelope :title :synth.section.filter-envelope
-    :controls filter-envelope-params}
+   {:id :filter :title :synth.section.filter
+    :controls (into filter-params filter-envelope-params)}
    {:id :ping-pong :title :synth.section.ping-pong :controls ping-pong-params}
    {:id :reverb :title :synth.section.reverb :controls reverb-params}])
 
@@ -870,9 +1097,17 @@
                     vec)
       raw-value)))
 
+(defn- clamp-spec-value
+  [spec value]
+  (if (number? value)
+    (cond-> value
+      (:min spec) (max (:min spec))
+      (:max spec) (min (:max spec)))
+    value))
+
 (defn set-param!
   [spec raw-value]
-  (let [value (parse-spec-value spec raw-value)]
+  (let [value (clamp-spec-value spec (parse-spec-value spec raw-value))]
     (when (some? value)
       (swap! mono-synth-settings assoc-in (:path spec) value)
       (apply-setting! (:path spec)))))
@@ -887,14 +1122,24 @@
      (str (tr label) ": ")
      (case type
        :range [:span
+               {:style {:display "inline-flex"
+                        :align-items "center"
+                        :gap 6}}
                [:input {:type "range"
                         :min min
                         :max max
                         :step step
                         :value value
                         :on-change on-change :class "ui-range"}]
-               [:span {:style {:margin-left 8}}
-                (str value unit)]]
+               [:input (cond-> {:class "ui-input w-auto"
+                                :type "number"
+                                :value value
+                                :on-change on-change
+                                :style {:width 84}}
+                         min (assoc :min min)
+                         max (assoc :max max)
+                         step (assoc :step step))]
+               [:span unit]]
        :number [:span
                 [:input (cond-> {:class "ui-input w-auto"
                                  :type "number"
@@ -983,7 +1228,8 @@
   [{:keys [default-name]
     :or {default-name ""}}]
   (let [name (r/atom default-name)
-        tags (r/atom #{})]
+        tags (r/atom #{})
+        error (r/atom nil)]
     (fn [{:keys [submit-label on-submit on-cancel]}]
       (let [trimmed (str/trim @name)
             submit-label (or submit-label (tr :synth.presets.save))]
@@ -997,6 +1243,7 @@
                    :style {:width "100%"
                            :box-sizing "border-box"}
                    :on-change (fn [event]
+                                (reset! error nil)
                                 (reset! name (.. event -target -value))) :class "ui-input w-auto"}]]
          [:div {:style {:font-size "var(--text-xs)"}}
           (tr :synth.presets.tags-label)]
@@ -1008,16 +1255,28 @@
                         :color "var(--color-ink-muted)"
                         :margin-bottom 8}}
           (tr :synth.presets.tags-fixed)]
+         (when @error
+           [:p {:role "alert"
+                :style {:font-size "var(--text-xs)"
+                        :color "var(--color-danger)"
+                        :margin "0 0 8px"}}
+            @error])
          [:div {:style {:display "flex"
                         :gap 8}}
           [:button {:type "button"
                     :disabled (str/blank? trimmed)
                     :on-click (fn [_]
-                                (when (on-submit {:name trimmed
-                                                  :tags (vec (filter @tags
-                                                                     preset-tags))})
-                                  (reset! name "")
-                                  (reset! tags #{}))) :class "ui-button"}
+                                (let [result (on-submit
+                                              {:name trimmed
+                                               :tags (vec (filter @tags
+                                                                  preset-tags))})]
+                                  (if (and (map? result) (:error result))
+                                    (reset! error (:error result))
+                                    (do
+                                      (reset! error nil)
+                                      (when result
+                                        (reset! name "")
+                                        (reset! tags #{})))))) :class "ui-button"}
            submit-label]
           (when on-cancel
             [:button {:type "button"
@@ -1026,27 +1285,53 @@
 
 (defn preset-row
   [{:keys [preset formula allow-delete? allow-unlink?]}]
-  (let [tags (:tags preset)]
+  (let [tags (:tags preset)
+        system? (:system? preset)
+        selected? (= (:id preset) @selected-preset-id)]
     [:div {:style {:display "flex"
                    :justify-content "space-between"
                    :align-items "center"
                    :gap 8
-                   :padding "6px 0"
-                   :border-top "1px solid var(--color-surface-muted)"}}
-     [:div
-      [:div {:style {:font-weight 600}} (:name preset)]
-      (when (seq tags)
-        [:div {:style {:display "flex"
-                       :flex-wrap "wrap"
-                       :gap 4
-                       :margin-top 2}}
-         (for [tag tags]
-           ^{:key tag}
-           [:span {:style {:font-size "var(--text-2xs)"
-                           :background "var(--color-surface-muted)"
-                           :border-radius 3
-                           :padding "1px 4px"}}
-            (preset-tag-label tag)])])]
+                   :padding "6px 4px"
+                   :border-top "1px solid var(--color-surface-muted)"
+                   :background-color (when selected?
+                                       "var(--color-surface-muted)")}
+            :data-selected (when selected? "true")
+            :data-testid (str "preset-row-" (:id preset))}
+     [:div {:style {:display "flex"
+                    :align-items "flex-start"
+                    :gap 6}}
+      [favorites/favorite-toggle-button
+       {:favorite? (favorites/preset-favorite? (:id preset))
+        :on-toggle #(favorites/toggle-preset-favorite! (:id preset))
+        :testid (str "preset-favorite-" (:id preset))}]
+      [:div
+       [:div {:style {:font-weight 600
+                      :display "flex"
+                      :align-items "center"
+                      :gap 6
+                      :flex-wrap "wrap"}}
+        [:span (:name preset)]
+        (when system?
+          [:span {:style {:font-size "var(--text-2xs)"
+                          :font-weight 500
+                          :color "var(--color-ink-muted)"
+                          :background "var(--color-surface-muted)"
+                          :border-radius 3
+                          :padding "1px 4px"}}
+           (tr :synth.presets.system)])]
+       (when (seq tags)
+         [:div {:style {:display "flex"
+                        :flex-wrap "wrap"
+                        :gap 4
+                        :margin-top 2}}
+          (for [tag tags]
+            ^{:key tag}
+            [:span {:style {:font-size "var(--text-2xs)"
+                            :background "var(--color-surface-muted)"
+                            :border-radius 3
+                            :padding "1px 4px"}}
+             (preset-tag-label tag)])])]]
      [:div {:style {:display "flex"
                     :gap 4
                     :flex-shrink 0}}
@@ -1055,13 +1340,13 @@
                             (.stopPropagation event)
                             (load-preset! (:id preset))) :class "ui-button"}
        (tr :synth.presets.load)]
-      (when (and formula allow-unlink?)
+      (when (and formula allow-unlink? (not system?))
         [:button {:type "button"
                   :on-click (fn [event]
                               (.stopPropagation event)
                               (unlink-preset-from-formula! (:id preset) formula)) :class "ui-button"}
          (tr :synth.presets.unlink)])
-      (when allow-delete?
+      (when (and allow-delete? (not system?))
         [:button {:type "button"
                   :on-click (fn [event]
                               (.stopPropagation event)
@@ -1071,36 +1356,155 @@
                                 (delete-preset! (:id preset)))) :class "ui-button"}
          (tr :synth.presets.delete)])]]))
 
+(defonce preset-tag-filter
+  (r/atom nil))
+
+(defonce preset-favorites-only?
+  (r/atom false))
+
+(defn- sorted-presets
+  [preset-list]
+  (sort-by (fn [preset]
+             [(if (:system? preset) 0 1)
+              (str/lower-case (:name preset))])
+           preset-list))
+
 (defn preset-browser
   []
-  (let [all @presets
-        formulas (->> all (mapcat :formulas) distinct sort vec)
-        unlinked (filterv #(empty? (:formulas %)) all)]
+  (let [all (all-presets)
+        tag @preset-tag-filter
+        favorites-only? @preset-favorites-only?
+        visible (->> all
+                     (filter (fn [preset]
+                               (and (or (nil? tag)
+                                        (some #{tag} (:tags preset)))
+                                    (or (not favorites-only?)
+                                        (favorites/preset-favorite?
+                                         (:id preset))))))
+                     sorted-presets
+                     vec)]
     (if (empty? all)
       [:p {:style {:font-size "var(--text-xs)" :color "var(--color-ink-muted)"}}
        (tr :synth.presets.none)]
       [:div
-       (for [formula formulas]
-         ^{:key formula}
-         [:section {:style {:margin-bottom 14}}
-          [:h4 {:style {:margin "0 0 4px"
-                        :font-size "var(--text-sm)"
-                        :color "var(--color-accent)"}}
-           (tr :synth.presets.formula {:formula formula})]
-          (for [preset (filterv #(some #{formula} (:formulas %)) all)]
+       [:div {:style {:display "flex"
+                      :align-items "center"
+                      :gap 12
+                      :flex-wrap "wrap"
+                      :margin "8px 0"}}
+        [:label {:style {:display "inline-flex"
+                         :align-items "center"
+                         :gap 6}}
+         (tr :synth.presets.filter-tag)
+         [:select {:value (or tag "")
+                   :data-testid "preset-tag-filter"
+                   :on-change (fn [event]
+                                (let [value (.. event -target -value)]
+                                  (reset! preset-tag-filter
+                                          (when-not (str/blank? value)
+                                            value))))
+                   :class "ui-select w-auto"}
+          [:option {:value ""} (tr :synth.presets.all-tags)]
+          (for [tag preset-tags]
+            ^{:key tag}
+            [:option {:value tag} (preset-tag-label tag)])]]
+        [:label {:style {:display "inline-flex"
+                         :align-items "center"
+                         :gap 6}}
+         [:input {:type "checkbox"
+                  :data-testid "preset-favorites-only"
+                  :checked favorites-only?
+                  :on-change (fn [event]
+                               (reset! preset-favorites-only?
+                                       (.. event -target -checked)))
+                  :class "ui-check"}]
+         (tr :favorites.only)]]
+       (if (seq visible)
+         [:div
+          (for [preset visible]
             ^{:key (:id preset)}
             [preset-row {:preset preset
-                         :formula formula
-                         :allow-delete? true
-                         :allow-unlink? true}])])
-       (when (seq unlinked)
-         [:section {:style {:margin-bottom 14}}
-          [:h4 {:style {:margin "0 0 4px" :font-size "var(--text-sm)"}}
-           (tr :synth.presets.unlinked)]
-          (for [preset unlinked]
-            ^{:key (:id preset)}
-            [preset-row {:preset preset
-                         :allow-delete? true}])])])))
+                         :allow-delete? true}])]
+         [:p {:style {:font-size "var(--text-xs)"
+                      :color "var(--color-ink-muted)"}}
+          (tr :synth.presets.no-matches)])])))
+
+(defn- suggested-copy-name
+  [base-name]
+  (let [base (str/trim (or base-name "preset"))]
+    (loop [i 1]
+      (let [candidate (if (= i 1)
+                        (str base " copy")
+                        (str base " copy " i))]
+        (if (preset-name-taken? candidate nil)
+          (recur (inc i))
+          candidate)))))
+
+(defn selected-preset-editor
+  [preset]
+  (let [name (r/atom (:name preset))
+        error (r/atom nil)
+        system? (:system? preset)]
+    (fn [preset]
+      (let [trimmed (str/trim @name)]
+        [:div {:data-testid "selected-preset-editor"
+               :style {:margin-bottom 16
+                       :padding-bottom 12
+                       :border-bottom "1px solid var(--color-line-soft)"}}
+         [:h3 {:style {:margin "0 0 6px"}}
+          (str (tr :synth.presets.selected) ": " (:name preset))]
+         (if system?
+           [:div
+            [:p {:style {:margin "0 0 8px"
+                         :font-size "var(--text-xs)"
+                         :color "var(--color-ink-muted)"}}
+             (tr :synth.presets.system-readonly)]
+            [:button {:type "button"
+                      :data-testid "update-selected-preset"
+                      :on-click (fn [_]
+                                  (let [new-name
+                                        (js/prompt
+                                         (tr :synth.presets.system-copy-prompt
+                                             {:name (:name preset)})
+                                         (suggested-copy-name (:name preset)))]
+                                    (when (some? new-name)
+                                      (let [result
+                                            (save-preset-copy! preset new-name)]
+                                        (reset! error (:error result))))))
+                      :class "ui-button"}
+             (tr :synth.presets.update-selected)]]
+           [:div
+            [:label {:style {:display "block"
+                             :margin-bottom 6}}
+             (str (tr :synth.presets.name-label) " ")
+             [:input {:type "text"
+                      :value @name
+                      :data-testid "selected-preset-name"
+                      :on-change (fn [event]
+                                   (reset! error nil)
+                                   (reset! name (.. event -target -value)))
+                      :class "ui-input w-auto"}]]
+            [:button {:type "button"
+                      :disabled (str/blank? trimmed)
+                      :data-testid "update-selected-preset"
+                      :on-click (fn [_]
+                                  (let [result
+                                        (update-preset! (:id preset) trimmed)]
+                                    (reset! error (:error result))))
+                      :class "ui-button"}
+             (tr :synth.presets.update-selected)]])
+         (when @error
+           [:p {:role "alert"
+                :style {:margin "8px 0 0"
+                        :font-size "var(--text-xs)"
+                        :color "var(--color-danger)"}}
+            @error])]))))
+
+(defn selected-preset-panel
+  []
+  (when-let [preset (selected-preset)]
+    ^{:key (str (:id preset) ":" (:name preset))}
+    [selected-preset-editor preset]))
 
 (defn preset-transfer-controls
   []
@@ -1132,7 +1536,8 @@
                                         :synth.presets.imported.many)
                                       {:imported (:imported result)
                                        :added (:added result)
-                                       :updated (:updated result)})}))))
+                                       :updated (:updated result)
+                                       :skipped (:skipped result)})}))))
                    (fn [error]
                      (reset! transfer-status
                              {:type :error :message error}))))))]
@@ -1167,6 +1572,7 @@
 (defn preset-management
   []
   [:div
+   [selected-preset-panel]
    [:h3 (tr :synth.presets.save-current)]
    [preset-details-form
     {:default-name (default-preset-name)

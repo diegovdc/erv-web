@@ -16,6 +16,7 @@ player.midi.error,Error: {message},Error: {message}
 player.midi.enabled,MIDI is enabled.,MIDI está activado.
 player.midi.enabled-tooltip,MIDI enabled,MIDI activado
 player.midi.inputs,Inputs:,Entradas:
+player.midi.devices-count,Connected MIDI devices ({count}),Dispositivos MIDI conectados ({count})
 player.midi.no-inputs,"No MIDI inputs detected. Connect a controller and click ""Refresh MIDI inputs"".","No se detectaron entradas MIDI. Conecta un controlador y haz clic en ""Actualizar entradas MIDI""."
 player.velocity.label,MIDI velocity range:,Rango de velocidad MIDI:
 player.velocity.help,0 = max amplitude always; 1 = full MIDI velocity range,0 = amplitud máxima siempre; 1 = rango completo de velocidad MIDI
@@ -100,19 +101,31 @@ synth.presets.unlink,Unlink,Desvincular
 synth.presets.delete,Delete,Eliminar
 synth.presets.delete-confirm,"Delete preset ""{name}""? This also removes all its formula links.","¿Eliminar el preajuste ""{name}""? También se eliminarán todos sus vínculos a fórmulas."
 synth.presets.none,No presets saved yet.,Aún no hay preajustes guardados.
+synth.presets.system,System,Sistema
+synth.presets.selected,Selected preset,Preajuste seleccionado
+synth.presets.update-selected,Update selected,Actualizar seleccionado
+synth.presets.system-readonly,"System presets are read-only. Updating one prompts for a new name and saves a copy.","Los preajustes del sistema son de solo lectura. Al actualizar uno se pide un nombre nuevo y se guarda una copia."
+synth.presets.system-copy-prompt,Enter a new name to save your changes to “{name}” as a new preset.,Introduce un nombre nuevo para guardar tus cambios de «{name}» como un preajuste nuevo.
+synth.presets.filter-tag,Tag,Etiqueta
+synth.presets.all-tags,All tags,Todas las etiquetas
+synth.presets.no-matches,No presets match these filters.,Ningún preajuste coincide con estos filtros.
 synth.presets.formula,Formula: {formula},Fórmula: {formula}
 synth.presets.unlinked,Unlinked presets,Preajustes sin vínculo
-synth.presets.description,Presets are stored as plain data in this browser's local storage. No data leaves the app.,Los preajustes se guardan como datos simples en el almacenamiento local de este navegador. Ningún dato sale de la aplicación.
+synth.presets.description,User presets are stored as plain data in this browser's local storage. System presets are bundled with the app. No data leaves the app.,Los preajustes del usuario se guardan como datos simples en el almacenamiento local de este navegador. Los preajustes del sistema vienen incluidos en la aplicación. Ningún dato sale de la aplicación.
 synth.presets.saved,Saved presets,Preajustes guardados
 synth.presets.download,Download presets,Descargar preajustes
 synth.presets.upload,Upload presets,Subir preajustes
 synth.presets.reading,Reading preset file...,Leyendo el archivo de preajustes...
-synth.presets.imported.one,"Imported 1 preset ({added} new, {updated} updated).","Se importó 1 preajuste (nuevos: {added}, actualizados: {updated})."
-synth.presets.imported.many,"Imported {imported} presets ({added} new, {updated} updated).","Se importaron {imported} preajustes (nuevos: {added}, actualizados: {updated})."
+synth.presets.imported.one,"Imported 1 preset ({added} new, {updated} updated, {skipped} skipped).","Se importó 1 preajuste (nuevos: {added}, actualizados: {updated}, omitidos: {skipped})."
+synth.presets.imported.many,"Imported {imported} presets ({added} new, {updated} updated, {skipped} skipped).","Se importaron {imported} preajustes (nuevos: {added}, actualizados: {updated}, omitidos: {skipped})."
 synth.presets.error.edn-map,Preset file must contain an EDN map.,El archivo de preajustes debe contener un mapa EDN.
 synth.presets.error.version,Unsupported preset file version. Expected :preset/version 1.,Versión de archivo de preajustes no compatible. Se esperaba :preset/version 1.
 synth.presets.error.collection,Preset file does not contain a :presets collection.,El archivo de preajustes no contiene una colección :presets.
 synth.presets.error.no-valid,No valid presets found.,No se encontraron preajustes válidos.
+synth.presets.error.empty-name,Enter a preset name.,Introduce un nombre de preajuste.
+synth.presets.error.duplicate-name,A preset named “{name}” already exists.,Ya existe un preajuste llamado «{name}».
+synth.presets.error.system-readonly,System presets are read-only.,Los preajustes del sistema son de solo lectura.
+synth.presets.error.not-found,Preset not found.,No se encontró el preajuste.
 synth.presets.error.read-file,Could not read the selected file.,No se pudo leer el archivo seleccionado.
 editor.layout.stairs.aria,Show or hide scale ratios,Mostrar u ocultar las proporciones de escala
 editor.layout.stairs.title,Show/hide scale ratios,Mostrar/ocultar proporciones de escala

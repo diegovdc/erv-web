@@ -32,6 +32,7 @@ test('Spanish override applies, persists, and is removed from the query string',
     name: 'Filtro',
     exact: true,
   })).toBeVisible();
+  await modal.locator('[data-testid="midi-presets-section"] summary').click();
   await expect(modal.getByRole('button', {
     name: 'Guardar preajuste',
     exact: true,

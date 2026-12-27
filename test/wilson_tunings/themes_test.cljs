@@ -22,6 +22,8 @@
       (is (contains? themes/themes (themes/random-theme-id))))))
 
 (deftest visualizer-colors-test
+  (is (= [:highlight-cool :highlight-warm]
+         themes/highlight-cycle-roles))
   (doseq [theme-id themes/theme-order]
     (testing (str "theme " theme-id)
       (let [colors (themes/visualizer-colors theme-id)
@@ -32,10 +34,18 @@
         (is (= 6 (count roles)))
         (is (every? rgb? (vals roles)))
         (is (= 6 (count (set (vals roles)))))
-        (is (= 4 (count cycle)))
+        (is (= 2 (count cycle)))
         (is (every? rgb? cycle))
+        (is (= [(:highlight-cool colors) (:highlight-warm colors)]
+               cycle))
+        (is (not-any? #{(:base-small colors) (:base-large colors)}
+                      cycle))
         (is (every? (set cycle)
                     (mapv (partial themes/highlight-color theme-id)
                           (range 8))))
+        (is (not= (themes/highlight-color theme-id 0)
+                  (themes/highlight-color theme-id 1)))
+        (is (= (themes/highlight-color theme-id 0)
+               (themes/highlight-color theme-id 2)))
         (is (= (themes/highlight-color theme-id 1)
                (themes/highlight-color theme-id 5)))))))
