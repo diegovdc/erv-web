@@ -7,6 +7,7 @@
    [wilson-tunings.modal :refer [modal]]
    [wilson-tunings.i18n :refer [tr]]
    [wilson-tunings.intervals :as intervals]
+   [wilson-tunings.site-icon :as site-icon]
    [wilson-tunings.runtime :as runtime]
    [wilson-tunings.themes :as themes]))
 
@@ -215,7 +216,7 @@
 (defn main
   []
   [:div
-   [:h1 (tr :constant-structure.title)]
+   [site-icon/page-heading (tr :constant-structure.title)]
    [:button {:on-click
              (fn [] (reset! show-instructions? true)) :class "ui-button"}
     (tr :constant-structure.instructions-button)]

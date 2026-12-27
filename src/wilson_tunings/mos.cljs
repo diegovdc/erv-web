@@ -9,6 +9,7 @@
    [wilson-tunings.mos-horogram :as mos-horogram]
    [wilson-tunings.mos-inputs :as mos-inputs]
    [wilson-tunings.i18n :refer [tr]]
+   [wilson-tunings.site-icon :as site-icon]
    [wilson-tunings.state :refer [state]]
    [wilson-tunings.utils :refer [format]]))
 
@@ -201,7 +202,7 @@
 
 (defn main []
   [:div
-   [:h1 {:class "mb-2.5"} (tr :mos.title)]
+   [site-icon/page-heading (tr :mos.title) {:wrapper-class "mb-2.5"}]
    [attribution]
    [:div {:class "wt__mos-form mb-2.5"}
     [mos-inputs/inputs

@@ -6,6 +6,7 @@
    [reagent.core :as r]
    [shadow.resource :as resource]
    [wilson-tunings.i18n :refer [tr]]
+   [wilson-tunings.site-icon :as site-icon]
    [wilson-tunings.midi :as midi]
    [wilson-tunings.modal :as modal]
    [wilson-tunings.runtime :as runtime]
@@ -217,7 +218,7 @@
   []
   (let [scale* @runtime/player-scale]
     [:div
-     [:h1 (tr :player.test-page.title)]
+     [site-icon/page-heading (tr :player.test-page.title)]
      [:p (if (seq scale*)
            (tr :player.test-page.scale-summary
                {:count (count scale*)

@@ -6,6 +6,7 @@
   role tokens. Application routes select their UI theme at random per page load."
   (:require
    [wilson-tunings.design-system-visualizers :as design-system-visualizers]
+   [wilson-tunings.site-icon :as site-icon]
    [wilson-tunings.themes :as theme-registry]
    [wilson-tunings.utils :refer [href]]))
 
@@ -558,7 +559,9 @@
        [:a {:class "ui-link text-xs"
             :href (href :routes/design-system-palettes)}
         "Color palettes"]]]
-     [:h1 {:class "ui-title"} (str (:label theme) " UI system")]
+     [site-icon/page-heading
+      (str (:label theme) " UI system")
+      {:title-class "ui-title"}]
      [:p {:class "ui-lead"}
       (str "The " (:label theme) " UI preview of the normalized Tailwind vocabulary. The page and components are shared; only the theme role tokens change. The visualizer specimens use the fixed seed palette.")]
      [theme-switcher theme]

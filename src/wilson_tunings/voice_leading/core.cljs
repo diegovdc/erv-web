@@ -5,6 +5,7 @@
    [reagent.core :as r]
    [taoensso.timbre :as timbre]
    [wilson-tunings.i18n :refer [tr]]
+   [wilson-tunings.site-icon :as site-icon]
    [wilson-tunings.utils :refer [parse-integers]]))
 
 (def ^:private local-state ;; just being quick and dirty
@@ -97,7 +98,7 @@
 
 (defn main []
   [:div
-   [:h1 (tr :voice-leading.title)]
+   [site-icon/page-heading (tr :voice-leading.title)]
    [:p (tr :voice-leading.attribution)]
    [:p [:small (tr :voice-leading.subtitle)]]
    [:div {:style {:margin-bottom 40}}

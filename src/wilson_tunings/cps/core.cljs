@@ -15,6 +15,7 @@
    [wilson-tunings.cps.common :refer [scale-table]]
    [wilson-tunings.cps-inputs :as cps-inputs]
    [wilson-tunings.i18n :refer [tr]]
+   [wilson-tunings.site-icon :as site-icon]
    [wilson-tunings.state :refer [state]]
    [wilson-tunings.utils :refer [y-space]]))
 
@@ -220,7 +221,7 @@
 
 (defn main []
   [:div
-   [:h1 (tr :cps.title)]
+   [site-icon/page-heading (tr :cps.title)]
    [:p (str (tr :cps.intro) " ")
     [:a {:class "ui-link" :href "http://anaphoria.com/wilsoncps.html"} "http://anaphoria.com/wilsoncps.html"]]
    [:small (tr :cps.wip)]

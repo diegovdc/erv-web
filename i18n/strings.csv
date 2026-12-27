@@ -4,6 +4,7 @@ modal.close,Close dialog,Cerrar diálogo
 favorites.add,Add to favorites,Añadir a favoritos
 favorites.remove,Remove from favorites,Quitar de favoritos
 favorites.only,Favorites only,Solo favoritos
+site.home-link,Back to main menu,Volver al menú principal
 player.settings.button,MIDI settings,Ajustes MIDI
 player.settings.button.enabled,MIDI settings (MIDI enabled),Ajustes MIDI (MIDI activado)
 player.settings.title,MIDI Settings,Configuración MIDI
@@ -826,18 +827,18 @@ visualizer.lattice.error,Could not draw the lattice ({stage}): {error},No se pud
 player.test-page.title,MIDI Test,Prueba MIDI
 player.test-page.scale-summary,Current scale: {count} degrees. MIDI note {note} is degree 0; base frequency {frequency} Hz.,Escala actual: {count} grados. La nota MIDI {note} es el grado 0; frecuencia base {frequency} Hz.
 player.test-page.no-scale,No scale loaded.,No hay ninguna escala cargada.
-home.title,Tools for exploring some of Erv Wilson's scale concepts,Herramientas para explorar algunos de los conceptos de escala de Erv Wilson
-home.prompt,What do you want to see?,¿Qué quieres ver?
+home.title,Tools for exploring some of Erv Wilson's scale concepts,Herramientas para explorar el diseño de escalas a partir de las ideas de Erv Wilson
+home.prompt,What do you want to listen today?,¿Qué quieres escuchar hoy?
 home.tool.editor,Scale editor,Editor de escalas
 home.tool.mos,Moments of symmetry calculator,Calculadora de momentos de simetría
 home.tool.mos-v2,Moments of symmetry calculator (V2),Calculadora de momentos de simetría (V2)
-home.tool.marwa,Marwa Permutations,Permutaciones de Marwa
+home.tool.marwa,Marwa Permutations,Permutaciones Marwa
 home.tool.cps,CPS Calculator,Calculadora CPS
 home.tool.cps-colors,CPS Color (experiment),Color CPS (experimento)
 home.tool.constant-structure,Constant Structure Analyzer,Analizador de estructura constante
 home.tool.lattice-maker,Lattice Maker,Creador de retículas
 home.tool.beating-analyzer,Beating Analyzer,Analizador de batidos
-home.tool.meru-catalog,Mount Meru Catalog (recurrent series data explorer),Catálogo Mount Meru (explorador de datos de series recurrentes)
+home.tool.meru-catalog,Mount Meru Catalog (recurrent series scale explorer),Catálogo del Monte Meru (explorador de escalas basadas en secuencias recurrentes)
 home.tool.midi-test,MIDI Test,Prueba MIDI
 home.tools.non-wilsonian,Non-wilsonian tools,Herramientas no wilsonianas
 home.tool.voice-leading,Voice Leading Calculator,Calculadora de conducción de voces

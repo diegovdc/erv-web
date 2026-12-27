@@ -5,6 +5,7 @@
    [erv.marwa.v1 :as marwa]
    [erv.scale.core :as scale]
    [wilson-tunings.i18n :refer [tr]]
+   [wilson-tunings.site-icon :as site-icon]
    [wilson-tunings.state :refer [state]]))
 
 (defn parse-scale [input-value]
@@ -163,7 +164,7 @@
 
 (defn main []
   [:div
-   [:h1 (tr :marwa.title)]
+   [site-icon/page-heading (tr :marwa.title)]
    (scale-input state)
    (generator-sequences state)
    (permutations state)])

@@ -6,6 +6,7 @@
   the blends use the same `color-blend` modes as the CPS Color experiment."
   (:require
    [clojure.string :as str]
+   [wilson-tunings.site-icon :as site-icon]
    [wilson-tunings.utils :refer [href]]))
 
 (def seed-colors
@@ -269,7 +270,9 @@
        [:a {:class "ui-link text-xs"
             :href (href :routes/design-system-tailwind-terrain)}
         "Terrain UI"]]]
-     [:h1 {:class "ui-title"} "Hexany color explorations"]
+     [site-icon/page-heading
+      "Hexany color explorations"
+      {:title-class "ui-title"}]
      [:p {:class "ui-lead"}
       "Five hexany proposals from the horogram seed palette, plus one using the exact piano-icon and favorite-heart seeds."]
      [:p {:class "ui-meta"}

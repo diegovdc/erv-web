@@ -1,6 +1,7 @@
 (ns wilson-tunings.home
   (:require
    [wilson-tunings.i18n :refer [tr]]
+   [wilson-tunings.site-icon :as site-icon]
    [wilson-tunings.utils :refer [href]]))
 
 (defn tool-link
@@ -9,7 +10,7 @@
 
 (defn screen []
   [:div {:class "wt__main-screen"}
-   [:h1 (tr :home.title)]
+   [site-icon/page-heading (tr :home.title)]
    [:p (tr :home.prompt)]
    [tool-link :routes/editor (tr :home.tool.editor)]
    [tool-link :routes/mos (tr :home.tool.mos)]

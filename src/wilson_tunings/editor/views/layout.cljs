@@ -27,6 +27,7 @@
    [wilson-tunings.meru-picker :as meru-picker]
    [wilson-tunings.player :as player]
    [wilson-tunings.scale-archive :as scale-archive]
+   [wilson-tunings.site-icon :as site-icon]
    [wilson-tunings.editor.subs]
    [wilson-tunings.i18n :refer [tr]]))
 
@@ -64,11 +65,17 @@
         active-tab-id @(rf/subscribe [:editor/active-tab-id])
         name (or (:name @editor-state) "")
         tab-count (count tabs)]
-    [:div {:style {:display "flex"
+    [:div {:data-testid "editor-session-header"
+           :style {:display "flex"
                    :gap 12
-                   :flex-wrap "wrap"
-                   :align-items "flex-end"
+                   :align-items "flex-start"
                    :margin-bottom 8}}
+     [site-icon/home-link]
+     [:div {:style {:display "flex"
+                    :gap 12
+                    :flex-wrap "wrap"
+                    :align-items "flex-end"
+                    :flex "1 1 auto"}}
      [:div {:style {:display "flex"
                     :gap 4
                     :flex-wrap "wrap"
@@ -156,7 +163,7 @@
        (tr :editor.session.library)]
       [:button {:type "button"
                 :on-click (fn [_] (rf/dispatch [:editor/open-share-dialog])) :class "ui-button"}
-       (tr :editor.share.title)]]]))
+       (tr :editor.share.title)]]]]))
 
 
 (defn editor-layout

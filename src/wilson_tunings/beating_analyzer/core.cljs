@@ -9,6 +9,7 @@
    [wilson-tunings.intervals :as intervals]
    [wilson-tunings.modal :refer [modal]]
    [wilson-tunings.i18n :refer [tr]]
+   [wilson-tunings.site-icon :as site-icon]
    [wilson-tunings.themes :as themes]
    [wilson-tunings.synthesis :as wt.s]
    [wilson-tunings.utils :refer [format parse-integers]]))
@@ -1094,7 +1095,7 @@
      {:style {"--beating-pair-border" (css-rgb (:highlight-warm palette))
               "--beating-active-pair" (css-rgb (:highlight-cool palette))
               "--beating-playing" (css-rgb (:selected-ring palette))}}
-     [:h1 (tr :beating-analyzer.title)]
+     [site-icon/page-heading (tr :beating-analyzer.title)]
      (ratios-input)
 
      (when (seq beat-data)

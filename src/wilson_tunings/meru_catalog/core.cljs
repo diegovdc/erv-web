@@ -21,6 +21,7 @@
    [wilson-tunings.modal :as modal]
    [wilson-tunings.runtime :as runtime]
    [wilson-tunings.i18n :refer [tr]]
+   [wilson-tunings.site-icon :as site-icon]
    [wilson-tunings.themes :as themes]
    [wilson-tunings.utils :refer [format]]))
 
@@ -2376,7 +2377,7 @@
     :reagent-render
     (fn []
       [:div
-       [:h1 (tr :meru-catalog.title)]
+       [site-icon/page-heading (tr :meru-catalog.title)]
        [:p (tr :meru-catalog.subtitle)]
        [loaded-scale-quick-open]
        (if-not @ready?

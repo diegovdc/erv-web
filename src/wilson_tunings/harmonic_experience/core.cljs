@@ -8,6 +8,7 @@
    [wilson-tunings.harmonic-experience.tuning :as tuning]
    [wilson-tunings.favorites :as favorites]
    [wilson-tunings.i18n :refer [tr]]
+   [wilson-tunings.site-icon :as site-icon]
    [wilson-tunings.midi :as midi]
    [wilson-tunings.quick-select :as quick-select]
    [wilson-tunings.scale-archive :as scale-archive]
@@ -695,7 +696,9 @@
   [state-map]
   [:header {:class "mb-4 mt-12 flex flex-wrap items-start justify-between gap-3 md:mt-0 md:pr-16"}
    [:div
-    [:h1 {:class "ui-title"} (tr :harmonic-experience.title)]
+    [site-icon/page-heading
+     (tr :harmonic-experience.title)
+     {:title-class "ui-title"}]
     [:p {:class "ui-lead mt-1"} (tr :harmonic-experience.lead)]
     [:p {:class "ui-meta mt-1"} (tr :harmonic-experience.attribution)]]
    [:div {:class "flex flex-wrap items-end gap-3"}

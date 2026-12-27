@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="88 100 336 336" width="336" height="336" role="img" aria-labelledby="title desc">
+  <title id="title">Wilson tunings — main menu</title>
+  <desc id="desc">The scale-tree W: five colored nodes, with four smaller descendants beneath.</desc>
+  <defs>
+    <linearGradient id="w-home-spectrum" x1="0.22" y1="0" x2="0.78" y2="0">
+      <stop offset="0.20" stop-color="#1e8ce1"/>
+      <stop offset="0.34" stop-color="#1ebea0"/>
+      <stop offset="0.50" stop-color="#e1871e"/>
+      <stop offset="0.66" stop-color="#ff05c3"/>
+      <stop offset="0.80" stop-color="#ff3782"/>
+    </linearGradient>
+  </defs>
+  <g stroke-linecap="round" fill="none">
+    <path d="M205 300 L168 404 M205 300 L236 404" stroke="#18a28d" stroke-width="12" opacity="0.9"/>
+    <path d="M307 300 L276 404 M307 300 L344 404" stroke="#cc0ea9" stroke-width="12" opacity="0.9"/>
+  </g>
+  <g stroke="#003241" stroke-width="6">
+    <circle cx="168" cy="404" r="15" fill="#83dbcb"/>
+    <circle cx="236" cy="404" r="15" fill="#1ebea0"/>
+    <circle cx="276" cy="404" r="15" fill="#ff05c3"/>
+    <circle cx="344" cy="404" r="15" fill="#ff76de"/>
+  </g>
+  <path d="M150 150 L205 300 L256 205 L307 300 L362 150"
+        fill="none" stroke="url(#w-home-spectrum)" stroke-width="32"
+        stroke-linecap="round" stroke-linejoin="round"/>
+  <g>
+    <circle cx="150" cy="150" r="29" fill="#1e8ce1" stroke="#003241" stroke-width="9"/>
+    <circle cx="205" cy="300" r="29" fill="#1ebea0" stroke="#003241" stroke-width="9"/>
+    <circle cx="256" cy="205" r="29" fill="#e1871e" stroke="#003241" stroke-width="9"/>
+    <circle cx="307" cy="300" r="29" fill="#ff05c3" stroke="#003241" stroke-width="9"/>
+    <circle cx="362" cy="150" r="29" fill="#ff3782" stroke="#003241" stroke-width="9"/>
+  </g>
+</svg>

@@ -8,6 +8,7 @@
    [wilson-tunings.router.routes :as routes]
    [wilson-tunings.router.setup :as router.setup]
    [wilson-tunings.registrations]
+   [wilson-tunings.site-icon :as site-icon]
    [wilson-tunings.themes :as themes]))
 
 (timbre/set-level! :info)
@@ -18,13 +19,15 @@
   (let [current-route @(rf/subscribe [:current-route])
         ui-theme @(rf/subscribe [:theme/ui])
         visualizer-theme @(rf/subscribe [:theme/visualizer])
+        icon-palette @site-icon/selected-palette
         design-system? (boolean
                         (when current-route
                           (-> current-route :data :design-system?)))]
     [:div {:class (cond-> [(themes/theme-scope ui-theme)]
                     (not design-system?) (conj "ui-theme"))
            :data-ui-theme (name (or ui-theme :spectrum))
-           :data-visualizer-theme (name (or visualizer-theme :spectrum))}
+           :data-visualizer-theme (name (or visualizer-theme :spectrum))
+           :data-site-icon (name (or icon-palette :spectrum))}
      (when current-route
        [(-> current-route :data :view)])
      [player/settings-button]
@@ -46,6 +49,7 @@
 
 (defn ^:export init [opts]
   (i18n/init!)
+  (site-icon/init!)
   (rf/dispatch [:initialize])
   (let [element-id
         (-> opts js->clj

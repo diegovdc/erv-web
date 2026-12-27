@@ -7,6 +7,7 @@
             [clojure.set :as set]
             [clojure.string :as str]
             [wilson-tunings.i18n :refer [tr]]
+            [wilson-tunings.site-icon :as site-icon]
             [wilson-tunings.utils :refer [format]]))
 
 (defn factor-names [total-factors]
@@ -126,7 +127,7 @@
                                 blend-colors)])
                         combos)]
     [:div
-     [:h1 (tr :cps-colors.title)]
+     [site-icon/page-heading (tr :cps-colors.title)]
      [:div
       [:div
        [:label (str (tr :cps-colors.set-size) " ")

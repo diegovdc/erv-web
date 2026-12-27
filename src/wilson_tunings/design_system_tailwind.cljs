@@ -3,6 +3,7 @@
 
   Application views use this shared vocabulary."
   (:require
+   [wilson-tunings.site-icon :as site-icon]
    [wilson-tunings.utils :refer [href]]))
 
 (def section-links
@@ -504,7 +505,9 @@
        [:a {:class "ui-link text-xs"
             :href (href :routes/design-system-palettes)}
         "Color palettes"]]]
-     [:h1 {:class "ui-title"} "Normalized UI system"]
+     [site-icon/page-heading
+      "Normalized UI system"
+      {:title-class "ui-title"}]
      [:p {:class "ui-lead"}
       "A Tailwind-based vocabulary for making the editor and tool pages visually coherent, DRY, and predictable."]
      [:nav {:aria-label "Design system sections" :class "flex flex-wrap gap-x-4 gap-y-1"}

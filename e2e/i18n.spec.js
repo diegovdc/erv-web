@@ -124,7 +124,7 @@ test('Meru share links omit the language query parameter', async ({ page }) => {
 test('Spanish home and tool-page headings render without a language query parameter', async ({ page }) => {
   await page.goto('/?lang=es');
   await expect(page.getByRole('heading', {
-    name: 'Herramientas para explorar algunos de los conceptos de escala de Erv Wilson',
+    name: 'Herramientas para explorar el diseño de escalas a partir de las ideas de Erv Wilson',
     exact: true,
   })).toBeVisible();
   await expect(page.getByRole('link', {

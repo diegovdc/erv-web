@@ -9,6 +9,7 @@
    [wilson-tunings.mos-horogram :as mos-horogram]
    [wilson-tunings.mos-inputs :as mos-inputs]
    [wilson-tunings.i18n :refer [tr]]
+   [wilson-tunings.site-icon :as site-icon]
    [wilson-tunings.state :refer [state]]))
 
 (defonce result-view (r/atom :horogram))
@@ -156,7 +157,7 @@
 
 (defn main []
   [:div
-   [:h1 {:class "mb-2.5"} (tr :mos.title-v2)]
+   [site-icon/page-heading (tr :mos.title-v2) {:wrapper-class "mb-2.5"}]
    [:div {:class "mb-5 text-2xs"}
     (tr :mos.v2-description)]
    [attribution]

@@ -10,4 +10,6 @@
          "build/browser")
   (sh/sh "rm" "-rf" "build/browser/archives")
   (sh/sh "cp" "-R" "archives" "build/browser")
+  (sh/sh "rm" "-rf" "build/browser/site-icons")
+  (sh/sh "cp" "-R" "site-icons" "build/browser")
   state)

@@ -9,6 +9,7 @@
    [wilson-tunings.intervals :as intervals]
    [wilson-tunings.modal :as modal]
    [wilson-tunings.i18n :refer [tr]]
+   [wilson-tunings.site-icon :as site-icon]
    [wilson-tunings.runtime :as runtime]
    [wilson-tunings.themes :as themes]
    [wilson-tunings.utils :refer [set-body-scrolling!]]))
@@ -227,7 +228,7 @@
 (defn main
   []
   [:div
-   [:h1 (tr :lattice-maker.title)]
+   [site-icon/page-heading (tr :lattice-maker.title)]
    [:button {:on-click (fn [] (reset! scale-modal-open? true)) :class "ui-button"} (tr :lattice-maker.edit-scale)]
    [:button {:type "button"
              :disabled (empty? @lattice-ratios)
