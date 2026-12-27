@@ -6,6 +6,7 @@
      export-collection-zip! load-scale-entry! load-session-entry! submit-scale-save-dialog!
      submit-session-save-dialog!]]
    [re-frame.core :as rf]
+   [wilson-tunings.favorites :as favorites]
    [wilson-tunings.modal :as modal]
    [wilson-tunings.scale-explorer :as scale-explorer]
    [wilson-tunings.editor.subs]
@@ -82,7 +83,13 @@
         filters @(rf/subscribe [:editor/scale-explorer-filters])
         open? @(rf/subscribe [:editor/scale-library-open?])
         status @(rf/subscribe [:editor/collection-export-status])
-        filtered (scale-explorer/filtered-entries entries filters)
+        favorite-names @favorites/library-favorites
+        filtered (->> (scale-explorer/filtered-entries entries filters)
+                      (filter (fn [entry]
+                                (or (not (:favorites? filters))
+                                    (contains? favorite-names
+                                               (:name entry)))))
+                      vec)
         page-count (scale-explorer/page-count filtered)
         page (min @(rf/subscribe [:editor/scale-explorer-page])
                  (dec page-count))
@@ -197,6 +204,20 @@
                [:option {:value "any"} (tr :editor.library.filter.any)]
                [:option {:value "true"} (tr :editor.library.filter.rational-value)]
                [:option {:value "false"} (tr :editor.library.filter.non-rational)]]]
+             [:label {:style {:display "flex"
+                              :align-items "center"
+                              :gap 4
+                              :padding-bottom 4
+                              :font-size "var(--text-xs)"}}
+              [:input {:type "checkbox"
+                       :checked (boolean (:favorites? filters))
+                       :data-testid "scale-explorer-favorites-only"
+                       :on-change (fn [event]
+                                    (rf/dispatch
+                                     [:editor/set-scale-explorer-filter
+                                      :favorites?
+                                      (.. event -target -checked)])) :class "ui-check"}]
+              (tr :favorites.only)]
              [:span {:data-testid "scale-explorer-count"
                      :style {:font-size "var(--text-xs)"
                              :color "var(--color-ink-muted)"
@@ -211,7 +232,9 @@
                 [:div {:data-testid (str "scale-library-entry-" index)
                        :style {:border-bottom "1px solid var(--color-line-soft)"
                                :padding "8px 0"}}
-                 [:div
+                 [:div {:style {:display "flex"
+                                :align-items "center"
+                                :gap 6}}
                   [:span {:style {:margin-right 8}}
                    (str "#"
                         (inc (+ (* page scale-explorer/page-size)
@@ -222,7 +245,14 @@
                    (tr (if (scale-explorer/entry-rational? entry)
                         :editor.library.entry.rational
                         :editor.library.entry.non-rational)
-                      {:count (scale-explorer/entry-size entry)})]]
+                      {:count (scale-explorer/entry-size entry)})]
+                  [:div {:style {:margin-left "auto"}}
+                   [favorites/favorite-toggle-button
+                    {:favorite? (contains? favorite-names (:name entry))
+                     :testid "scale-library-favorite"
+                     :on-toggle (fn []
+                                  (favorites/toggle-library-favorite!
+                                   (:name entry)))}]]]
                  [:p {:style {:margin "4px 0"}}
                   (or (:description entry) "")]
                  [:div {:style {:display "flex"
@@ -366,4 +396,3 @@
                          :on-click (fn [_] (delete-session-entry! entry)) :class "ui-button"}
                 (tr :editor.action.delete)]]])
            [:p (tr :editor.library.session-empty)])])})))
-

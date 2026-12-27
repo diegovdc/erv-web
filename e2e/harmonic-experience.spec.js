@@ -311,6 +311,16 @@ test('loads a scale from the user library', async ({ page }) => {
     .toHaveCount(1);
   await select.selectOption({ label: 'HX Library Scale' });
 
+  const favorite = page.getByTestId('harmonic-library-favorite');
+  await expect(favorite).toHaveAttribute('aria-pressed', 'false');
+  await favorite.click();
+  await expect(favorite).toHaveAttribute('aria-pressed', 'true');
+  const favoritesOnly = page.getByTestId('harmonic-library-favorites-only');
+  await favoritesOnly.click();
+  await expect(favoritesOnly).toBeChecked();
+  await expect(page.getByTestId('harmonic-library-count'))
+    .toHaveText('1 matching scale');
+
   await expect(page.getByTestId('harmonic-tuning-summary'))
     .toHaveText('Current tuning: HX Library Scale · 3 notes');
   await expect(page.locator('#harmonic-experience-lattice canvas')).toBeVisible();

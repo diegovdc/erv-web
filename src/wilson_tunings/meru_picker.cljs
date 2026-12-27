@@ -10,13 +10,25 @@
 (defonce picker-initialized? (r/atom false))
 (def picker-horogram-size 360)
 
+(defn- search-picker!
+  []
+  (if (:favorites-only? @meru/filter-data)
+    (meru/search-favorites-with-filters!)
+    (meru/search-all-with-filters!)))
+
+(defn- set-favorites-only!
+  [value]
+  (swap! meru/filter-data assoc :favorites-only? value)
+  (reset! meru/selected-horogram nil)
+  (search-picker!))
+
 (defn- init-picker!
   []
   (reset! meru/filter-data {:search-mode :filters
                             :generator-units :cents
                             :favorites-only? true})
   (reset! meru/display-data-page 0)
-  (meru/search-favorites-with-filters!)
+  (search-picker!)
   (reset! picker-initialized? true))
 
 (defn- start-picker!
@@ -153,19 +165,38 @@
   (let [ready? @meru/ready?
         initialized? @picker-initialized?
         favorites @meru/favorites
+        favorites-only? (:favorites-only? @meru/filter-data)
         results @meru/display-data
         series @meru/selected-horogram]
     [:div
-     [:h2 {:style {:margin-top 0}} (tr :meru-picker.title)]
+     [:h2 {:style {:margin-top 0}}
+      (tr (if favorites-only?
+            :meru-picker.title
+            :meru-picker.title-all))]
      [:p {:style {:margin "0 0 8px"
                   :font-size "var(--text-xs)"
                   :color "var(--color-ink-muted)"}}
-      (tr :meru-picker.subtitle)]
+      (tr (if favorites-only?
+            :meru-picker.subtitle
+            :meru-picker.subtitle-all))]
+     (when (and ready? initialized?)
+       [:label {:style {:display "flex"
+                        :align-items "center"
+                        :gap 4
+                        :margin "0 0 8px"
+                        :font-size "var(--text-xs)"}}
+        [:input {:type "checkbox"
+                 :checked (not favorites-only?)
+                 :data-testid "meru-picker-show-all"
+                 :on-change (fn [event]
+                              (set-favorites-only!
+                               (not (.. event -target -checked)))) :class "ui-check"}]
+        (tr :meru-picker.show-all)])
      (cond
        (or (not ready?) (not initialized?))
        [:p (tr :meru-picker.loading)]
 
-       (empty? favorites)
+       (and favorites-only? (empty? favorites))
        [:div
         [:p (tr :meru-picker.no-favorites)]
         [:p (tr :meru-picker.empty-help)]
@@ -178,7 +209,9 @@
        [:div
         [:button {:type "button"
                   :on-click (fn [_] (reset! meru/selected-horogram nil)) :class "ui-button"}
-         (tr :meru-picker.back-to-favorites)]
+         (tr (if favorites-only?
+               :meru-picker.back-to-favorites
+               :meru-picker.back-to-results))]
         [favorite-series-detail
          {:series series
           :on-choose on-choose
@@ -187,13 +220,17 @@
        :else
        [:div
         [meru/filters {:hide-search-mode? true
-                       :on-search meru/search-favorites-with-filters!}]
+                       :on-search search-picker!}]
         [:p {:style {:margin "8px 0"
                      :font-size "var(--text-xs)"
                      :color "var(--color-ink-muted)"}}
-         (tr :meru-picker.favorites-help)]
+         (tr (if favorites-only?
+               :meru-picker.favorites-help
+               :meru-picker.all-help))]
         (if (empty? results)
-          [:p (tr :meru-picker.no-favorites-match)]
+          [:p (tr (if favorites-only?
+                    :meru-picker.no-favorites-match
+                    :meru-picker.no-matches))]
           [meru/paged-data-view])])]))
 
 (defn- picker-modal

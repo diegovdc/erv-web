@@ -556,6 +556,49 @@ test('Scale explorer filters saved scales by size, text, and rational status', a
     .toContainText('JI Explorer');
 });
 
+test('Scale explorer favorites can be marked, filtered, and persisted', async ({
+  page,
+}) => {
+  await useEdo(page, { divisions: 12, period: 1200 });
+  await page.getByLabel('Scale name').fill('EDO Favorites');
+  await saveScale(page, 'Equal divisions');
+
+  await useCustomRatios(page, {
+    ratios: '1, 3/2, 5/4',
+    period: '2',
+  });
+  await page.getByLabel('Scale name').fill('JI Favorites');
+  await saveScale(page, 'Just scale');
+
+  const explorer = await openScaleLibrary(page);
+  const jiEntry = explorer
+    .locator('[data-testid^="scale-library-entry-"]')
+    .filter({ hasText: 'JI Favorites' });
+  const favorite = jiEntry.getByTestId('scale-library-favorite');
+  await expect(favorite).toHaveAttribute('aria-pressed', 'false');
+  await favorite.click();
+  await expect(favorite).toHaveAttribute('aria-pressed', 'true');
+
+  const favoritesOnly = explorer.getByTestId('scale-explorer-favorites-only');
+  await favoritesOnly.click();
+  await expect(favoritesOnly).toBeChecked();
+  await expect(explorer.getByTestId('scale-explorer-count'))
+    .toHaveText('1 matching scale');
+  await expect(explorer.locator('[data-testid^="scale-library-entry-"]'))
+    .toHaveCount(1);
+  await expect(explorer.getByTestId('scale-library-entry-0'))
+    .toContainText('JI Favorites');
+
+  await page.reload();
+  await expect(page.locator('#editor-generator-type')).toBeVisible();
+  const reopened = await openScaleLibrary(page);
+  const reopenedJi = reopened
+    .locator('[data-testid^="scale-library-entry-"]')
+    .filter({ hasText: 'JI Favorites' });
+  await expect(reopenedJi.getByTestId('scale-library-favorite'))
+    .toHaveAttribute('aria-pressed', 'true');
+});
+
 test('Scale explorer exports the collection as EDN, JSON, and scl/kbm zip', async ({
   page,
 }) => {

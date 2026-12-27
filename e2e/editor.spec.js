@@ -584,6 +584,29 @@ test('Meru favorites can select a ring by clicking the horogram', async ({ page 
   )).toBeVisible();
 });
 
+test('Meru picker can show all catalog formulas', async ({ page }) => {
+  await chooseGenerator(page, 'meru');
+  await expect(page.getByRole('heading', { name: 'Meru favorites' })).toBeVisible();
+  const showAll = page.getByTestId('meru-picker-show-all');
+  await expect(showAll).not.toBeChecked();
+
+  await showAll.click();
+  await expect(showAll).toBeChecked();
+  await expect(page.getByRole('heading', { name: 'Meru catalog' }))
+    .toBeVisible();
+  await expect(page.getByRole('button', { name: 'Show horogram' }).first())
+    .toBeVisible();
+
+  await showAll.click();
+  await expect(showAll).not.toBeChecked();
+  await expect(page.getByRole('heading', { name: 'Meru favorites' }))
+    .toBeVisible();
+  await expect(page.getByText(
+    "You haven't favorited any Meru formulas yet.",
+    { exact: true },
+  )).toBeVisible();
+});
+
 test('MOS transformer applies a chosen MOS row', async ({ page }) => {
   await prepareTransformer(page);
   await page.getByRole('combobox', {

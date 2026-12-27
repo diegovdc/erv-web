@@ -6,6 +6,7 @@
    [erv.utils.exact :as exact]
    [erv.utils.scale :as scale-utils]
    [reagent.core :as r]
+   [wilson-tunings.favorites :as favorites]
    [wilson-tunings.modal :as modal]
    [wilson-tunings.quick-select :as quick-select]
    [wilson-tunings.runtime :as runtime]
@@ -26,7 +27,8 @@
   {:size ""
    :description ""
    :filename ""
-   :rational :any})
+   :rational :any
+   :favorites? false})
 
 (defonce archive-directory (r/atom nil))
 (defonce directory-error (r/atom nil))
@@ -40,6 +42,7 @@
 
 (defonce mini-size (r/atom ""))
 (defonce mini-rational (r/atom :any))
+(defonce mini-favorites-only? (r/atom false))
 (defonce mini-selected-id (r/atom nil))
 (defonce mini-rotation (r/atom 0))
 (defonce mini-rotation-input (r/atom "0"))
@@ -393,7 +396,12 @@
 
 (defn- filtered-entries
   []
-  (filter-entries (or @archive-directory []) @filters))
+  (let [entries (filter-entries (or @archive-directory []) @filters)]
+    (if (:favorites? @filters)
+      (filterv (fn [entry]
+                 (favorites/archive-favorite? (:id entry)))
+               entries)
+      entries)))
 
 (defn- load-page-scales!
   []
@@ -446,15 +454,19 @@
   (let [size-text (str/trim (str (or @mini-size "")))]
     (if (str/blank? size-text)
       []
-      (->> (filter-entries
-            (or @archive-directory [])
-            {:size size-text
-             :description ""
-             :filename ""
-             :rational (if rational-only? true @mini-rational)})
-           (sort-by (fn [entry]
-                      (str/lower-case (str (:filename entry)))))
-           vec))))
+      (let [entries (->> (filter-entries
+                          (or @archive-directory [])
+                          {:size size-text
+                           :description ""
+                           :filename ""
+                           :rational (if rational-only? true @mini-rational)})
+                         (sort-by (fn [entry]
+                                    (str/lower-case (str (:filename entry))))))]
+        (if @mini-favorites-only?
+          (filterv (fn [entry]
+                     (favorites/archive-favorite? (:id entry)))
+                   entries)
+          (vec entries))))))
 
 (defn- clear-mini-selection!
   []
@@ -471,6 +483,11 @@
 (defn- set-mini-rational!
   [value]
   (reset! mini-rational value)
+  (clear-mini-selection!))
+
+(defn- set-mini-favorites-only!
+  [value]
+  (reset! mini-favorites-only? value)
   (clear-mini-selection!))
 
 (defn- mini-selected-entry
@@ -623,7 +640,7 @@
 
 (defn- filter-controls
   []
-  (let [{:keys [size description filename rational]} @filters]
+  (let [{:keys [size description filename rational favorites?]} @filters]
     [:div {:style {:display "flex"
                    :gap 8
                    :flex-wrap "wrap"
@@ -687,6 +704,18 @@
        [:option {:value "any"} (tr :scale-archive.filter.any)]
        [:option {:value "true"} (tr :scale-archive.filter.rational-value)]
        [:option {:value "false"} (tr :scale-archive.filter.non-rational)]]]
+     [:label {:style {:display "flex"
+                      :align-items "center"
+                      :gap 4
+                      :padding-bottom 4
+                      :font-size "var(--text-xs)"}}
+      [:input {:type "checkbox"
+               :checked (boolean favorites?)
+               :data-testid "scale-archive-filter-favorites"
+               :on-change (fn [event]
+                            (set-filter! :favorites?
+                                         (.. event -target -checked))) :class "ui-check"}]
+      (tr :favorites.only)]
      [:button {:type "button"
                :data-testid "scale-archive-clear-filters"
                :on-click reset-filters! :class "ui-button"}
@@ -737,14 +766,22 @@
     [scale-cell entry]]
    [:td {:style {:vertical-align "top"
                  :padding "6px 0"}}
-    [:button {:type "button"
-              :aria-label (tr :scale-archive.preview-aria
-                               {:filename (:filename entry)})
-              :data-testid "scale-archive-open"
-              :on-click (fn [event]
-                          (.stopPropagation event)
-                          (select-entry! entry)) :class "ui-button"}
-     (tr :scale-archive.preview)]]])
+    [:div {:style {:display "flex"
+                   :align-items "center"
+                   :gap 6}}
+     [favorites/favorite-toggle-button
+      {:favorite? (favorites/archive-favorite? (:id entry))
+       :testid "scale-archive-favorite"
+       :on-toggle (fn []
+                    (favorites/toggle-archive-favorite! (:id entry)))}]
+     [:button {:type "button"
+               :aria-label (tr :scale-archive.preview-aria
+                                {:filename (:filename entry)})
+               :data-testid "scale-archive-open"
+               :on-click (fn [event]
+                           (.stopPropagation event)
+                           (select-entry! entry)) :class "ui-button"}
+      (tr :scale-archive.preview)]]]])
 
 (defn- results-view
   []
@@ -803,7 +840,15 @@
                :data-testid "scale-archive-back"
                :on-click (fn [_] (reset! selected-id nil)) :class "ui-button"}
       (tr :scale-archive.back)]
-     [:h3 {:style {:margin-bottom 4}} (:description entry)]
+     [:div {:style {:display "flex"
+                    :align-items "center"
+                    :gap 8}}
+      [:h3 {:style {:margin-bottom 4}} (:description entry)]
+      [favorites/favorite-toggle-button
+       {:favorite? (favorites/archive-favorite? id)
+        :testid "scale-archive-detail-favorite"
+        :on-toggle (fn []
+                     (favorites/toggle-archive-favorite! id))}]]
      [:div {:style {:font-size "var(--text-xs)"
                     :color "var(--color-ink-muted)"
                     :margin-bottom 8}}
@@ -982,7 +1027,19 @@
                                    :any))) :class "ui-select w-auto"}
           [:option {:value "any"} (tr :scale-archive.filter.any)]
           [:option {:value "true"} (tr :scale-archive.filter.rational-value)]
-          [:option {:value "false"} (tr :scale-archive.filter.non-rational)]]])]
+          [:option {:value "false"} (tr :scale-archive.filter.non-rational)]]])
+      [:label {:style {:display "flex"
+                       :align-items "center"
+                       :gap 4
+                       :padding-bottom 4
+                       :font-size "var(--text-xs)"}}
+       [:input {:type "checkbox"
+                :checked @mini-favorites-only?
+                :data-testid "scale-archive-mini-favorites-only"
+                :on-change (fn [event]
+                             (set-mini-favorites-only!
+                              (.. event -target -checked))) :class "ui-check"}]
+       (tr :favorites.only)]]
      [quick-select/quick-select
       {:id "editor-scale-archive-mini-select"
        :label (tr :scale-archive.table.scale)
@@ -1003,6 +1060,22 @@
                         (commit-mini-entry! entry on-commit))))
        :on-left (fn [_] (rotate-mini-scale! -1 on-commit rational-only?))
        :on-right (fn [_] (rotate-mini-scale! 1 on-commit rational-only?))}]
+     (when selected
+       [:div {:style {:display "flex"
+                      :align-items "center"
+                      :gap 6
+                      :margin-top 8}}
+        [favorites/favorite-toggle-button
+         {:favorite? (favorites/archive-favorite? selected-id)
+          :testid "scale-archive-mini-favorite"
+          :on-toggle (fn []
+                       (favorites/toggle-archive-favorite! selected-id)
+                       (when (and @mini-favorites-only?
+                                  (not (favorites/archive-favorite? selected-id)))
+                         (clear-mini-selection!)))}]
+        [:span {:style {:font-size "var(--text-2xs)"
+                        :color "var(--color-ink-muted)"}}
+         (:filename selected)]])
      (when-let [error (when selected-id
                         (get @scale-errors selected-id))]
        [:p {:style {:margin "4px 0 0"

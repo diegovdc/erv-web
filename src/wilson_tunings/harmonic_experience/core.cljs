@@ -6,6 +6,7 @@
    [wilson-tunings.harmonic-experience.share :as share]
    [wilson-tunings.harmonic-experience.storage :as storage]
    [wilson-tunings.harmonic-experience.tuning :as tuning]
+   [wilson-tunings.favorites :as favorites]
    [wilson-tunings.i18n :refer [tr]]
    [wilson-tunings.midi :as midi]
    [wilson-tunings.quick-select :as quick-select]
@@ -334,9 +335,14 @@
 
 (defn- filtered-library-entries
   [state-map]
-  (let [filters (effective-library-filters state-map)]
-    (tuning/library-filter (library-entries state-map)
-                           (assoc filters :rational true))))
+  (let [filters (effective-library-filters state-map)
+        entries (tuning/library-filter (library-entries state-map)
+                                       (assoc filters :rational true))]
+    (if (:favorites? filters)
+      (filterv (fn [entry]
+                 (favorites/library-favorite? (:name entry)))
+               entries)
+      entries)))
 
 (defn- load-library!
   []
@@ -791,6 +797,16 @@
                                     [:library :filters :text]
                                     (.. event -target -value)))
                 :class "ui-input"}]]
+      [:label {:class "flex items-center gap-2"
+               :style {:padding-bottom 4}}
+       [:input {:type "checkbox"
+                :checked (boolean (:favorites? filters))
+                :data-testid "harmonic-library-favorites-only"
+                :on-change (fn [event]
+                             (swap! state assoc-in
+                                    [:library :filters :favorites?]
+                                    (.. event -target -checked))) :class "ui-check"}]
+       [:span {:class "ui-label"} (tr :favorites.only)]]
       [:button {:type "button"
                 :data-testid "harmonic-library-refresh"
                 :on-click (fn [_] (load-library!)) :class "ui-button"}
@@ -819,6 +835,15 @@
                                             entry))
                                         filtered)]
                          (library-entry-applied! entry)))}]
+        (when selected-name
+          [:div {:class "mt-2 flex items-center gap-2"}
+           [favorites/favorite-toggle-button
+            {:favorite? (favorites/library-favorite? selected-name)
+             :testid "harmonic-library-favorite"
+             :on-toggle (fn []
+                          (favorites/toggle-library-favorite!
+                           selected-name))}]
+           [:span {:class "ui-meta"} selected-name]])
         (when (empty? filtered)
           [:p {:class "ui-meta mt-2"}
            (tr :editor.library.no-filter-matches)])])]))

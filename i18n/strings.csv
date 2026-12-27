@@ -1,6 +1,9 @@
 id,en,es
 app.title,Erv Wilson's Tunings Explorer,Explorador de afinaciones de Erv Wilson
 modal.close,Close dialog,Cerrar diálogo
+favorites.add,Add to favorites,Añadir a favoritos
+favorites.remove,Remove from favorites,Quitar de favoritos
+favorites.only,Favorites only,Solo favoritos
 player.settings.button,MIDI settings,Ajustes MIDI
 player.settings.button.enabled,MIDI settings (MIDI enabled),Ajustes MIDI (MIDI activado)
 player.settings.title,MIDI Settings,Configuración MIDI
@@ -476,14 +479,20 @@ meru-picker.select-ring-first,Select a ring to preview it first.,Selecciona prim
 meru-picker.choose-ring-help,Choose a ring to preview it. Clicking a colored cell in the horogram also works. Press {test-note} to listen.,Elige un anillo para previsualizarlo. También puedes hacer clic en una celda coloreada del horograma. Pulsa {test-note} para escuchar.
 meru-picker.no-mos-scales,No MOS scales available for this series.,No hay escalas MOS disponibles para esta serie.
 meru-picker.title,Meru favorites,Favoritos de Meru
+meru-picker.title-all,Meru catalog,Catálogo Meru
 meru-picker.subtitle,Showing only your favorite Meru formulas.,Solo se muestran tus fórmulas de Meru favoritas.
+meru-picker.subtitle-all,Showing all Meru formulas.,Se muestran todas las fórmulas de Meru.
 meru-picker.loading,Loading Meru data...,Cargando datos de Meru...
+meru-picker.show-all,Show all Meru catalog,Mostrar todo el catálogo de Meru
 meru-picker.no-favorites,You haven't favorited any Meru formulas yet.,Aún no has marcado ninguna fórmula de Meru como favorita.
 meru-picker.empty-help,"Go to the Meru catalog and favorite some formulas, then return here.","Ve al catálogo de Meru, marca algunas fórmulas como favoritas y vuelve aquí."
 meru-picker.open-catalog,Open the Meru catalog,Abrir el catálogo de Meru
 meru-picker.back-to-favorites,Back to favorites,Volver a favoritos
+meru-picker.back-to-results,Back to results,Volver a los resultados
 meru-picker.favorites-help,Select a favorite's horogram icon to open its rings and seeding controls.,Selecciona el icono del horograma de un favorito para abrir sus anillos y controles de semilla.
+meru-picker.all-help,Select a formula's horogram icon to open its rings and seeding controls.,Selecciona el icono del horograma de una fórmula para abrir sus anillos y controles de semilla.
 meru-picker.no-favorites-match,No favorites match these filters.,Ningún favorito coincide con estos filtros.
+meru-picker.no-matches,No formulas match these filters.,Ninguna fórmula coincide con estos filtros.
 scale-preview.degree,Degree,Grado
 scale-preview.cents,Cents,Cents
 scale-preview.ratio,Ratio,Razón
@@ -572,6 +581,8 @@ meru-catalog.horogram.ring-count,This series has {total} MOS rings.,Esta serie t
 meru-catalog.horogram.ring-count-showing,Showing the first {shown} of {total} MOS rings.,Se muestran los primeros {shown} de {total} anillos MOS.
 meru-catalog.horogram.title,Meru horogram,Horograma de Meru
 meru-catalog.loaded.in-midi,Loaded in MIDI: {ordinal} ring from center ({count} notes),Cargado en MIDI: anillo {ring} desde el centro ({count} notas)
+meru-catalog.loaded.reopen-label,Loaded in MIDI: {formula} · ring {ring},Cargado en MIDI: {formula} · anillo {ring}
+meru-catalog.loaded.reopen-button,Open loaded scale,Abrir escala cargada
 meru-catalog.loaded.none,Not loaded in MIDI.,No cargado en MIDI.
 meru-catalog.loaded.other,Not loaded in MIDI (another horogram is loaded).,No cargado en MIDI (hay otro horograma cargado).
 meru-catalog.loading,Loading data...,Cargando datos...

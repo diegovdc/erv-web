@@ -578,7 +578,7 @@
               message)))
 
 (def default-scale-explorer-filters
-  {:size "" :text "" :rational :any})
+  {:size "" :text "" :rational :any :favorites? false})
 
 (rf/reg-event-db
  :editor/open-scale-explorer

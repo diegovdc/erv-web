@@ -669,6 +669,13 @@
   [series]
   [(:coefs series) (:g series)])
 
+(defn find-series-by-source-id
+  [source-id]
+  (some (fn [series]
+          (when (= source-id (horogram-source-id series))
+            series))
+        @meru-data))
+
 (defn matching-ring-index
   [scales info]
   (let [ring-index (:ring-index info)
@@ -824,6 +831,32 @@
           (when (= formula (coefs->formula (:coefs series)))
             series))
         @meru-data))
+
+(defn loaded-scale-quick-open
+  []
+  (let [{:keys [source-id ring-index]} @loaded-scale-info
+        series (when source-id
+                 (find-series-by-source-id source-id))]
+    (when series
+      [:div {:data-testid "meru-loaded-scale-reopen"
+             :style {:display "flex"
+                     :align-items "center"
+                     :gap 8
+                     :flex-wrap "wrap"
+                     :margin "0 0 10px"
+                     :padding "6px 8px"
+                     :font-size "var(--text-xs)"
+                     :border "1px solid var(--color-line-soft)"
+                     :background-color
+                     "color-mix(in srgb, var(--color-theme-selection) 10%, white)"}}
+       [:span
+        (tr :meru-catalog.loaded.reopen-label
+            {:formula (coefs->formula (:coefs series))
+             :ring (inc ring-index)})]
+       [:button {:type "button"
+                 :data-testid "meru-loaded-scale-open"
+                 :on-click (fn [_] (open-horogram! series)) :class "ui-button"}
+        (tr :meru-catalog.loaded.reopen-button)]])))
 
 (defn open-from-url-query!
   []
@@ -1240,6 +1273,25 @@
                      {:generator generator
                       :Ls-pattern (:Ls-pattern @filter-data)
                       :size (:size @filter-data)})]
+        (update-search-results!
+         results
+         (when (empty? results) (tr :meru-catalog.search.no-results)))))))
+
+(defn search-all-with-filters!
+  []
+  (let [fd @filter-data
+        generator (when-not (str/blank?
+                             (some-> (:generator-center fd) str str/trim))
+                    (search/parse-generator-filter fd))]
+    (if (and generator (:error generator))
+      (update-search-results! [] (:error generator))
+      (let [results (search/filter-results
+                     @meru-data
+                     {:generator (when (and generator
+                                            (not (:error generator)))
+                                   generator)
+                      :Ls-pattern (:Ls-pattern fd)
+                      :size (:size fd)})]
         (update-search-results!
          results
          (when (empty? results) (tr :meru-catalog.search.no-results)))))))
@@ -2326,6 +2378,7 @@
       [:div
        [:h1 (tr :meru-catalog.title)]
        [:p (tr :meru-catalog.subtitle)]
+       [loaded-scale-quick-open]
        (if-not @ready?
          [:p (tr :meru-catalog.loading)]
          (main-loaded))

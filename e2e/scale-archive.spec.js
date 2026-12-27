@@ -72,6 +72,45 @@ test('Scale Archive filters, paginates, previews, and loads an exact scale', asy
   )).toBeVisible();
 });
 
+test('Scale Archive favorites are remembered and can be filtered', async ({ page }) => {
+  await chooseGenerator(page, 'scale-archive');
+  const modal = page.locator('[data-wilson-modal]');
+  await expect(modal.getByRole('heading', { name: 'Scale Archive' })).toBeVisible();
+  await modal.getByLabel('File name', { exact: true }).fill('fokker_12.scl');
+
+  const row = modal.getByTestId('scale-archive-row');
+  await expect(row).toHaveCount(1);
+  const favorite = row.getByTestId('scale-archive-favorite');
+  await expect(favorite).toHaveAttribute('aria-pressed', 'false');
+  await favorite.click();
+  await expect(favorite).toHaveAttribute('aria-pressed', 'true');
+
+  const favoritesOnly = modal.getByTestId('scale-archive-filter-favorites');
+  await favoritesOnly.click();
+  await expect(favoritesOnly).toBeChecked();
+  await modal.getByLabel('File name', { exact: true }).fill('');
+  await expect(modal.getByTestId('scale-archive-count')).toHaveText('1 scale');
+  await expect(modal.getByTestId('scale-archive-row')).toHaveCount(1);
+
+  await page.reload();
+  await expect(page.locator('#editor-generator-type')).toBeVisible();
+  await chooseGenerator(page, 'scale-archive');
+  const reopened = page.locator('[data-wilson-modal]');
+  await expect(reopened.getByRole('heading', { name: 'Scale Archive' }))
+    .toBeVisible();
+  await reopened.getByLabel('File name', { exact: true }).fill('fokker_12.scl');
+  const reopenedRow = reopened.getByTestId('scale-archive-row');
+  await expect(reopenedRow).toHaveCount(1);
+  await expect(reopenedRow.getByTestId('scale-archive-favorite'))
+    .toHaveAttribute('aria-pressed', 'true');
+  const reopenedFavoritesOnly = reopened
+    .getByTestId('scale-archive-filter-favorites');
+  await reopenedFavoritesOnly.click();
+  await expect(reopenedFavoritesOnly).toBeChecked();
+  await reopened.getByLabel('File name', { exact: true }).fill('');
+  await expect(reopened.getByTestId('scale-archive-count')).toHaveText('1 scale');
+});
+
 test('Scale Archive mini browser commits keyboard selections and rotations', async ({
   page,
 }) => {
@@ -132,6 +171,30 @@ test('Scale Archive mini browser commits keyboard selections and rotations', asy
     'Scale Archive fokker_12.scl · 12 notes · rotation 3',
     { exact: true },
   )).toBeVisible();
+});
+
+test('Scale Archive mini browser can favorite the selected scale', async ({
+  page,
+}) => {
+  await page.locator('#editor-generator-type').selectOption('scale-archive');
+  const mini = page.getByTestId('scale-archive-mini');
+  await mini.getByLabel('Size', { exact: true }).fill('12');
+  await mini.getByRole('combobox', { name: 'Rational?' })
+    .selectOption({ label: 'Rational' });
+
+  const select = mini.getByTestId('scale-archive-mini-select');
+  await select.selectOption({ label: 'fokker_12.scl' });
+  const favorite = mini.getByTestId('scale-archive-mini-favorite');
+  await expect(favorite).toHaveAttribute('aria-pressed', 'false');
+  await favorite.click();
+  await expect(favorite).toHaveAttribute('aria-pressed', 'true');
+
+  const favoritesOnly = mini.getByTestId('scale-archive-mini-favorites-only');
+  await favoritesOnly.click();
+  await expect(favoritesOnly).toBeChecked();
+  await expect(select.locator('option', { hasText: 'fokker_12.scl' }))
+    .toHaveCount(1);
+  await expect(select.locator('option')).toHaveCount(2);
 });
 
 test('Scale Archive loads native-period non-rational scales and keeps ratios visible', async ({
