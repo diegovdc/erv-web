@@ -84,12 +84,29 @@
   (testing "saves all tabs and session metadata"
     (let [tab-list [(tab 1 "One") (tab 2 "Two")]
           result (tabs/save-session-entry
-                  session-metadata tab-list 2 [] "Saved session" "Notes")]
+                  session-metadata tab-list 2 [] "Saved session" "Notes"
+                  {:volume -17})]
       (is (= "Saved session" (:session-name (:session result))))
       (is (= "Notes" (:session-description (:session result))))
       (is (= "Saved session" (:name (first (:library result)))))
       (is (= 2 (count (:tabs (:session-data result)))))
-      (is (= 1 (:active-tab (:session-data result)))))))
+      (is (= 1 (:active-tab (:session-data result))))
+      (is (= {:volume -17} (:synth-settings (:session-data result)))))))
+
+(deftest synth-settings-session-test
+  (testing "session data carries synth settings when provided"
+    (let [tab-list [(tab 1 "One")]
+          synth {:volume -17
+                 :filterEnvelope {:baseFrequency 20}}
+          data (tabs/session-data session-metadata tab-list 1 synth)
+          loaded (tabs/load-session-data session-metadata data)]
+      (is (= synth (:synth-settings data)))
+      (is (= synth (:synth-settings loaded)))))
+  (testing "legacy session data without synth settings remains valid"
+    (let [data (tabs/session-data session-metadata [(tab 1 "One")] 1)
+          loaded (tabs/load-session-data session-metadata data)]
+      (is (not (contains? data :synth-settings)))
+      (is (nil? (:synth-settings loaded))))))
 
 (deftest db-document-helpers-test
   (let [tab-list [(tab 1 "One") (tab 2 "Two")]

@@ -34,3 +34,18 @@
      (edn/read-string
       (lz/decompressFromEncodedURIComponent token)))
     (catch :default _ nil)))
+
+(defn tab-share-payload
+  "Wrap a tab snapshot for sharing together with optional synth settings."
+  [tab synth-settings]
+  (cond-> {:tab tab}
+    (map? synth-settings) (assoc :synth-settings synth-settings)))
+
+(defn unpack-tab-share
+  "Read a shared tab, accepting the legacy bare-tab payload format."
+  [data]
+  (if (and (map? data) (map? (:tab data)))
+    (cond-> {:tab (:tab data)}
+      (map? (:synth-settings data))
+      (assoc :synth-settings (:synth-settings data)))
+    {:tab data}))

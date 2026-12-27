@@ -6,7 +6,8 @@
    [wilson-tunings.editor.session :as session]
    [wilson-tunings.editor.tabs :as tabs]
    [wilson-tunings.editor.ui :as ui]
-   [wilson-tunings.i18n :refer [tr]]))
+   [wilson-tunings.i18n :refer [tr]]
+   [wilson-tunings.synth :as synth]))
 
 (defn- current-document
   [db]
@@ -806,14 +807,18 @@
 (rf/reg-event-fx
  :editor/load-session-data
  (fn [{:keys [db]} [_ session-data]]
-   (let [loaded (tabs/load-session-data (current-session db) session-data)]
+   (let [loaded (tabs/load-session-data (current-session db) session-data)
+         synth-settings (:synth-settings loaded)
+         fx (cond-> [[:editor/sync-runtime (:document loaded)]]
+              (map? synth-settings)
+              (conj [:editor/apply-synth-settings synth-settings]))]
      {:db (-> db
               (assoc-in [:editor :session] (:session loaded))
               (assoc-in [:editor :tabs] (:tabs loaded))
               (assoc-in [:editor :active-tab-id] (:active-tab-id loaded))
               (assoc-in [:editor :ui :tabs]
                         (ui/initial-tabs-ui (:tabs loaded))))
-      :fx [[:editor/sync-runtime (:document loaded)]]})))
+      :fx fx})))
 
 (rf/reg-event-fx
  :editor/replace-with-shared-tab
@@ -861,7 +866,8 @@
                  active-id
                  (get-in db [:editor :resources :session-library] [])
                  name
-                 description)]
+                 description
+                 (synth/current-synth-settings))]
      {:db (-> db
               (assoc-in [:editor :session] (:session result))
               (assoc-in [:editor :resources :session-library] (:library result)))
@@ -884,11 +890,13 @@
      (if (map? data)
        (case kind
          "scale"
-         {:fx [[:dispatch
-                [:editor/replace-with-shared-tab
-                 (if (str/blank? (:name data))
-                   (assoc data :name (or name ""))
-                   data)]]]}
+         (let [{:keys [tab synth-settings]} (session/unpack-tab-share data)
+               tab-data (if (str/blank? (:name tab))
+                          (assoc tab :name (or name ""))
+                          tab)]
+           {:fx (cond-> [[:dispatch [:editor/replace-with-shared-tab tab-data]]]
+                  (map? synth-settings)
+                  (conj [:editor/apply-synth-settings synth-settings]))})
 
          "session"
          {:fx [[:dispatch [:editor/load-session-data data]]]}
@@ -928,12 +936,15 @@
                          (tr :editor.error.session-or-scale-name-share)))}
        (let [payload (case kind
                        :scale (session/encode-data
-                               (model/snapshot-tab-state document))
+                               (session/tab-share-payload
+                                (model/snapshot-tab-state document)
+                                (synth/current-synth-settings)))
                        :session (session/encode-data
                                  (tabs/session-data
                                   session
                                   (current-tabs db)
-                                  (current-active-tab-id db))))
+                                  (current-active-tab-id db)
+                                  (synth/current-synth-settings))))
              token (str (random-uuid))]
          {:db (update-in db
                          [:editor :ui :share-requests]

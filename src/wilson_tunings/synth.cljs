@@ -636,11 +636,16 @@
                (select-keys oscillator
                             (oscillator-setting-keys (:type oscillator)))))))
 
+(defn current-synth-settings
+  "Full current synth and effect settings for saved or shared editor state."
+  []
+  (sanitize-synth-settings @mono-synth-settings))
+
 (defn encoded-synth-settings-for-share
   "The current synth and effect settings, including unsaved changes, as
   base64-encoded EDN."
   []
-  (base64/encodeString (pr-str @mono-synth-settings)))
+  (base64/encodeString (pr-str (current-synth-settings))))
 
 (defn ping-pong-settings
   []
@@ -894,6 +899,15 @@
         (apply-all-settings!)
         true))
     (catch :default _ nil)))
+
+(defn load-synth-settings!
+  "Replace the current synth and effect settings from an editor session or
+  share payload."
+  [settings]
+  (when (map? settings)
+    (reset! mono-synth-settings (sanitize-synth-settings settings))
+    (apply-all-settings!)
+    true))
 
 (restore-selected-preset!)
 

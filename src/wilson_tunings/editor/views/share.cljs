@@ -54,6 +54,8 @@
          [:h2 {:style {:margin-top 0}} (tr :editor.share.title)]
          [:p
           (tr :editor.share.description)]
+         [:p
+          (tr :editor.share.persistence)]
          (share-link-block
           :scale
           (tr :editor.share.current-tab)

@@ -1,6 +1,6 @@
 (ns wilson-tunings.editor.session-test
   (:require
-   [clojure.test :refer [deftest is]]
+   [clojure.test :refer [deftest is testing]]
    [erv.utils.exact :as exact]
    [wilson-tunings.editor.session :as session]))
 
@@ -30,3 +30,16 @@
 
 (deftest invalid-data-decodes-to-nil
   (is (nil? (session/decode-data "not base64"))))
+
+(deftest tab-share-payload-test
+  (let [tab {:name "Legacy"}
+        synth {:volume -17}]
+    (testing "legacy bare-tab payloads stay readable"
+      (is (= {:tab tab} (session/unpack-tab-share tab))))
+    (testing "new payloads carry synth settings"
+      (let [payload (session/tab-share-payload tab synth)]
+        (is (= {:tab tab :synth-settings synth} payload))
+        (is (= {:tab tab :synth-settings synth}
+               (session/unpack-tab-share payload)))))
+    (testing "payloads without synth settings omit the key"
+      (is (= {:tab tab} (session/tab-share-payload tab nil))))))

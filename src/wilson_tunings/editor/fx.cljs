@@ -5,7 +5,8 @@
    [reagent.core :as r]
    [wilson-tunings.editor.storage :as storage]
    [wilson-tunings.runtime :as runtime]
-   [wilson-tunings.i18n :refer [tr]]))
+   [wilson-tunings.i18n :refer [tr]]
+   [wilson-tunings.synth :as synth]))
 
 (rf/reg-fx
  :editor/read-libraries
@@ -40,6 +41,11 @@
 (rf/reg-fx
  :editor/set-runtime-scale
  set-runtime-scale!)
+
+(rf/reg-fx
+ :editor/apply-synth-settings
+ (fn [settings]
+   (synth/load-synth-settings! settings)))
 
 (rf/reg-fx
  :editor/focus-step

@@ -173,7 +173,8 @@ editor.export.add-normalize,Add normalize step,Añadir paso de normalización
 editor.export.download-scl,Download .scl,Descargar .scl
 editor.export.download-scl-kbm,Download .scl + .kbm,Descargar .scl + .kbm
 editor.share.generating,Generating link...,Generando enlace...
-editor.share.description,Share links are generated only when requested. They are stored in MongoDB and use a shortcode.,Los enlaces para compartir se generan solo cuando se solicitan. Se guardan en MongoDB y usan un código corto.
+editor.share.description,Share links are generated only when requested.,Los enlaces para compartir se generan solo cuando se solicitan.
+editor.share.persistence,Sharing this will persist the session data in an external database.,Al compartir se guardarán los datos de la sesión en una base de datos externa.
 editor.share.current-tab,Current tab,Pestaña actual
 editor.share.generate-current,Generate current tab link,Generar enlace de la pestaña actual
 editor.share.copy-current,Copy current tab link,Copiar enlace de la pestaña actual

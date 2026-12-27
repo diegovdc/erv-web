@@ -135,23 +135,28 @@
                        :session-name (or (:name session-data) "")
                        :session-description
                        (or (:description session-data) ""))]
-    {:session session
-     :tabs tabs
-     :active-tab-id (:id active)
-     :document active}))
+    (cond-> {:session session
+             :tabs tabs
+             :active-tab-id (:id active)
+             :document active}
+      (map? (:synth-settings session-data))
+      (assoc :synth-settings (:synth-settings session-data)))))
 
 (defn session-data
-  [session-metadata tabs active-id]
-  (let [tabs (vec tabs)
-        active-index (or (first (keep-indexed
-                                 (fn [index tab]
-                                   (when (= active-id (:id tab)) index))
-                                 tabs))
-                         0)]
-    {:name (or (:session-name session-metadata) "")
-     :description (or (:session-description session-metadata) "")
-     :tabs (mapv model/snapshot-tab-state tabs)
-     :active-tab active-index}))
+  ([session-metadata tabs active-id]
+   (session-data session-metadata tabs active-id nil))
+  ([session-metadata tabs active-id synth-settings]
+   (let [tabs (vec tabs)
+         active-index (or (first (keep-indexed
+                                  (fn [index tab]
+                                    (when (= active-id (:id tab)) index))
+                                  tabs))
+                          0)]
+     (cond-> {:name (or (:session-name session-metadata) "")
+              :description (or (:session-description session-metadata) "")
+              :tabs (mapv model/snapshot-tab-state tabs)
+              :active-tab active-index}
+       (map? synth-settings) (assoc :synth-settings synth-settings)))))
 
 (defn save-scale-entry
   [tabs active-id library name description]
@@ -168,14 +173,17 @@
      :entry entry}))
 
 (defn save-session-entry
-  [session-metadata tabs active-id library name description]
-  (let [session-data (-> (session-data session-metadata tabs active-id)
-                         (assoc :name name
-                                :description description))
-        entries (model/upsert-entry library session-data)
-        session (assoc session-metadata
-                       :session-name name
-                       :session-description description)]
-    {:session session
-     :library entries
-     :session-data session-data}))
+  ([session-metadata tabs active-id library name description]
+   (save-session-entry session-metadata tabs active-id library name description nil))
+  ([session-metadata tabs active-id library name description synth-settings]
+   (let [session-data (-> (session-data session-metadata tabs active-id
+                                       synth-settings)
+                          (assoc :name name
+                                 :description description))
+         entries (model/upsert-entry library session-data)
+         session (assoc session-metadata
+                        :session-name name
+                        :session-description description)]
+     {:session session
+      :library entries
+      :session-data session-data})))

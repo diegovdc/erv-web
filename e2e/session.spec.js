@@ -70,6 +70,39 @@ async function openShareDialog(page) {
   return dialog;
 }
 
+async function openMidiSettings(page) {
+  await page.getByRole('button', { name: 'MIDI settings', exact: true }).click();
+  const modal = page.locator('[data-wilson-modal]');
+  await expect(modal.getByRole('heading', {
+    name: 'MIDI Settings',
+    exact: true,
+  })).toBeVisible();
+  return modal;
+}
+
+function synthVolumeInput(modal) {
+  const voice = modal.locator('h3', { hasText: /^Voice$/ }).locator('xpath=..');
+  return voice.locator('label', { hasText: /Volume:/ })
+    .locator('input[type="number"]');
+}
+
+async function setSynthVolume(page, value) {
+  const modal = await openMidiSettings(page);
+  const volume = synthVolumeInput(modal);
+  await volume.fill(String(value));
+  await expect(volume).toHaveValue(String(value));
+  await modal.getByRole('button', { name: 'Close dialog', exact: true }).click();
+  await expect(page.locator('[data-wilson-modal]')).toHaveCount(0);
+}
+
+async function getSynthVolume(page) {
+  const modal = await openMidiSettings(page);
+  const value = await synthVolumeInput(modal).inputValue();
+  await modal.getByRole('button', { name: 'Close dialog', exact: true }).click();
+  await expect(page.locator('[data-wilson-modal]')).toHaveCount(0);
+  return value;
+}
+
 async function closeDialog(page) {
   const dialog = editorModal(page);
   await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
@@ -351,6 +384,27 @@ test('Sessions save all tabs, replace by name, load, and delete', async ({ page 
   await expect(library.getByText('No saved sessions yet.')).toBeVisible();
 });
 
+test('Saved sessions preserve synth settings', async ({ page }) => {
+  await useEdo(page, { divisions: 12, period: 1200 });
+  await page.getByLabel('Scale name').fill('Synth Session');
+  await setSynthVolume(page, -17);
+
+  let dialog = await openSessionSaveDialog(page);
+  await dialog.getByLabel('Session name', { exact: true })
+    .fill('Synth Session');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await setSynthVolume(page, -21);
+  await page.reload();
+  expect(await getSynthVolume(page)).toBe('-6');
+
+  const library = await openSessionLibrary(page);
+  await library.getByRole('button', { name: 'Load', exact: true }).click();
+  await expect(editorModal(page)).toHaveCount(0);
+  expect(await getSynthVolume(page)).toBe('-17');
+});
+
 test('Share links are generated only on request and the editor URL stays clean', async ({ page }) => {
   const shareApi = createShareApiMock();
   await shareApi.install(page);
@@ -505,6 +559,62 @@ test('Short shared links restore full state and do not carry saved libraries', a
     await expect(freshPage.getByText('Add notes: 7/4', { exact: true })
       .first()).toBeVisible();
     expect(freshPage.url()).toBe(sessionBar);
+  } finally {
+    await freshContext.close();
+  }
+
+  expect(browserErrors).toEqual([]);
+});
+
+test('Editor shares include synth settings and the external-storage notice', async ({
+  page,
+  browser,
+}) => {
+  const shareApi = createShareApiMock();
+  await shareApi.install(page);
+  await useEdo(page, { divisions: 12, period: 1200 });
+  await page.getByLabel('Scale name').fill('Synth Share');
+  await setSynthVolume(page, -17);
+
+  const dialog = await openShareDialog(page);
+  const intro = dialog.getByText(
+    'Share links are generated only when requested.',
+    { exact: true },
+  );
+  const persistence = dialog.getByText(
+    'Sharing this will persist the session data in an external database.',
+    { exact: true },
+  );
+  await expect(intro).toBeVisible();
+  await expect(persistence).toBeVisible();
+  expect((await persistence.boundingBox()).y)
+    .toBeGreaterThan((await intro.boundingBox()).y);
+  await expect(dialog.getByText(/MongoDB/i)).toHaveCount(0);
+
+  const currentUrl = await generateShareLink(dialog, 'scale');
+  const sessionUrl = await generateShareLink(dialog, 'session');
+  await closeDialog(page);
+
+  const freshContext = await browser.newContext({
+    viewport: { width: 1280, height: 900 },
+  });
+  const freshPage = await freshContext.newPage();
+  const browserErrors = [];
+  freshPage.on('pageerror', (error) => {
+    browserErrors.push(error.stack || error.message);
+  });
+  await shareApi.install(freshPage);
+
+  try {
+    await freshPage.goto(currentUrl);
+    await expect(freshPage.locator('#editor-generator-type')).toBeVisible();
+    await expect(freshPage.getByLabel('Scale name')).toHaveValue('Synth Share');
+    expect(await getSynthVolume(freshPage)).toBe('-17');
+
+    await freshPage.goto(sessionUrl);
+    await expect(freshPage.locator('#editor-generator-type')).toBeVisible();
+    await expect(freshPage.getByLabel('Scale name')).toHaveValue('Synth Share');
+    expect(await getSynthVolume(freshPage)).toBe('-17');
   } finally {
     await freshContext.close();
   }
