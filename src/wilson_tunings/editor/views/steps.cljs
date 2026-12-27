@@ -7,7 +7,7 @@
      set-step-marwa-sequence-index! set-step-normalize-custom! set-step-normalize-degree!
      set-step-normalize-mode! set-step-notes! set-step-pattern! set-step-remove-unisons!
      set-step-rotation! set-step-submos-index! set-step-submos-type! set-step-workflow!
-     toggle-open-item!]]
+     toggle-open-item! toggle-step!]]
    [wilson-tunings.editor.presentation
     :refer
     [add-step-options normalize-note-label pattern-label step-header-summary step-summary
@@ -334,8 +334,16 @@
 
 (defn transformation-step
   [step input-scale open?]
-  (let [id (:id step)]
+  (let [id (:id step)
+        enabled? (model/step-enabled? step)
+        action-style {:flex-shrink 0
+                      :padding "2px 6px"
+                      :border "1px solid var(--color-line-soft)"
+                      :background "var(--color-surface)"
+                      :cursor "pointer"
+                      :font-size "var(--text-2xs)"}]
     [:div {:id (str "editor-step-" id)
+           :data-enabled (if enabled? "true" "false")
            :style {:border "1px solid var(--color-line)"
                    :padding 8
                    :margin-top 8
@@ -374,14 +382,17 @@
            (tr :editor.steps.duplicates-removed)])]
        [:span (if open? "▾" "▸")]]
       [:button {:type "button"
+                :data-testid (str "step-toggle-" id)
+                :title (tr (if enabled?
+                             :editor.steps.disable-title
+                             :editor.steps.enable-title))
+                :on-click (fn [_] (toggle-step! id))
+                :style action-style :class "ui-button"}
+       (tr (if enabled? :editor.steps.disable :editor.steps.enable))]
+      [:button {:type "button"
                 :on-click (fn [_] (rf/dispatch [:editor/remove-step id]))
                 :title (tr :editor.steps.remove-title)
-                :style {:flex-shrink 0
-                        :padding "2px 6px"
-                        :border "1px solid var(--color-line-soft)"
-                        :background "var(--color-surface)"
-                        :cursor "pointer"
-                        :font-size "var(--text-2xs)"} :class "ui-button"}
+                :style action-style :class "ui-button"}
        (tr :editor.action.remove)]]
      (when open?
        [:div
@@ -393,6 +404,7 @@
          [:span (tr :editor.steps.transformation-type)]
          [:strong (transform-type-label (model/step-type step))]
          [:button {:type "button"
+                   :disabled (not enabled?)
                    :on-click (fn [_] (rf/dispatch [:editor/apply-step id])) :class "ui-button"}
           (tr :editor.steps.transform)]]
         (step-controls step input-scale)

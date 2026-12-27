@@ -196,6 +196,10 @@
   [type]
   (rf/dispatch [:editor/add-step type]))
 
+(defn toggle-step!
+  [id]
+  (rf/dispatch [:editor/toggle-step id]))
+
 
 (defn set-step-notes!
   [id notes]

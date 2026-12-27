@@ -345,6 +345,19 @@
   [step]
   (or (:type step) :mos))
 
+(defn step-enabled?
+  [step]
+  (not (false? (:enabled? step))))
+
+(defn step-scale-dependent?
+  [step]
+  (case (step-type step)
+    :mos true
+    :select-degrees true
+    :remove-degrees true
+    :normalize-scale (not= :custom (:normalize-mode step))
+    false))
+
 (defn parse-degree-list
   [value]
   (let [tokens (->> (str/split (str value) #"[,\s]+")
@@ -519,7 +532,8 @@
   [step]
   (let [result (:result step)
         type (step-type step)]
-    (and (some? result)
+    (and (step-enabled? step)
+         (some? result)
          (= type (or (:type result) :mos))
          (case type
            :mos
@@ -555,14 +569,34 @@
             (when (= id (:id step)) index))
           steps)))
 
+(defn- chain-inputs
+  [steps initial-scale]
+  (loop [remaining (seq steps)
+         current initial-scale
+         blocked? false
+         inputs []]
+    (if-let [step (first remaining)]
+      (let [input (when-not blocked? current)
+            [next-current next-blocked?]
+            (cond
+              (not (step-enabled? step)) [current blocked?]
+              blocked? [current true]
+              (some? (:result step)) [(get-in step [:result :scale-data]) false]
+              :else [current true])]
+        (recur (next remaining)
+               next-current
+               next-blocked?
+               (conj inputs input)))
+      {:inputs inputs
+       :scale-data current})))
+
 (defn step-input-scale
   [state index]
   (when (some? index)
-    (if (zero? index)
-      (:generator-scale-data state)
-      (some-> (nth (:steps state) (dec index) nil)
-              :result
-              :scale-data))))
+    (nth (:inputs (chain-inputs (:steps state)
+                                (:generator-scale-data state)))
+         index
+         nil)))
 
 (defn step-input-period
   [state index]
@@ -570,13 +604,14 @@
 
 (defn add-step-enabled?
   [state]
-  (if (seq (:steps state))
-    (step-applied-and-current? (peek (:steps state)))
+  (if-let [last-enabled (last (filter step-enabled? (:steps state)))]
+    (step-applied-and-current? last-enabled)
     (some? (:generator-scale-data state))))
 
 (defn new-step
   [type id]
-  (case type
+  (assoc
+   (case type
     :mos
     {:id id
      :type :mos
@@ -636,7 +671,8 @@
     {:id id
      :type type
      :result nil
-     :error nil}))
+     :error nil})
+   :enabled? true))
 
 (defn add-step
   [state type]
@@ -819,24 +855,31 @@
 
 (defn recompute-applied-chain
   [steps input-scale-data]
-  (let [[applied remaining] (split-with :result steps)
-        [recomputed final-scale]
-        (reduce
-         (fn [[updated-steps current-scale] step]
-           (let [updated-step (reapply-result step current-scale)]
-             [(conj updated-steps updated-step)
-              (get-in updated-step [:result :scale-data])]))
-         [[] input-scale-data]
-         applied)]
-    {:steps (into recomputed remaining)
-     :scale-data final-scale}))
+  (loop [remaining (seq steps)
+         updated []
+         current input-scale-data]
+    (if-let [step (first remaining)]
+      (cond
+        (not (step-enabled? step))
+        (recur (next remaining)
+               (conj updated (assoc step :result nil))
+               current)
+
+        (some? (:result step))
+        (let [reapplied (reapply-result step current)]
+          (recur (next remaining)
+                 (conj updated reapplied)
+                 (get-in reapplied [:result :scale-data])))
+
+        :else
+        {:steps (into updated remaining)
+         :scale-data current})
+      {:steps updated
+       :scale-data current})))
 
 (defn chain-current-scale-data
   [steps fallback]
-  (or (last (keep (fn [step]
-                    (some-> step :result :scale-data))
-                  steps))
-      fallback))
+  (:scale-data (chain-inputs steps fallback)))
 
 (defn apply-step-plan
   ([state id]
@@ -855,6 +898,8 @@
                            {:error (tr :editor.error.transformation-failed-detail {:error (or (.-message error) error)})})))
          error (cond
                  (nil? step) (tr :editor.error.transformation-not-found)
+                 (not (step-enabled? step))
+                 (tr :editor.error.step-disabled)
                  (nil? input-scale-data) (tr :editor.error.previous-no-scale)
                  (not (seq (:scale input-scale-data))) (tr :editor.error.previous-no-notes)
                  (:error transformed) (:error transformed)
@@ -898,6 +943,112 @@
                                  :scale-data new-scale)
               :sync-runtime? true
               :runtime-scale-data new-scale})))))))
+
+(defn- scale-content
+  [scale-data]
+  (when scale-data
+    (mapv (comp ratio->number :bounded-ratio) (:scale scale-data))))
+
+(defn- toggle-downstream-steps
+  [steps old-inputs start-index current updated]
+  (loop [index start-index
+         current current
+         updated updated]
+    (if (>= index (count steps))
+      {:steps updated
+       :scale-data current}
+      (let [old-step (nth steps index)
+            old-input (nth old-inputs index nil)]
+        (cond
+          (not (step-enabled? old-step))
+          (recur (inc index)
+                 current
+                 (if (some? (:result old-step))
+                   (assoc updated index (assoc old-step :result nil))
+                   updated))
+
+          (nil? (:result old-step))
+          {:steps (into updated (subvec steps index))
+           :scale-data current}
+
+          :else
+          (let [input-changed? (not= (scale-content old-input)
+                                     (scale-content current))
+                broken? (and input-changed?
+                             (step-scale-dependent? old-step))]
+            (if broken?
+              (recur (inc index)
+                     current
+                     (assoc updated index
+                            (assoc old-step
+                                   :enabled? false
+                                   :result nil
+                                   :error nil)))
+              (let [reapplied (try
+                                (reapply-result old-step current)
+                                (catch :default _ nil))]
+                (if reapplied
+                  (recur (inc index)
+                         (get-in reapplied [:result :scale-data])
+                         (assoc updated index reapplied))
+                  (recur (inc index)
+                         current
+                         (assoc updated index
+                                (assoc old-step
+                                       :enabled? false
+                                       :result nil
+                                       :error nil))))))))))))
+
+(defn toggle-step-plan
+  [state id]
+  (let [steps (vec (:steps state))
+        index (step-index steps id)
+        step (when (some? index) (nth steps index))
+        old-inputs (:inputs (chain-inputs steps (:generator-scale-data state)))
+        input (when (some? index) (nth old-inputs index nil))]
+    (if (nil? step)
+      {:error (tr :editor.error.transformation-not-found)
+       :step-exists? false}
+      (let [enabling? (not (step-enabled? step))
+            transformed (when enabling?
+                          (when (and input (seq (:scale input)))
+                            (try
+                              (step-transform step input)
+                              (catch :default error
+                                {:error
+                                 (tr :editor.error.transformation-failed-detail
+                                     {:error (or (.-message error) error)})}))))
+            error (when enabling?
+                    (cond
+                      (nil? input) (tr :editor.error.previous-no-scale)
+                      (not (seq (:scale input)))
+                      (tr :editor.error.previous-no-notes)
+                      (:error transformed) (:error transformed)
+                      (nil? (:result transformed))
+                      (tr :editor.error.transformation-failed)))]
+        (if error
+          {:error error
+           :step-exists? true}
+          (let [target-step (if enabling?
+                              (assoc step
+                                     :enabled? true
+                                     :result (:result transformed)
+                                     :error nil)
+                              (assoc step
+                                     :enabled? false
+                                     :result nil
+                                     :error nil))
+                updated (assoc steps index target-step)
+                current (if enabling?
+                          (get-in target-step [:result :scale-data])
+                          input)
+                downstream (toggle-downstream-steps
+                            steps old-inputs (inc index) current updated)]
+            {:next-state (assoc state
+                                :steps (:steps downstream)
+                                :scale-data (:scale-data downstream))
+             :sync-runtime? true
+             :runtime-scale-data (:scale-data downstream)}))))))
 
 (defn remove-step-plan
   ([state id open-item]

@@ -75,7 +75,8 @@
   (let [state @editor-state
         tab-ui @(rf/subscribe [:editor/active-ui])
         open? (= :generator (:open-item tab-ui))]
-    [:div {:style {:border "1px solid var(--color-line)"
+    [:div {:data-testid "editor-generator-step"
+           :style {:border "1px solid var(--color-line)"
                    :padding 8
                    :box-sizing "border-box"}}
      [:button {:type "button"

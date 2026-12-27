@@ -25,6 +25,26 @@
   (assoc (model/snapshot-tab-state model/initial-tab-state)
          :name name))
 
+(defn- applied-chain
+  [input specs]
+  (reduce
+   (fn [state spec]
+     (let [id (:next-step-id state)
+           step (merge (model/new-step (:type spec) id)
+                       (dissoc spec :type))
+           state (assoc state
+                        :steps (conj (:steps state) step)
+                        :next-step-id (inc id))
+           plan (model/apply-step-plan state id)]
+       (or (:next-state plan)
+           (throw (ex-info "Could not apply test step" {:plan plan})))))
+   (assoc model/initial-tab-state
+          :generator-scale-data input
+          :scale-data input
+          :steps []
+          :next-step-id 1)
+   specs))
+
 (deftest normalize-and-snapshot-tab-state-test
   (testing "normalization fills missing names and defaults"
     (let [normalized (model/normalize-tab-state {:name nil :description nil})]
@@ -110,6 +130,69 @@
                     (map approx=
                          (bounded-ratios (:scale-data result))
                          (bounded-ratios normalized))))))))
+
+(deftest toggle-step-plan-test
+  (let [input (scale-data [1 1.25 1.5])
+        state (applied-chain
+               input
+               [{:type :add-notes :notes "1.75"}
+                {:type :remove-degrees :degrees "0"}
+                {:type :invert-scale}
+                {:type :add-notes :notes "5/3"}])
+        ids (mapv :id (:steps state))]
+    (testing "disabling an upstream step disables sensitive downstream steps"
+      (let [result (:next-state (model/toggle-step-plan state (first ids)))
+            expected (-> input
+                         (transform/invert-scale)
+                         :scale-data
+                         (transform/add-notes [(/ 5 3)])
+                         :scale-data)]
+        (is (false? (get-in result [:steps 0 :enabled?])))
+        (is (nil? (get-in result [:steps 0 :result])))
+        (is (false? (get-in result [:steps 1 :enabled?])))
+        (is (nil? (get-in result [:steps 1 :result])))
+        (is (true? (get-in result [:steps 2 :enabled?])))
+        (is (true? (get-in result [:steps 3 :enabled?])))
+        (is (= (bounded-ratios expected)
+               (bounded-ratios (:scale-data result))))
+        (is (= (get-in result [:steps 3 :result :scale-data])
+               (:scale-data result)))))
+    (testing "re-enabling the upstream step does not re-enable the dependent one"
+      (let [disabled (:next-state (model/toggle-step-plan state (first ids)))
+            result (:next-state (model/toggle-step-plan disabled (first ids)))
+            expected (-> input
+                         (transform/add-notes [1.75])
+                         :scale-data
+                         (transform/invert-scale)
+                         :scale-data
+                         (transform/add-notes [(/ 5 3)])
+                         :scale-data)]
+        (is (true? (get-in result [:steps 0 :enabled?])))
+        (is (false? (get-in result [:steps 1 :enabled?])))
+        (is (true? (get-in result [:steps 2 :enabled?])))
+        (is (true? (get-in result [:steps 3 :enabled?])))
+        (is (= (bounded-ratios expected)
+               (bounded-ratios (:scale-data result))))))
+    (testing "re-enabling the dependent step restores the original chain"
+      (let [disabled (:next-state (model/toggle-step-plan state (first ids)))
+            upstream (:next-state (model/toggle-step-plan disabled (first ids)))
+            restored (:next-state (model/toggle-step-plan upstream (nth ids 1)))]
+        (is (true? (get-in restored [:steps 1 :enabled?])))
+        (is (= (bounded-ratios (:scale-data state))
+               (bounded-ratios (:scale-data restored))))))))
+
+(deftest step-scale-dependency-test
+  (is (true? (model/step-scale-dependent? (model/new-step :mos 1))))
+  (is (true? (model/step-scale-dependent? (model/new-step :select-degrees 1))))
+  (is (true? (model/step-scale-dependent? (model/new-step :remove-degrees 1))))
+  (is (true? (model/step-scale-dependent?
+              (assoc (model/new-step :normalize-scale 1)
+                     :normalize-mode :degree))))
+  (is (false? (model/step-scale-dependent? (model/new-step :add-notes 1))))
+  (is (false? (model/step-scale-dependent? (model/new-step :invert-scale 1))))
+  (is (false? (model/step-scale-dependent?
+               (assoc (model/new-step :normalize-scale 1)
+                      :normalize-mode :custom)))))
 
 (deftest generator-application-test
   (let [old-generator (model/normalize-scale-data (scale-data [1 1.25 1.5]))

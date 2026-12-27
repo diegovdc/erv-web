@@ -239,6 +239,47 @@ test('Transformation steps deduplicate inherited notes', async ({ page }) => {
     .toContainText('Duplicate notes removed.');
 });
 
+test('Transformation steps can be disabled with dependency handling', async ({
+  page,
+}) => {
+  await useEdo(page, { divisions: 12, period: 1200 });
+
+  await addStep(page, 'Add notes');
+  await page.getByLabel('Notes', { exact: true }).fill('5/4');
+  await page.getByRole('button', { name: 'Transform', exact: true }).click();
+  await addStep(page, 'Remove degrees');
+  await page.getByLabel('Degrees', { exact: true }).fill('0');
+  await page.getByRole('button', { name: 'Transform', exact: true }).click();
+  await addStep(page, 'Invert scale');
+  await page.getByRole('button', { name: 'Transform', exact: true }).click();
+
+  await expect(page.getByTestId('editor-generator-step')
+    .locator('[data-testid^="step-toggle-"]')).toHaveCount(0);
+  for (const id of [1, 2, 3]) {
+    await expect(page.locator(`#editor-step-${id}`))
+      .toHaveAttribute('data-enabled', 'true');
+  }
+
+  await page.getByTestId('step-toggle-1').click();
+  await expect(page.locator('#editor-step-1'))
+    .toHaveAttribute('data-enabled', 'false');
+  await expect(page.locator('#editor-step-2'))
+    .toHaveAttribute('data-enabled', 'false');
+  await expect(page.locator('#editor-step-3'))
+    .toHaveAttribute('data-enabled', 'true');
+  await expect(page.getByTestId('step-toggle-1')).toHaveText('Enable');
+  await expect(page.getByTestId('step-toggle-2')).toHaveText('Enable');
+  await expect(page.getByTestId('step-toggle-3')).toHaveText('Disable');
+
+  await page.getByTestId('step-toggle-1').click();
+  await expect(page.locator('#editor-step-1'))
+    .toHaveAttribute('data-enabled', 'true');
+  await expect(page.locator('#editor-step-2'))
+    .toHaveAttribute('data-enabled', 'false');
+  await expect(page.locator('#editor-step-3'))
+    .toHaveAttribute('data-enabled', 'true');
+});
+
 test('Adding an exact note to a native scale keeps the pitch wheel working', async ({ page }) => {
   await useEdo(page, { divisions: 12, period: 1200 });
   await addStep(page, 'Add notes');

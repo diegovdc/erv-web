@@ -318,6 +318,10 @@ editor.steps.degrees-to-keep,"Degree numbers to keep, separated by commas or spa
 editor.steps.degrees-to-remove,"Degree numbers to remove, separated by commas or spaces.","Números de grado a eliminar, separados por comas o espacios."
 editor.steps.reflect-notes,Reflects each note by its reciprocal within the scale period.,Refleja cada nota por su recíproco dentro del periodo de la escala.
 editor.steps.remove-title,Remove this transformation,Quitar esta transformación
+editor.steps.disable,Disable,Desactivar
+editor.steps.enable,Enable,Activar
+editor.steps.disable-title,Disable this transformation,Desactivar esta transformación
+editor.steps.enable-title,Enable this transformation,Activar esta transformación
 editor.steps.transformation-type,Transformation type,Tipo de transformación
 editor.steps.transform,Transform,Transformar
 editor.steps.summary,Summary,Resumen
@@ -399,6 +403,7 @@ editor.error.previous-no-scale,The previous step has no scale.,El paso anterior 
 editor.error.previous-no-notes,The previous step has no notes.,El paso anterior no tiene notas.
 editor.error.transformation-failed,Transformation failed.,La transformación falló.
 editor.error.transformation-failed-detail,Transformation failed: {error},La transformación falló: {error}
+editor.error.step-disabled,Enable this transformation before applying it.,Activa esta transformación antes de aplicarla.
 editor.confirm.apply-step.one,Applying this step changes the scale size and will remove 1 downstream transformation step. Continue?,Aplicar este paso cambia el tamaño de la escala y eliminará 1 paso de transformación posterior. ¿Continuar?
 editor.confirm.apply-step.many,Applying this step changes the scale size and will remove {count} downstream transformation steps. Continue?,Aplicar este paso cambia el tamaño de la escala y eliminará {count} pasos de transformación posteriores. ¿Continuar?
 editor.confirm.remove-step.one,Removing this transformation will also remove 1 downstream transformation step. Continue?,Quitar esta transformación también eliminará 1 paso de transformación posterior. ¿Continuar?

@@ -520,6 +520,29 @@
               [])}))))
 
 (rf/reg-event-fx
+ :editor/toggle-step
+ (fn [{:keys [db]} [_ id]]
+   (let [document (current-document db)
+         plan (model/toggle-step-plan document id)]
+     (cond
+       (:error plan)
+       {:db (if (:step-exists? plan)
+              (tabs/put-document
+               db
+               (model/update-step-by-id
+                document
+                id
+                (fn [step]
+                  (assoc step :error (:error plan)))))
+              db)}
+
+       :else
+       {:db (tabs/put-document db (:next-state plan))
+        :fx (if (:sync-runtime? plan)
+              [[:editor/set-runtime-scale (:runtime-scale-data plan)]]
+              [])}))))
+
+(rf/reg-event-fx
  :editor/remove-step
  (fn [{:keys [db]} [_ id confirmed?]]
    (let [document (current-document db)
