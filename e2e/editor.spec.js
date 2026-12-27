@@ -220,6 +220,23 @@ test('Add notes accepts cents and deduplicates existing notes', async ({ page })
   await expect(page.getByTestId('scale-ratios-entry')).toHaveCount(4);
   await expect(page.getByText('Add notes: 5/4, 1.5, 700c', { exact: true }).first())
     .toBeVisible();
+  await expect(page.getByTestId('step-duplicates-removed'))
+    .toContainText('Duplicate notes removed.');
+});
+
+test('Transformation steps deduplicate inherited notes', async ({ page }) => {
+  await useCustomRatios(page, {
+    ratios: '1, 3/2, 5/4, 5/4',
+    period: '2',
+  });
+  await expect(page.getByTestId('scale-ratios-entry')).toHaveCount(4);
+
+  await addStep(page, 'Invert scale');
+  await page.getByRole('button', { name: 'Transform', exact: true }).click();
+
+  await expect(page.getByTestId('scale-ratios-entry')).toHaveCount(3);
+  await expect(page.getByTestId('step-duplicates-removed'))
+    .toContainText('Duplicate notes removed.');
 });
 
 test('Adding an exact note to a native scale keeps the pitch wheel working', async ({ page }) => {

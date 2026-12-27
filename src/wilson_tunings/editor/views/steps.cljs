@@ -363,7 +363,15 @@
         [:div {:style {:font-size "var(--text-xs)"
                        :color "var(--color-ink-muted)"
                        :margin-top 4}}
-         (step-header-summary step input-scale)]]
+         (step-header-summary step input-scale)]
+        (when (pos? (or (get-in step
+                                [:result :scale-data :meta :editor/deduplicated])
+                      0))
+          [:div {:data-testid "step-duplicates-removed"
+                 :style {:font-size "var(--text-2xs)"
+                         :color "var(--color-ink-muted)"
+                         :margin-top 2}}
+           (tr :editor.steps.duplicates-removed)])]
        [:span (if open? "▾" "▸")]]
       [:button {:type "button"
                 :on-click (fn [_] (rf/dispatch [:editor/remove-step id]))

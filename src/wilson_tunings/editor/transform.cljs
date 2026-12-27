@@ -39,10 +39,9 @@
               index))
           notes)))
 
-(defn- sorted-deduped-notes
+(defn- dedupe-notes
   [notes]
   (->> notes
-       (sort-by note-ratio-value)
        (reduce
         (fn [{:keys [seen notes]} note]
           (let [ratio (note-ratio-value note)]
@@ -53,6 +52,10 @@
         {:seen #{} :notes []})
        :notes
        vec))
+
+(defn- sorted-deduped-notes
+  [notes]
+  (dedupe-notes (sort-by note-ratio-value notes)))
 
 (defn- sorted-deduped-ratios
   [ratios]
@@ -151,11 +154,16 @@
 
 (defn- transformed-scale-data
   [type period scale* supertuning added-ratios]
-  {:meta {:period period
-          :editor/transform-type type
-          :supertuning (vec supertuning)
-          :supertuning/added-ratios (vec added-ratios)}
-   :scale (vec scale*)})
+  (let [raw-scale (vec scale*)
+        scale* (dedupe-notes raw-scale)
+        deduplicated (- (count raw-scale) (count scale*))]
+    {:meta (cond-> {:period period
+                    :editor/transform-type type
+                    :supertuning (vec supertuning)
+                    :supertuning/added-ratios (vec added-ratios)}
+             (pos? deduplicated)
+             (assoc :editor/deduplicated deduplicated))
+     :scale scale*}))
 
 (defn apply-mos
   [scale-data {:keys [pattern rotation degrees-rotation]}]
@@ -199,7 +207,7 @@
         supertuning* (sorted-deduped-notes
                       (concat supertuning existing added))
         added* (sorted-deduped-ratios (concat old-added new-added))
-        scale* (sorted-deduped-notes (concat existing added))]
+        scale* (sort-by note-ratio-value (concat existing added))]
     {:scale-data (transformed-scale-data :add-notes
                                          period
                                          scale*

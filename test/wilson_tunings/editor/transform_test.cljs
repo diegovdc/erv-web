@@ -94,6 +94,24 @@
     (is (= 2 (get-in result [:scale-data :meta :period])))
     (is (= :add-notes (get-in result [:scale-data :meta :editor/transform-type])))))
 
+(deftest every-transform-deduplicates-scale-test
+  (let [parent (scale-data [1 1.25 1.25 1.5 1.75])
+        cases
+        [[:select (transform/select-degrees parent [0 1 2 3 4]) 1]
+         [:remove (transform/remove-degrees parent [4]) 1]
+         [:invert (transform/invert-scale parent) 1]
+         [:normalize (transform/normalize-scale parent 1.25) 1]
+         [:mos (transform/apply-mos parent
+                                    {:pattern [1 1 1 1 1]
+                                     :rotation 0}) 1]
+         [:add-notes (transform/add-notes parent [1.25]) 2]]]
+    (doseq [[label result expected] cases]
+      (testing (name label)
+        (let [scale-data (:scale-data result)]
+          (is (= expected
+                 (get-in scale-data [:meta :editor/deduplicated])))
+          (is (apply distinct? (bounded-ratios result))))))))
+
 (deftest select-and-remove-degrees-test
   (let [parent (scale-data [1 1.25 1.5])
         selected (transform/select-degrees parent [0 2])

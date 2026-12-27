@@ -321,6 +321,7 @@ editor.steps.remove-title,Remove this transformation,Quitar esta transformación
 editor.steps.transformation-type,Transformation type,Tipo de transformación
 editor.steps.transform,Transform,Transformar
 editor.steps.summary,Summary,Resumen
+editor.steps.duplicates-removed,Duplicate notes removed.,Notas duplicadas eliminadas.
 editor.steps.add-step-title,Add a transformation step,Añadir un paso de transformación
 editor.steps.apply-current-first,Apply the current step before adding another.,Aplica el paso actual antes de añadir otro.
 editor.steps.generate-first,Generate a scale first.,Genera primero una escala.
