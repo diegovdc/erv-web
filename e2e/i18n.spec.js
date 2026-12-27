@@ -180,11 +180,11 @@ test('Spanish Harmonic Experience controls are translated', async ({ page }) => 
     exact: true,
   })).toBeVisible();
   await expect(page.getByRole('button', {
-    name: 'Subir esta altura una octava',
+    name: 'Subir esta altura un periodo',
     exact: true,
   })).toBeVisible();
   await expect(page.getByRole('button', {
-    name: 'Subir todas las notas del entrenador una octava',
+    name: 'Subir todas las notas del entrenador un periodo',
     exact: true,
   })).toBeVisible();
   await expect(page.getByTestId('harmonic-reference-keyboard')).toBeVisible();

@@ -16,6 +16,8 @@
 (def trainer-attack-seconds 6)
 (def trainer-release-seconds 6)
 (def trainer-durations [5 8 10])
+(def trainer-preview-attack-seconds 0.05)
+(def trainer-preview-release-seconds 1.2)
 
 (def period-options
   [{:id :half :value 0.5 :label "1/2"}
@@ -96,6 +98,16 @@
 (defn- period-label
   [period-id]
   (or (:label (period-option period-id)) (str period-id)))
+
+(defn- trainer-note-frequency
+  [state-map degree period-factor]
+  (some-> (tuning/trainer-frequency
+           (:scale-data state-map)
+           (:root-midi state-map)
+           degree
+           period-factor)
+          (tuning/transpose-octaves
+           (get-in state-map [:trainer :octave-shift]))))
 
 (defn- audio-error!
   [error]
@@ -262,18 +274,17 @@
       (if (or (empty? degrees) (empty? periods))
         (stop-trainer!)
         (let [scale-data (:scale-data state-map)
-              root-midi (:root-midi state-map)
               degree (rand-nth degrees)
               period-id (rand-nth periods)
               period (period-option period-id)
               duration (rand-nth trainer-durations)
               ratio (tuning/degree-ratio scale-data degree)
-              frequency (some-> (tuning/trainer-frequency
-                                 scale-data root-midi degree (:value period))
-                                (tuning/transpose-octaves (:octave-shift trainer)))
+              frequency (trainer-note-frequency state-map degree (:value period))
               previous-ratio (get-in trainer [:last-note :ratio])
               interval (when previous-ratio
-                         (tuning/interval-between previous-ratio ratio))]
+                         {:previous previous-ratio
+                          :current ratio
+                          :ratio (tuning/interval-between previous-ratio ratio)})]
           (when (and ratio frequency)
             (try
               (let [audio-id (audio/play-trainer-note!
@@ -507,6 +518,27 @@
          (fn [shift]
            (+ (int (or shift 0)) delta)))
   (audio/transpose-trainer-voices! (tuning/octave-factor delta)))
+
+(defn- play-trainer-degree!
+  [degree]
+  (let [state-map @state
+        frequency (trainer-note-frequency state-map degree 1)]
+    (when frequency
+      (-> (audio/ensure-audio!)
+          (.then
+           (fn []
+             (try
+               (audio/play-trainer-note!
+                {:frequency frequency
+                 :timbre (get-in state-map [:trainer :timbre])
+                 :attack trainer-preview-attack-seconds
+                 :release trainer-preview-release-seconds})
+               (swap! state assoc :audio-error nil)
+               (catch :default error
+                 (audio-error! error)))))
+          (.catch
+           (fn [error]
+             (audio-error! error)))))))
 
 (defn- toggle-trainer-degree!
   [degree]
@@ -938,6 +970,11 @@
               :on-click (fn [_] (on-shift 1))}
      "+"]]])
 
+(defn- cents-text
+  [ratio]
+  (when-let [cents (tuning/ratio-cents ratio)]
+    (str (.toFixed cents 2))))
+
 (defn- drone-pitch-row
   [pitch scale-data]
   (let [id (:id pitch)
@@ -1087,14 +1124,28 @@
        (tr :harmonic-experience.trainer.degrees)]
       [:div {:class "grid max-h-40 grid-cols-2 gap-1 overflow-auto sm:grid-cols-3"}
        (for [index (range (tuning/scale-size scale-data))]
-         ^{:key index}
-         [:label {:class "flex items-center gap-1 text-xs"}
-          [:input {:type "checkbox"
-                   :checked (contains? degrees index)
-                   :data-testid (str "harmonic-trainer-degree-" index)
-                   :on-change (fn [_] (toggle-trainer-degree! index))
-                   :class "ui-check"}]
-          (degree-label scale-data index)])]]
+         (let [ratio (or (tuning/ratio-label
+                          (tuning/degree-ratio scale-data index))
+                         "?")
+               play-label (tr :harmonic-experience.trainer.play-degree
+                              {:degree index
+                               :label ratio})]
+           ^{:key index}
+           [:div {:class "flex items-center gap-1 text-xs"}
+            [:label {:class "flex items-center gap-1"}
+             [:input {:type "checkbox"
+                      :checked (contains? degrees index)
+                      :data-testid (str "harmonic-trainer-degree-" index)
+                      :on-change (fn [_] (toggle-trainer-degree! index))
+                      :class "ui-check"}]
+             (degree-label scale-data index)]
+            [:button {:type "button"
+                      :class "ui-button ui-button--sm"
+                      :aria-label play-label
+                      :title play-label
+                      :data-testid (str "harmonic-trainer-play-degree-" index)
+                      :on-click (fn [_] (play-trainer-degree! index))}
+             "▶"]]))]]
      [:fieldset {:class "m-0 mb-2 border-0 p-0"}
       [:legend {:class "ui-label mb-1"}
        (tr :harmonic-experience.trainer.periods)]
@@ -1127,14 +1178,23 @@
              :data-testid "harmonic-trainer-last-note"}
          (tr :harmonic-experience.trainer.last-note
              {:label (or (tuning/ratio-label (:ratio last-note)) "?")
+              :cents (or (cents-text (:ratio last-note)) "?")
               :degree (:degree last-note)
               :period (period-label (:period last-note))})]
         (when last-interval
           [:p {:class "ui-meta m-0"
                :data-testid "harmonic-trainer-last-interval"}
            (tr :harmonic-experience.trainer.last-interval
-               {:label (tuning/ratio-label last-interval)
-                :cents (str (.toFixed (tuning/ratio-cents last-interval) 2))})])])]))
+               {:previous (or (tuning/ratio-label
+                               (:previous last-interval))
+                              "?")
+                :current (or (tuning/ratio-label
+                              (:current last-interval))
+                             "?")
+                :label (or (tuning/ratio-label
+                            (:ratio last-interval))
+                           "?")
+                :cents (or (cents-text (:ratio last-interval)) "?")})])])]))
 
 (defn- reference-keyboard-panel
   []

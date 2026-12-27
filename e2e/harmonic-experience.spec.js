@@ -197,9 +197,26 @@ test('opens the lattice in a full-screen view', async ({ page }) => {
   await expect(page.locator('#harmonic-experience-lattice canvas')).toBeVisible();
 });
 
-test('transposes drone pitches and the whole trainer by octaves', async ({ page }) => {
+test('transposes drone pitches and the whole trainer by periods', async ({ page }) => {
   await page.goto('/harmonic-experience');
   await page.waitForSelector('#harmonic-experience-lattice canvas');
+  await expect(page.getByText(/Trainer period/)).toBeVisible();
+  await expect(page.getByRole('button', {
+    name: 'Raise this pitch by one period',
+    exact: true,
+  })).toBeVisible();
+  await expect(page.getByRole('button', {
+    name: 'Raise all trainer notes by one period',
+    exact: true,
+  })).toBeVisible();
+  await expect(page.getByRole('button', {
+    name: 'Raise this pitch by one octave',
+    exact: true,
+  })).toHaveCount(0);
+  await expect(page.getByRole('button', {
+    name: 'Raise all trainer notes by one octave',
+    exact: true,
+  })).toHaveCount(0);
 
   const droneShift1 = page.getByTestId('harmonic-drone-octave-shift-1');
   const droneUp1 = page.getByTestId('harmonic-drone-octave-up-1');
@@ -526,6 +543,12 @@ test('starts a drone and trainer and shows the live interval readout', async ({ 
   await expect(page.getByTestId('harmonic-trainer-last-note')).toBeVisible();
   await expect(page.getByTestId('harmonic-trainer-last-interval'))
     .toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('harmonic-trainer-last-note'))
+    .toHaveText(
+      /^Last note: .+ \(\d+\.\d+c\) · degree \d+ · period (1\/2|1|2)$/,
+    );
+  await expect(page.getByTestId('harmonic-trainer-last-interval'))
+    .toHaveText(/^Interval: .+ → .+ · .+ \(\d+\.\d+c\)$/);
   await expect(page.locator('[role="alert"]')).toHaveCount(0);
 
   await page.getByTestId('harmonic-stop-all').click();
@@ -533,6 +556,53 @@ test('starts a drone and trainer and shows the live interval readout', async ({ 
     .toHaveText('Start drone');
   await expect(page.getByTestId('harmonic-trainer-toggle'))
     .toHaveText('Start trainer');
+});
+
+test('trainer degree play buttons audition a note once', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__hexpAnalysers = [];
+    const originalConnect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (destination, ...rest) {
+      const result = originalConnect.call(this, destination, ...rest);
+      if (destination instanceof AudioDestinationNode) {
+        try {
+          const analyser = this.context.createAnalyser();
+          analyser.fftSize = 2048;
+          originalConnect.call(this, analyser);
+          window.__hexpAnalysers.push(analyser);
+        } catch (error) {
+          window.__hexpAudioTapError = String(error);
+        }
+      }
+      return result;
+    };
+  });
+
+  await page.goto('/harmonic-experience');
+  await page.waitForSelector('#harmonic-experience-lattice canvas');
+  await expect(page.locator(
+    '[data-testid^="harmonic-trainer-play-degree-"]',
+  )).toHaveCount(7);
+
+  const degree = page.getByTestId('harmonic-trainer-degree-0');
+  const play = page.getByTestId('harmonic-trainer-play-degree-0');
+  await expect(degree).toBeChecked();
+  await play.click();
+  await expect(degree).toBeChecked();
+  await expect(page.getByTestId('harmonic-trainer-toggle'))
+    .toHaveText('Start trainer');
+
+  await expect.poll(async () => page.evaluate(() => {
+    let max = 0;
+    for (const analyser of window.__hexpAnalysers) {
+      const samples = new Float32Array(analyser.fftSize);
+      analyser.getFloatTimeDomainData(samples);
+      let sum = 0;
+      for (const sample of samples) sum += sample * sample;
+      max = Math.max(max, Math.sqrt(sum / samples.length));
+    }
+    return max;
+  }), { timeout: 5_000 }).toBeGreaterThan(0.005);
 });
 
 test.describe('mobile layout', () => {
