@@ -9,6 +9,18 @@ const {
   prepareTransformer,
 } = require('./helpers');
 
+async function openVisualizerSettings(page) {
+  await page.getByTestId('visualizer-settings-button').click();
+  await expect(page.getByTestId('visualizer-settings-menu')).toBeVisible();
+}
+
+async function closeVisualizerSettings(page) {
+  await page.getByTestId('visualizer-settings-backdrop').click({
+    position: { x: 5, y: 5 },
+  });
+  await expect(page.getByTestId('visualizer-settings-menu')).toHaveCount(0);
+}
+
 test.beforeEach(async ({ page }) => {
   await openEditor(page);
 });
@@ -290,6 +302,37 @@ test('Lattice is disabled for non-ratio scales and enabled for ratio scales', as
   await expect(visualizer.locator('option[value="both"]')).toBeEnabled();
 });
 
+test('Visualizer settings are collapsed behind the gear menu', async ({ page }) => {
+  await useCustomRatios(page);
+  const visualizer = page.getByRole('combobox', {
+    name: 'Visualizer',
+    exact: true,
+  });
+  await visualizer.selectOption('lattice');
+  await expect(page.locator('#editor-lattice canvas')).toBeVisible();
+  await expect(page.getByRole('combobox', {
+    name: 'Lattice coordinates',
+    exact: true,
+  })).toHaveCount(0);
+  await expect(page.getByTestId('visualizer-settings-button')).toBeVisible();
+
+  await openVisualizerSettings(page);
+  await expect(page.getByRole('combobox', {
+    name: 'Lattice coordinates',
+    exact: true,
+  })).toBeVisible();
+  await expect(page.getByText('Custom edges', { exact: true })).toHaveCount(0);
+  await closeVisualizerSettings(page);
+
+  await expect(page.getByRole('combobox', {
+    name: 'Lattice coordinates',
+    exact: true,
+  })).toHaveCount(0);
+  await expect(visualizer).toBeVisible();
+  await visualizer.selectOption('intervalic-table');
+  await expect(page.getByTestId('visualizer-settings-button')).toHaveCount(0);
+});
+
 test('Lattice switches back to pitch wheel when the scale is not ratio based', async ({ page }) => {
   await useCustomRatios(page);
   const visualizer = page.getByRole('combobox', {
@@ -300,11 +343,13 @@ test('Lattice switches back to pitch wheel when the scale is not ratio based', a
 
   await expect(page.locator('#editor-lattice canvas')).toBeVisible();
   await expect(page.getByTestId('lattice-error')).toHaveCount(0);
+  await openVisualizerSettings(page);
   await expect(page.getByText('Prime limit: 5', { exact: true })).toBeVisible();
   await expect(page.getByRole('combobox', {
     name: 'Lattice coordinates',
     exact: true,
   })).toHaveValue('default');
+  await closeVisualizerSettings(page);
 
   await useEdo(page, { divisions: 12, period: 1200 });
   await expect(visualizer).toHaveValue('pitch-wheel');
@@ -323,13 +368,13 @@ test('Lattice coordinates follow the prime limit and remember manual selection',
   });
   await visualizer.selectOption('lattice');
 
+  await openVisualizerSettings(page);
   const coords = page.getByRole('combobox', {
     name: 'Lattice coordinates',
     exact: true,
   });
   await expect(coords).toHaveValue('limitless');
   await expect(page.getByText('Prime limit: 31', { exact: true })).toBeVisible();
-  await expect(page.getByText('Custom edges', { exact: true })).toBeVisible();
   await expect(page.locator('#editor-lattice canvas')).toBeVisible();
   await expect(page.getByTestId('lattice-error')).toHaveCount(0);
 
@@ -339,7 +384,9 @@ test('Lattice coordinates follow the prime limit and remember manual selection',
   ).first()).toBeVisible();
   await expect(page.locator('#editor-lattice canvas')).toHaveCount(0);
 
+  await closeVisualizerSettings(page);
   await useCustomRatios(page);
+  await openVisualizerSettings(page);
   await expect(coords).toHaveValue('default');
   await expect(page.getByText('Prime limit: 5', { exact: true })).toBeVisible();
   await expect(page.getByText(
@@ -348,7 +395,8 @@ test('Lattice coordinates follow the prime limit and remember manual selection',
   await expect(page.locator('#editor-lattice canvas')).toBeVisible();
 });
 
-test('Custom edges can be picked from the scale intervals', async ({ page }) => {
+// Custom edges are intentionally hidden for now.
+test.skip('Custom edges can be picked from the scale intervals', async ({ page }) => {
   await useCustomRatios(page);
   await page.getByRole('combobox', { name: 'Visualizer', exact: true })
     .selectOption('lattice');
@@ -370,6 +418,7 @@ test('Lattice redraws cleanly when coordinates change', async ({ page }) => {
   await expect(page.locator('#editor-lattice canvas')).toBeVisible();
   await expect(page.getByTestId('lattice-error')).toHaveCount(0);
 
+  await openVisualizerSettings(page);
   const coords = page.getByRole('combobox', {
     name: 'Lattice coordinates',
     exact: true,
@@ -396,7 +445,6 @@ test('CPS scales can switch to the lattice', async ({ page }) => {
   await visualizer.selectOption('lattice');
   await expect(page.locator('#editor-lattice canvas')).toBeVisible();
   await expect(page.getByTestId('lattice-error')).toHaveCount(0);
-  await expect(page.getByText('Custom edges', { exact: true })).toBeVisible();
 });
 
 test('Lattice renders composite non-2 periods with default coordinates', async ({ page }) => {
@@ -410,6 +458,7 @@ test('Lattice renders composite non-2 periods with default coordinates', async (
   await expect(page.locator('#editor-lattice canvas')).toBeVisible();
   await expect(page.getByTestId('lattice-error')).toHaveCount(0);
 
+  await openVisualizerSettings(page);
   const coords = page.getByRole('combobox', {
     name: 'Lattice coordinates',
     exact: true,
@@ -427,6 +476,7 @@ test('Lattice renders composite non-2 periods with generated coordinates', async
   await visualizer.selectOption('lattice');
   await expect(page.locator('#editor-lattice canvas')).toBeVisible();
   await expect(page.getByTestId('lattice-error')).toHaveCount(0);
+  await openVisualizerSettings(page);
   await expect(page.getByText('Prime limit: 31', { exact: true })).toBeVisible();
   await expect(page.getByRole('combobox', {
     name: 'Lattice coordinates',
@@ -450,6 +500,7 @@ test('Source tuning adds virtual source notes to lattice and pitch wheel', async
     exact: true,
   });
   await visualizer.selectOption('lattice');
+  await openVisualizerSettings(page);
   await expect(page.getByText('Prime limit: 5', { exact: true })).toBeVisible();
 
   const sourceTuning = page.getByTestId('visualizer-source-tuning');
@@ -469,14 +520,18 @@ test('Source tuning adds virtual source notes to lattice and pitch wheel', async
   await expect(page.locator('#editor-lattice canvas')).toBeVisible();
   await expect(page.getByTestId('lattice-error')).toHaveCount(0);
 
+  await closeVisualizerSettings(page);
   await visualizer.selectOption('pitch-wheel');
+  await openVisualizerSettings(page);
   await expect(sourceTuning).toBeChecked();
   await expect(page.locator('#editor-pitch-wheel canvas')).toBeVisible();
   await expect(page.getByTestId('lattice-error')).toHaveCount(0);
   await expect(hideVirtualLabels).toHaveCount(0);
 
+  await closeVisualizerSettings(page);
   await visualizer.selectOption('intervalic-table');
   await expect(sourceTuning).toHaveCount(0);
+  await expect(page.getByTestId('visualizer-settings-button')).toHaveCount(0);
 });
 
 test('Meru favorites can select a ring by clicking the horogram', async ({ page }) => {

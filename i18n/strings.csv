@@ -126,6 +126,7 @@ editor.session.library,Session library,Biblioteca de sesiones
 editor.share.title,Share,Compartir
 editor.export.title,Export scale,Exportar escala
 editor.visualizer.label,Visualizer,Visualizador
+editor.visualizer.settings,Visualizer settings,Ajustes del visualizador
 editor.visualizer.pitch-wheel,Pitch wheel,Rueda de alturas
 editor.visualizer.lattice,Lattice,Retícula
 editor.visualizer.both,Pitch wheel + lattice,Rueda de alturas + retícula
