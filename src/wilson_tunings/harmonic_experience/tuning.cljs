@@ -1,5 +1,6 @@
 (ns wilson-tunings.harmonic-experience.tuning
   (:require
+   [clojure.string :as str]
    [erv.scale.core :as scale]
    [erv.utils.conversions :as conv]
    [erv.utils.core :refer [interval]]
@@ -150,6 +151,57 @@
   [ratio]
   (when ratio
     (ratio-display ratio)))
+
+(defn scale-ratio-labels
+  [scale-data]
+  (->> (:scale scale-data)
+       (keep (fn [note]
+               (some-> (:bounded-ratio note) ratio-label)))
+       set))
+
+(defn scale-ratios-text
+  [scale-data]
+  (->> (:scale scale-data)
+       (map (fn [note]
+              (or (some-> (:bounded-ratio note) ratio-label)
+                  (str (:bounded-ratio note)))))
+       (str/join ", ")))
+
+(defn- degree-indices-by-ratio
+  [scale-data]
+  (reduce
+   (fn [indices [degree note]]
+     (let [label (some-> (:bounded-ratio note) ratio-label)]
+       (if (and label (not (contains? indices label)))
+         (assoc indices label degree)
+         indices)))
+   {}
+   (map-indexed vector (:scale scale-data))))
+
+(defn remap-degrees
+  "Map selected degrees to the same ratios in a changed scale. New ratios are
+  excluded and removed ratios disappear."
+  [old-scale new-scale degrees]
+  (let [new-index-by-ratio (degree-indices-by-ratio new-scale)]
+    (->> degrees
+         (keep (fn [degree]
+                 (let [label (some-> (degree-ratio old-scale degree)
+                                     ratio-label)]
+                   (when label
+                     (get new-index-by-ratio label)))))
+         set)))
+
+(defn remap-drone-pitches
+  [old-scale new-scale pitches]
+  (let [new-index-by-ratio (degree-indices-by-ratio new-scale)]
+    (->> pitches
+         (keep (fn [{:keys [degree] :as pitch}]
+                 (let [label (some-> (degree-ratio old-scale degree)
+                                     ratio-label)]
+                   (when-let [degree* (and label
+                                           (get new-index-by-ratio label))]
+                     (assoc pitch :degree degree*)))))
+         vec)))
 
 (defn library-entries
   []

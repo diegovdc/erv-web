@@ -312,7 +312,7 @@
              :releaseCurve "linear"})))
 
 (defn- make-trainer-voice
-  [{:keys [id frequency timbre attack release amp pan]}]
+  [{:keys [id frequency timbre attack release amp pan ratio-label]}]
   (let [{:keys [partials level lowpass]} (get trainer-timbres timbre)]
     (when-not partials
       (throw (ex-info "Unknown trainer timbre" {:timbre timbre})))
@@ -344,6 +344,7 @@
                          :id id
                          :frequency frequency
                          :timbre timbre
+                         :ratio-label ratio-label
                          :parts parts
                          :nodes (vec (flatten nodes))
                          :envelope envelope
@@ -368,6 +369,15 @@
 (defn stop-trainer!
   []
   (doseq [voice (vals @trainer-voices)]
+    (release-voice! voice)))
+
+(defn stop-trainer-voices-not-in!
+  "Stop sounding trainer notes whose ratio is no longer in the scale."
+  [ratio-labels]
+  (doseq [voice (vals @trainer-voices)
+          :let [{:keys [ratio-label]} @voice]
+          :when (and ratio-label
+                     (not (contains? ratio-labels ratio-label)))]
     (release-voice! voice)))
 
 (defn transpose-trainer-voices!

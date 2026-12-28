@@ -134,6 +134,7 @@
    :tuning-name (:tuning-name state)
    :tuning-description (:tuning-description state)
    :root-midi (:root-midi state)
+   :rotation (or (:rotation state) 0)
    :custom (select-keys (:custom state) [:ratios :period])
    :library {:filters (select-keys (get-in state [:library :filters])
                                     [:size :text :rational])
@@ -162,6 +163,11 @@
               root-midi (if (valid-root-midi? (:root-midi stored))
                           (:root-midi stored)
                           (:root-midi defaults))
+              rotation (let [stored-rotation (:rotation stored)]
+                         (if (and (integer? stored-rotation)
+                                  (not (neg? stored-rotation)))
+                           (mod stored-rotation scale-size)
+                           (or (:rotation defaults) 0)))
               master-volume (if (valid-volume? (:master-volume stored))
                               (:master-volume stored)
                               (:master-volume defaults))
@@ -178,6 +184,7 @@
                      (string-or-default (:tuning-description stored)
                                         (:tuning-description defaults))
                      :root-midi (int root-midi)
+                     :rotation rotation
                      :custom (restore-custom defaults (:custom stored))
                      :library (restore-library defaults (:library stored))
                      :drone (restore-drone defaults (:drone stored))

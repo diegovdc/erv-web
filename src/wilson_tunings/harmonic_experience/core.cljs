@@ -51,6 +51,7 @@
     {:source :custom
      :applied-source :custom
      :scale-data scale-data
+     :rotation 0
      :tuning-name nil
      :tuning-description nil
      :root-midi tuning/default-root-midi
@@ -292,7 +293,8 @@
                               {:frequency frequency
                                :timbre (:timbre trainer)
                                :attack trainer-attack-seconds
-                               :release trainer-release-seconds})
+                               :release trainer-release-seconds
+                               :ratio-label (tuning/ratio-label ratio)})
                     group-id (str "trainer-" audio-id)]
                 (swap! state assoc-in [:trainer :last-note]
                        {:degree degree
@@ -383,6 +385,7 @@
                               (assoc :source source
                                      :applied-source source
                                      :scale-data scale-data
+                                     :rotation 0
                                      :tuning-name name
                                      :tuning-description description
                                      :tuning-error nil)
@@ -441,9 +444,47 @@
                (tr :harmonic-experience.tuning.rational-only))
         false))))
 
+(defn- update-custom-tuning!
+  [scale-data]
+  (let [old-state @state
+        old-scale (:scale-data old-state)
+        next-pitches (tuning/remap-drone-pitches
+                      old-scale
+                      scale-data
+                      (get-in old-state [:drone :pitches]))
+        next-degrees (tuning/remap-degrees
+                      old-scale
+                      scale-data
+                      (get-in old-state [:trainer :degrees]))
+        drone-running? (get-in old-state [:drone :running?])
+        trainer-running? (get-in old-state [:trainer :running?])]
+    (swap! state
+           (fn [s]
+             (-> s
+                 (assoc :source :custom
+                        :applied-source :custom
+                        :scale-data scale-data
+                        :rotation 0
+                        :tuning-name nil
+                        :tuning-description nil
+                        :tuning-error nil)
+                 (assoc-in [:custom :error] nil)
+                 (assoc-in [:library :selected-name] nil)
+                 (assoc-in [:drone :pitches] next-pitches)
+                 (assoc-in [:trainer :degrees] next-degrees))))
+    (when drone-running?
+      (if (seq next-pitches)
+        (sync-drone-if-running!)
+        (stop-drone!)))
+    (when (and trainer-running? (empty? next-degrees))
+      (stop-trainer!))
+    (audio/stop-trainer-voices-not-in! (tuning/scale-ratio-labels scale-data))
+    (sync-tuning-url!)))
+
 (defn- apply-custom!
   []
   (let [{:keys [ratios period]} (:custom @state)
+        state-map @state
         {:keys [scale-data error]} (tuning/generate-custom ratios period)
         rational? (and scale-data (tuning/rational-scale? scale-data))
         error* (or error
@@ -451,7 +492,33 @@
                      (tr :harmonic-experience.tuning.custom.rational)))]
     (swap! state assoc-in [:custom :error] error*)
     (when (and scale-data rational? (not error))
-      (apply-tuning! scale-data :custom nil nil nil))))
+      (if (and (= :custom (:applied-source state-map))
+               (some? (:scale-data state-map)))
+        (update-custom-tuning! scale-data)
+        (apply-tuning! scale-data :custom nil nil nil)))))
+
+(defn- set-tuning-rotation!
+  [target]
+  (let [state-map @state
+        source (:applied-source state-map)
+        scale-data (:scale-data state-map)
+        size (tuning/scale-size scale-data)]
+    (when (and scale-data (pos? size) (not= :archive source))
+      (let [current (mod (int (or (:rotation state-map) 0)) size)
+            target (mod (int (or target 0)) size)]
+        (when (not= current target)
+          (let [delta (mod (- target current) size)
+                rotated (tuning/rotate-scale delta scale-data)]
+            (swap! state
+                   (fn [s]
+                     (cond-> (assoc s
+                                    :scale-data rotated
+                                    :rotation target)
+                       (= :custom source)
+                       (assoc-in [:custom :ratios]
+                                 (tuning/scale-ratios-text rotated)))))
+            (sync-drone-if-running!)
+            (sync-tuning-url!)))))))
 
 (defn- set-root-midi!
   [value]
@@ -533,7 +600,11 @@
                 {:frequency frequency
                  :timbre (get-in state-map [:trainer :timbre])
                  :attack trainer-preview-attack-seconds
-                 :release trainer-preview-release-seconds})
+                 :release trainer-preview-release-seconds
+                 :ratio-label (some-> (tuning/degree-ratio
+                                       (:scale-data state-map)
+                                       degree)
+                                      tuning/ratio-label)})
                (swap! state assoc :audio-error nil)
                (catch :default error
                  (audio-error! error)))))
@@ -903,6 +974,26 @@
            :data-testid "harmonic-tuning-error"}
        message])
     [tuning-source-panel state-map]
+    (when (not= :archive (:applied-source state-map))
+      [:div {:class "mt-3 flex flex-wrap items-end gap-3"}
+       [:label {:class "ui-field" :style {:flex "0 1 160px"}}
+        [:span {:class "ui-label"}
+         (tr :harmonic-experience.tuning.rotation)]
+        [:input {:type "number"
+                 :min 0
+                 :max (max 0 (dec (tuning/scale-size scale-data)))
+                 :step 1
+                 :value (or (:rotation state-map) 0)
+                 :aria-label (tr :harmonic-experience.tuning.rotation)
+                 :title (tr :harmonic-experience.tuning.rotation-title)
+                 :data-testid "harmonic-tuning-rotation"
+                 :on-change (fn [event]
+                              (let [value (js/parseInt
+                                           (.. event -target -value)
+                                           10)]
+                                (when-not (js/Number.isNaN value)
+                                  (set-tuning-rotation! value))))
+                 :class "ui-input w-auto"}]]])
      [:div {:class "mt-3 flex flex-wrap items-end gap-3"}
       [:label {:class "ui-field" :style {:flex "0 1 180px"}}
        [:span {:class "ui-label"}

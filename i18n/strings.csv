@@ -884,6 +884,8 @@ harmonic-experience.tuning.library.help,Choose a scale saved from the editor. Se
 harmonic-experience.tuning.library.choose,Choose a saved scale,Elige una escala guardada
 harmonic-experience.tuning.library.refresh,Refresh library,Actualizar biblioteca
 harmonic-experience.tuning.custom.apply,Use custom scale,Usar escala personalizada
+harmonic-experience.tuning.rotation,Rotation,Rotación
+harmonic-experience.tuning.rotation-title,Rotate the current scale; drone and trainer settings are preserved.,Gira la escala actual; se conservan los ajustes del drone y del entrenador.
 harmonic-experience.tuning.reference,Reference note (MIDI),Nota de referencia (MIDI)
 harmonic-experience.tuning.reference-hz,1/1 = {frequency} Hz,1/1 = {frequency} Hz
 harmonic-experience.lattice.title,Lattice,Retícula

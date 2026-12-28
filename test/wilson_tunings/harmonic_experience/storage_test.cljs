@@ -11,6 +11,7 @@
     {:source :custom
      :applied-source :custom
      :scale-data scale-data
+     :rotation 0
      :tuning-name nil
      :tuning-description nil
      :root-midi 60
@@ -46,6 +47,7 @@
   (let [scale-data (:scale-data (tuning/generate-custom "1, 5/4, 3/2" "2"))]
     (-> (base-state)
         (assoc :scale-data scale-data
+               :rotation 2
                :tuning-name "Configured"
                :tuning-description "Saved description"
                :root-midi 69
@@ -83,6 +85,7 @@
     (is (not (contains? (:trainer snapshot) :last-interval)))
     (is (not (contains? snapshot :tuning-error)))
     (is (not (contains? snapshot :audio-error)))
+    (is (= 2 (:rotation snapshot)))
     (is (true? (:lattice-fullscreen? snapshot)))))
 
 (deftest restore-state-roundtrip-test
@@ -94,6 +97,7 @@
     (is (= "Configured" (:tuning-name restored)))
     (is (= "Saved description" (:tuning-description restored)))
     (is (= 69 (:root-midi restored)))
+    (is (= 2 (:rotation restored)))
     (is (= 0.25 (:master-volume restored)))
     (is (true? (:lattice-fullscreen? restored)))
     (is (= "1, 3/2" (get-in restored [:custom :ratios])))
@@ -131,10 +135,12 @@
 (deftest restore-state-validates-top-level-settings-test
   (let [snapshot (-> (storage/state-snapshot (configured-state))
                      (assoc :root-midi 200
+                            :rotation -2
                             :master-volume 2
                             :source :bogus))
         restored (storage/restore-state (base-state) snapshot)]
     (is (some? restored))
     (is (= 60 (:root-midi restored)))
+    (is (= 0 (:rotation restored)))
     (is (= 0.7 (:master-volume restored)))
     (is (= :custom (:source restored)))))

@@ -93,6 +93,88 @@ test('applies custom ratios and updates the tuning degrees', async ({ page }) =>
     .toHaveText('1/1 = 440.00 Hz');
 });
 
+test('rotates the current harmonic scale', async ({ page }) => {
+  await page.goto('/harmonic-experience');
+  await page.waitForSelector('#harmonic-experience-lattice canvas');
+
+  await page.getByTestId('harmonic-custom-ratios').fill('1, 5/4, 3/2');
+  await page.getByTestId('harmonic-custom-period').fill('2');
+  await page.getByTestId('harmonic-custom-apply').click();
+  await expect(page.getByTestId('harmonic-tuning-summary'))
+    .toHaveText('Current tuning: Custom scale · 3 notes');
+  await expect(page.getByTestId('harmonic-tuning-rotation')).toHaveValue('0');
+
+  await page.getByTestId('harmonic-tuning-rotation').fill('1');
+  await expect(page.getByTestId('harmonic-custom-ratios'))
+    .toHaveValue('1, 6/5, 8/5');
+  await expect(page.getByTestId('harmonic-tuning-rotation')).toHaveValue('1');
+  await expect.poll(() => new URL(page.url()).searchParams.get('tuning'))
+    .toBe('1, 6/5, 8/5');
+  await expect.poll(() => new URL(page.url()).searchParams.get('mode'))
+    .toBe('0');
+
+  await page.getByTestId('harmonic-tuning-rotation').fill('0');
+  await expect(page.getByTestId('harmonic-custom-ratios'))
+    .toHaveValue('1, 5/4, 3/2');
+  await expect(page.getByTestId('harmonic-tuning-rotation')).toHaveValue('0');
+});
+
+test('custom scale edits preserve drone and trainer performance', async ({
+  page,
+}) => {
+  test.setTimeout(45_000);
+  await page.goto('/harmonic-experience');
+  await page.waitForSelector('#harmonic-experience-lattice canvas');
+
+  await page.getByTestId('harmonic-drone-add').click();
+  await page.getByTestId('harmonic-drone-degree-2').selectOption('2');
+  await page.getByTestId('harmonic-drone-octave-up-2').click();
+  await page.getByTestId('harmonic-drone-toggle').click();
+  await expect(page.getByTestId('harmonic-drone-toggle'))
+    .toHaveText('Stop drone');
+
+  await page.getByTestId('harmonic-trainer-timbre').selectOption('sine');
+  await page.getByTestId('harmonic-trainer-toggle').click();
+  await expect(page.getByTestId('harmonic-trainer-toggle'))
+    .toHaveText('Stop trainer');
+
+  await page.getByTestId('harmonic-custom-ratios')
+    .fill('1, 5/4, 3/2, 7/4');
+  await page.getByTestId('harmonic-custom-apply').click();
+  await expect(page.getByTestId('harmonic-tuning-summary'))
+    .toHaveText('Current tuning: Custom scale · 4 notes');
+  await expect(page.getByTestId('harmonic-drone-toggle'))
+    .toHaveText('Stop drone');
+  await expect(page.getByTestId('harmonic-drone-pitch-2')).toBeVisible();
+  await expect(page.getByTestId('harmonic-drone-degree-2')).toHaveValue('1');
+  await expect(page.getByTestId('harmonic-drone-octave-shift-2'))
+    .toHaveText('+1');
+  await expect(page.getByTestId('harmonic-trainer-toggle'))
+    .toHaveText('Stop trainer');
+  await expect(page.locator('[data-testid^="harmonic-trainer-degree-"]'))
+    .toHaveCount(4);
+  await expect(page.getByTestId('harmonic-trainer-degree-0')).toBeChecked();
+  await expect(page.getByTestId('harmonic-trainer-degree-1')).toBeChecked();
+  await expect(page.getByTestId('harmonic-trainer-degree-2')).toBeChecked();
+  await expect(page.getByTestId('harmonic-trainer-degree-3')).not.toBeChecked();
+
+  await page.getByTestId('harmonic-custom-ratios').fill('1, 3/2');
+  await page.getByTestId('harmonic-custom-apply').click();
+  await expect(page.getByTestId('harmonic-tuning-summary'))
+    .toHaveText('Current tuning: Custom scale · 2 notes');
+  await expect(page.getByTestId('harmonic-drone-toggle'))
+    .toHaveText('Stop drone');
+  await expect(page.getByTestId('harmonic-drone-pitch-2')).toHaveCount(0);
+  await expect(page.getByTestId('harmonic-trainer-toggle'))
+    .toHaveText('Stop trainer');
+  await expect(page.getByTestId('harmonic-trainer-timbre'))
+    .toHaveValue('sine');
+  await expect(page.locator('[data-testid^="harmonic-trainer-degree-"]'))
+    .toHaveCount(2);
+  await expect(page.getByTestId('harmonic-trainer-degree-0')).toBeChecked();
+  await expect(page.getByTestId('harmonic-trainer-degree-1')).toBeChecked();
+});
+
 test('persists only the applied tuning in the URL', async ({ page }) => {
   await page.goto('/harmonic-experience');
   await page.waitForSelector('#harmonic-experience-lattice canvas');
