@@ -933,7 +933,7 @@ editor.surge.title,Surge XT,Surge XT
 editor.surge.send,Send scale to Surge XT,Enviar escala a Surge XT
 editor.surge.connecting,Connecting to Surge bridge…,Conectando con el puente de Surge…
 editor.surge.sending,Sending scale…,Enviando escala…
-editor.surge.help,Loads the current scale into Surge XT through the local bridge.,Carga la escala actual en Surge XT mediante el puente local.
+editor.surge.help,Scales are sent automatically when loaded into MIDI. Use this button to resend.,Las escalas se envían automáticamente cuando se cargan en MIDI. Usa este botón para reenviarlas.
 editor.surge.success,Scale sent to Surge XT.,Escala enviada a Surge XT.
 editor.surge.error,Surge bridge error: {message},Error del puente de Surge: {message}
 editor.surge.connection-error,"Could not connect to the Surge bridge at {url}. Is it running? Chrome may ask to allow local network access.","No se pudo conectar al puente de Surge en {url}. ¿Está en ejecución? Chrome puede pedir permiso para acceder a la red local."

@@ -3,6 +3,7 @@
    [clojure.string :as str]
    [re-frame.core :as rf]
    [reagent.core :as r]
+   [wilson-tunings.editor.surge :as surge]
    [wilson-tunings.editor.storage :as storage]
    [wilson-tunings.runtime :as runtime]
    [wilson-tunings.i18n :refer [tr]]
@@ -27,20 +28,28 @@
    (storage/write-stored-library! storage/session-library-storage-key entries)))
 
 (defn- set-runtime-scale!
-  [scale-data]
-  (if scale-data
-    (runtime/set-scale! {:context [scale-data]
-                         :active-scale 0})
-    (runtime/clear-scale!)))
+  ([scale-data]
+   (set-runtime-scale! nil scale-data))
+  ([state scale-data]
+   (let [changed? (not= (runtime/active-scale-data) scale-data)]
+     (if scale-data
+       (runtime/set-scale! {:context [scale-data]
+                            :active-scale 0})
+       (runtime/clear-scale!))
+     (when (and changed? (seq (:scale scale-data)))
+       (surge/send-scale! state scale-data)))))
 
 (rf/reg-fx
  :editor/sync-runtime
  (fn [document]
-   (set-runtime-scale! (:scale-data document))))
+   (set-runtime-scale! document (:scale-data document))))
 
 (rf/reg-fx
  :editor/set-runtime-scale
- set-runtime-scale!)
+ (fn [payload]
+   (if (contains? payload :scale-data)
+     (set-runtime-scale! (:state payload) (:scale-data payload))
+     (set-runtime-scale! payload))))
 
 (rf/reg-fx
  :editor/apply-synth-settings

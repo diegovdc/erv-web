@@ -202,7 +202,9 @@
  :editor/preview-scale
  (fn [{:keys [db]} [_ generator-key scale-data]]
    {:db (ui/set-generator-preview db generator-key)
-    :fx [[:editor/set-runtime-scale scale-data]]}))
+    :fx [[:editor/set-runtime-scale
+          {:scale-data scale-data
+           :state (current-document db)}]]}))
 
 (defn- preview-active?
   [db]
@@ -384,7 +386,9 @@
                    db*)]
          {:db db*
           :fx (if (:sync-runtime? plan)
-                [[:editor/set-runtime-scale (:runtime-scale-data plan)]]
+                [[:editor/set-runtime-scale
+                  {:scale-data (:runtime-scale-data plan)
+                   :state (current-document db*)}]]
                 [])})))))
 
 (rf/reg-event-db
@@ -546,7 +550,9 @@
        :else
        {:db (tabs/put-document db (:next-state plan))
         :fx (if (:sync-runtime? plan)
-              [[:editor/set-runtime-scale (:runtime-scale-data plan)]]
+              [[:editor/set-runtime-scale
+                {:scale-data (:runtime-scale-data plan)
+                 :state (:next-state plan)}]]
               [])}))))
 
 (rf/reg-event-fx
@@ -571,7 +577,9 @@
                                             (:open-item plan)))]
          {:db db*
           :fx (if (:sync-runtime? plan)
-                [[:editor/set-runtime-scale (:runtime-scale-data plan)]]
+                [[:editor/set-runtime-scale
+                  {:scale-data (:runtime-scale-data plan)
+                   :state (:next-state plan)}]]
                 [])})))))
 
 (rf/reg-event-db

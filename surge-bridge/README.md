@@ -3,9 +3,10 @@
 Minimal local WebSocket-to-OSC bridge for loading the editor's current scale
 into Surge XT.
 
-The web app cannot send UDP/OSC directly. The editor's **Send scale to Surge
-XT** button sends the generated `.scl`/`.kbm` contents over a WebSocket to this
-process. The bridge writes the files locally and sends Surge XT:
+The web app cannot send UDP/OSC directly. Whenever the editor loads a different
+scale into MIDI, it sends the generated `.scl`/`.kbm` contents over a WebSocket
+to this process. The **Send scale to Surge XT** button resends the current
+scale. The bridge writes the files locally and sends Surge XT:
 
 - `/tuning/scl` with the absolute SCL path without extension
 - `/tuning/kbm` with the absolute KBM path without extension
@@ -41,8 +42,9 @@ That page can configure the bridge WebSocket URL and the Surge OSC host/port.
 Settings are stored in browser local storage. The route is not linked from the
 home page or navigation.
 
-Open the route directly in the browser, then use **Send scale to Surge XT** in
-the editor's right-hand panel. In Chrome, the first connection may require
+Open the route directly in the browser. After that, scale changes in the editor
+are sent automatically; **Send scale to Surge XT** in the editor's right-hand
+panel resends the current scale. In Chrome, the first connection may require
 allowing local network access for the page.
 
 ## Configuration
@@ -60,7 +62,8 @@ The bridge binds only to `127.0.0.1`.
 
 ## POC limitations
 
-- Loading only; note forwarding and automatic scale syncing are not implemented.
+- Loading only; note forwarding is not implemented. Auto-send follows the
+  editor's MIDI scale changes, including generator previews.
 - OSC is UDP and has no delivery confirmation. If the scale does not appear in
   Surge XT, check Surge's OSC In setting and port.
 - The bridge writes files to its own directory and does not need access to
