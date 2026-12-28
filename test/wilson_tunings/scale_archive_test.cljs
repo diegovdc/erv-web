@@ -70,6 +70,20 @@
            (get-in scale-data [:meta :scale-archive/content])))
     (is (= 0 (get-in scale-data [:meta :scale-archive/rotation])))))
 
+(deftest archive-scale-data-uses-id-as-label-for-unnamed-scale-test
+  (let [entry {:id "abc"
+               :scale :scala-archive
+               :filename ""
+               :description "Unnamed scale"
+               :rational? false
+               :size 2}
+        scale (archive/parse-scale-data
+               (str "({:bounded-ratio 1, :bounding-period 2}"
+                    " {:bounded-ratio 15/14, :bounding-period 2})"))
+        scale-data (archive/archive-scale-data entry scale)]
+    (is (= "abc" (get-in scale-data [:meta :scale-archive/filename])))
+    (is (= "abc" (get-in scale-data [:meta :scale-archive/id])))))
+
 (def sample-entries
   [{:filename "alpha.scl"
     :description "Alpha just scale"
@@ -128,14 +142,27 @@
         sample-entries
         (filters {:size "not-a-size"})))))
 
+(deftest filename-filter-matches-unnamed-entry-id-test
+  (let [entries [{:id "deadbeef" :filename "" :description "Unnamed"}]]
+    (is (= ["deadbeef"]
+           (map archive/entry-label
+                (archive/filter-entries entries
+                                        (filters {:filename "deadbeef"})))))))
+
 (deftest required-entry-fields-test
-  (testing "Entries need a non-blank ID and filename"
-    (is (not (archive/valid-entry? {:id "abc" :filename ""})))
-    (is (not (archive/valid-entry? {:id "abc" :filename "   "})))
+  (testing "Entries need a non-blank ID; empty filenames are allowed"
+    (is (archive/valid-entry? {:id "abc" :filename ""}))
+    (is (archive/valid-entry? {:id "abc" :filename "   "}))
+    (is (archive/valid-entry? {:id "abc" :filename nil}))
     (is (not (archive/valid-entry? {:filename "alpha.scl"})))
     (is (not (archive/valid-entry? {:id "" :filename "alpha.scl"})))
     (is (not (archive/valid-entry? {})))
     (is (archive/valid-entry? {:id "abc" :filename "alpha.scl"}))))
+
+(deftest entry-label-test
+  (is (= "alpha.scl" (archive/entry-label {:id "abc" :filename "alpha.scl"})))
+  (is (= "abc" (archive/entry-label {:id "abc" :filename ""})))
+  (is (= "abc" (archive/entry-label {:id "abc"}))))
 
 (deftest pagination-test
   (let [entries (mapv (fn [index]

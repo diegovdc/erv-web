@@ -79,6 +79,11 @@
   (install-midi-handlers!)
   (midi/enable! (synth/start!)))
 
+(defn ensure-audio!
+  "Start the shared synth audio context if it is not already running."
+  []
+  (synth/start!))
+
 (defn install-runtime-hooks!
   "Install the MIDI handler and synth reset callback."
   []

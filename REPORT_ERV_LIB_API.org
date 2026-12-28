@@ -204,6 +204,14 @@ exposes fast, normalized equivalents, remove these duplicates:
   derive both from the coefficient input with the same canonical library
   version.
 
+* TODO [#B] Add isomorphic qwerty/isokeys keyboard mapping support
+The editor and Harmonic Experience currently use a straight, monotonic qwerty
+keyboard layout, with the notes centered on MIDI 60. The isomorphic
+(=isokeys=) layout from
+[[file:../tieminos/src/tieminos/seq_utils/qwerty_degrees.clj][qwerty_degrees.clj]]
+is deferred until the ERV library exposes the degree-mapping support it needs.
+Keep the straight monotonic layout until then.
+
 * DONE Add a public base-color / color-scheme API to the horogram renderer
 Implemented in the ERV horogram library:
 

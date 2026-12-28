@@ -149,6 +149,44 @@ build, use `npm run test:e2e:run`.
   row, at the column where that degree lands in the mode; this updates the DOM
   directly without rerendering the editor.
 
+### Keyboard input
+
+The editor and Harmonic Experience can play the current scale from a QWERTY
+keyboard. The key rows are:
+
+```
+zxcvbnm,./
+asdfghjkl;'
+qwertyuiop[]
+1234567890-=
+```
+
+The rows are flattened in that order into a straight MIDI sequence centered on
+MIDI 60. With the default 45 keys, `w` is MIDI 60 and the full range is
+38-82. `keyboard.cljs` maps physical key codes, so Shift and the active
+keyboard layout do not change the mapping.
+
+Keyboard events are ignored while focus is in a text-entry control (`input`
+text types, `textarea`, contenteditable, and ARIA textbox/searchbox roles) and
+when Ctrl, Meta, or Alt is held. Other controls keep their keyboard behavior.
+Keyup sends note-off; notes are also released on blur, focus entering a text
+field, route change, and page hide. Audio starts on the first mapped keydown,
+without requiring MIDI to be enabled.
+
+The code-level configuration lives in the `config` atom in `keyboard.cljs`:
+
+```clojure
+{:center-midi 60
+ :key-step 1
+ :velocity-min 70
+ :velocity-max 110}
+```
+
+Each note-on gets a random integer MIDI velocity within the configured range,
+converted to the 0-1 velocity used by the existing note handlers. An
+isomorphic qwerty/isokeys layout is deferred; see
+[REPORT_ERV_LIB_API.org](REPORT_ERV_LIB_API.org).
+
 ### Editor architecture
 
 Editor state and mutation handlers live in `src/wilson_tunings/editor/core.cljs`.
@@ -156,7 +194,8 @@ Generator views live in `editor/generators.cljs` and receive their state slice
 plus event callbacks; the visualizer selector/panel lives in
 `editor/visualizer_panel.cljs`. MIDI input is isolated in `midi.cljs`, the
 player bridges notes to the synth and runtime, and visualizers consume active
-note payloads through `runtime.cljs`.
+note payloads through `runtime.cljs`. QWERTY keyboard input is handled by
+`keyboard.cljs` and enters the same active MIDI handler.
 
 ### Collection export format
 
@@ -228,17 +267,19 @@ archive data lives under `archives/` and currently contains three databases:
 has a `*-directory.edn` file plus one EDN scale file per entry in a directory of
 the same name.
 
-Regenerate the committed data from a sibling checkout at `../scale-archives`:
+Regenerate the committed data with:
 
 ```bash
 npm run archives:build
 ```
 
-The command uses the `:archives` alias in `deps.edn`, which currently points at
-the local sibling checkout with `:local/root`. Replace that with a Git
-dependency once `scale-archives` is published. The build hook copies `archives/`
-into the browser build. Entries without a filename are ignored and duplicate
-IDs are removed.
+The command uses the `:archives` alias in `deps.edn`, which depends on the
+`io.github.diegovdc/scale-archive` Git repository at a pinned SHA. The upstream
+source zips are not tracked, so when they are not present locally the command
+copies the dependency's bundled `resources/data-sets` instead of regenerating
+them. The build hook copies `archives/` into the browser build. Entries without
+filenames remain unnamed and are shown and identified by their unique ID;
+duplicate IDs are removed.
 
 Both the full browser and the Tuning generator's inline mini browser start with
 no archive selected. Choose an archive first. The full browser then filters by

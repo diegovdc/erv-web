@@ -7,6 +7,9 @@
    [reagent.core :as r]
    [wilson-tunings.meru-catalog.core :as meru]
    [wilson-tunings.lattice :as lattice-config]
+   [wilson-tunings.keyboard :as keyboard]
+   [wilson-tunings.midi :as midi]
+   [wilson-tunings.player :as player]
    [wilson-tunings.editor.subs]))
 
 (def ^:private editor-state (rf/subscribe [:editor/document]))
@@ -17,7 +20,11 @@
     (fn []
       (rf/dispatch [:editor/load-libraries])
       (rf/dispatch [:editor/load-shared-link])
-      (rf/dispatch [:editor/sync-current-runtime]))
+      (rf/dispatch [:editor/sync-current-runtime])
+      (keyboard/install!
+       {:on-note-on midi/trigger-note-on!
+        :on-note-off midi/trigger-note-off!
+        :start-audio! player/ensure-audio!}))
     :component-did-update
     (fn [_ _ _ _]
       (let [{:keys [scale-data visualizer]} @editor-state]
@@ -26,6 +33,7 @@
           (rf/dispatch [:editor/set-visualizer :pitch-wheel]))))
     :component-will-unmount
     (fn []
+      (keyboard/uninstall!)
       (rf/dispatch [:editor/close-scale-save-dialog])
       (rf/dispatch [:editor/close-scale-explorer])
       (rf/dispatch [:editor/close-session-save-dialog])
@@ -38,4 +46,3 @@
     :reagent-render
     (fn []
       [editor-layout])}))
-

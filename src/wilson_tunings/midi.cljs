@@ -42,6 +42,16 @@
                            callback-key)]
     (apply callback args)))
 
+(defn trigger-note-on!
+  "Route a note-on through the active MIDI handler."
+  [note-number velocity]
+  (call-note-handler! :note-on note-number velocity))
+
+(defn trigger-note-off!
+  "Route a note-off through the active MIDI handler."
+  [note-number]
+  (call-note-handler! :note-off note-number))
+
 (defn handle-note-on
   [event]
   (let [note (.-note event)

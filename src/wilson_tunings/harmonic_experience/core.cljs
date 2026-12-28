@@ -8,6 +8,7 @@
    [wilson-tunings.harmonic-experience.tuning :as tuning]
    [wilson-tunings.favorites :as favorites]
    [wilson-tunings.i18n :refer [tr]]
+   [wilson-tunings.keyboard :as keyboard]
    [wilson-tunings.site-icon :as site-icon]
    [wilson-tunings.midi :as midi]
    [wilson-tunings.quick-select :as quick-select]
@@ -1479,12 +1480,16 @@
   (audio/set-master-volume! (:master-volume @state))
   (midi/set-note-handler-override!
    {:note-on midi-note-on!
-    :note-off midi-note-off!}))
+    :note-off midi-note-off!})
+  (keyboard/install!
+   {:on-note-on midi/trigger-note-on!
+    :on-note-off midi/trigger-note-off!}))
 
 (defn- unmount!
   []
   (uninstall-persistence!)
   (swap! url-restore-token inc)
+  (keyboard/uninstall!)
   (midi/clear-note-handler-override!)
   (stop-everything!)
   (swap! state assoc :audio-error nil))

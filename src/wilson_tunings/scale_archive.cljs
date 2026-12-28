@@ -97,8 +97,15 @@
   [{:keys [id filename]}]
   (and (string? id)
        (not (str/blank? id))
-       (string? filename)
-       (not (str/blank? filename))))
+       (or (nil? filename)
+           (string? filename))))
+
+(defn entry-label
+  "Display label for an archive entry. Unnamed scales are identified by ID."
+  [{:keys [id filename]}]
+  (if (str/blank? filename)
+    id
+    filename))
 
 (defn- unique-entries-by-id
   [entries]
@@ -140,7 +147,7 @@
      (or (str/blank? description-query)
          (str/includes? (lower-trim (:description entry)) description-query))
      (or (str/blank? filename-query)
-         (str/includes? (lower-trim (:filename entry)) filename-query))
+         (str/includes? (lower-trim (entry-label entry)) filename-query))
      (or (= rational :any)
          (= rational (boolean (:rational? entry)))))))
 
@@ -357,7 +364,7 @@
            :scale-archive/id (or (:id file-meta) (:id entry))
            :scale-archive/source (:scale entry)
            :scale-archive/source-url (:source file-meta)
-           :scale-archive/filename (:filename entry)
+           :scale-archive/filename (entry-label entry)
            :scale-archive/description (:description entry)
            :scale-archive/rational? (:rational? entry)
            :scale-archive/size (:size entry)
@@ -374,7 +381,7 @@
 (defn- ensure-scale!
   [entry]
   (let [database (current-database)
-        filename (:filename entry)
+        label (entry-label entry)
         key (scale-cache-key database (:id entry))]
     (cond
       (nil? database)
@@ -392,7 +399,7 @@
                                  (if (.-ok response)
                                    (.text response)
                                    (throw (js/Error.
-                                           (tr :scale-archive.error.filename {:filename filename}))))))
+                                           (tr :scale-archive.error.filename {:filename label}))))))
                         (.then (fn [text]
                                  (let [parsed (parse-archive-file text)]
                                    (swap! scale-cache assoc key parsed)
@@ -445,7 +452,7 @@
 (declare ensure-directory! select-archive!)
 
 (defn restore-scale-by-filename!
-  "Fetch an archive scale by its filename and return it with rotation applied.
+  "Fetch an archive scale by filename or ID and return it with rotation applied.
 
   Resolves to nil when the filename is unknown or the scale cannot be loaded."
   ([filename]
@@ -474,7 +481,8 @@
                 (when (and (= archive-id @selected-archive-id)
                            entries)
                   (when-let [entry (some (fn [entry]
-                                           (when (= filename (:filename entry))
+                                           (when (or (= filename (:filename entry))
+                                                     (= filename (:id entry)))
                                              entry))
                                          entries)]
                     (restore-scale-by-id! (:id entry) rotation)))))))))))
@@ -556,7 +564,7 @@
                            :filename ""
                            :rational (if rational-only? true @mini-rational)})
                          (sort-by (fn [entry]
-                                    (str/lower-case (str (:filename entry))))))]
+                                    (str/lower-case (str (entry-label entry))))))]
         (if @mini-favorites-only?
           (filterv (fn [entry]
                      (favorites/archive-favorite? (:id entry)))
@@ -889,7 +897,7 @@
     (:description entry)]
    [:td {:style {:vertical-align "top"
                  :padding "6px 8px"}}
-    [:div (:filename entry)]
+    [:div (entry-label entry)]
     [:div {:style {:font-size "var(--text-2xs)"
                    :color "var(--color-ink-muted)"
                    :margin-top 2}}
@@ -912,7 +920,7 @@
                     (favorites/toggle-archive-favorite! (:id entry)))}]
      [:button {:type "button"
                :aria-label (tr :scale-archive.preview-aria
-                                {:filename (:filename entry)})
+                                {:filename (entry-label entry)})
                :data-testid "scale-archive-open"
                :on-click (fn [event]
                            (.stopPropagation event)
@@ -991,7 +999,7 @@
       (tr (if (:rational? entry)
             :scale-archive.detail-meta.rational
             :scale-archive.detail-meta.non-rational)
-          {:filename (:filename entry)
+          {:filename (entry-label entry)
            :count (:size entry)})]
      (cond
        error
@@ -1125,7 +1133,7 @@
         entries (mini-filter-entries rational-only?)
         options (mapv (fn [entry]
                         {:value (:id entry)
-                         :label (:filename entry)
+                         :label (entry-label entry)
                          :description (:description entry)})
                       entries)
         size-text (str/trim (str (or @mini-size "")))
@@ -1241,7 +1249,7 @@
                          (clear-mini-selection!)))}]
         [:span {:style {:font-size "var(--text-2xs)"
                         :color "var(--color-ink-muted)"}}
-         (:filename selected)]])
+         (entry-label selected)]])
      (when-let [error (when selected-id
                         (cached-scale-error selected-id))]
        [:p {:style {:margin "4px 0 0"

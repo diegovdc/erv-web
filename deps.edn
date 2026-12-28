@@ -22,6 +22,7 @@
         com.gfredericks/exact {:mvn/version "0.1.12"}}
  :aliases
  {:archives
-  {:extra-deps {io.github.diegovdc/scale-archives
-                {:local/root "../scale-archives"
+  {:extra-deps {io.github.diegovdc/scale-archive
+                {:git/url "https://github.com/diegovdc/scale-archive.git"
+                 :git/sha "bfd0c07f26d6707bef07a0ea05802a2f9102a9b5"
                  :exclusions [io.github.diegovdc/erv]}}}}}

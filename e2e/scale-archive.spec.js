@@ -38,11 +38,11 @@ test('Scale Archive filters, paginates, previews, and loads an exact scale', asy
   await expect(modal.getByRole('heading', { name: 'Scale Archive' })).toBeVisible();
   await modal.getByTestId('scale-archive-archive')
     .selectOption('scala-archive');
-  await expect(modal.getByTestId('scale-archive-count')).toHaveText('5343 scales');
+  await expect(modal.getByTestId('scale-archive-count')).toHaveText('5353 scales');
 
-  await expect(modal).toContainText('Page 1 of 535');
+  await expect(modal).toContainText('Page 1 of 536');
   await modal.getByRole('button', { name: 'Next page' }).click();
-  await expect(modal).toContainText('Page 2 of 535');
+  await expect(modal).toContainText('Page 2 of 536');
 
   await modal.getByLabel('Size', { exact: true }).fill('12');
   await modal.getByRole('combobox', { name: 'Rational?', exact: true })
@@ -86,7 +86,7 @@ test('Scale Archive picker requires an archive and switches datasets', async ({ 
   await expect(modal.getByTestId('scale-archive-count')).toHaveCount(0);
 
   await archiveSelect.selectOption('semantic-danielou-53');
-  await expect(modal.getByTestId('scale-archive-count')).toHaveText('182 scales');
+  await expect(modal.getByTestId('scale-archive-count')).toHaveText('183 scales');
   await expect(modal).toContainText('Page 1 of 19');
   await modal.getByLabel('File name', { exact: true }).fill('semantic-12.scl');
   await expect(modal.getByTestId('scale-archive-count')).toHaveText('1 scale');
@@ -271,6 +271,26 @@ test('Scale Archive mini browser can favorite the selected scale', async ({
   await expect(select.locator('option', { hasText: 'fokker_12.scl' }))
     .toHaveCount(1);
   await expect(select.locator('option')).toHaveCount(2);
+});
+
+test('unnamed Scala scales are listed and selected by ID', async ({ page }) => {
+  await page.locator('#editor-generator-type').selectOption('scale-archive');
+  const mini = page.getByTestId('scale-archive-mini');
+  await mini.getByTestId('scale-archive-mini-archive')
+    .selectOption('scala-archive');
+  await mini.getByLabel('Size', { exact: true }).fill('31');
+  await mini.getByRole('combobox', { name: 'Rational?' })
+    .selectOption({ label: 'Non-rational' });
+
+  const id = '0a804292e6a50147418dbcb0863c0448f62c07306414768ad737712a17f87933';
+  const select = mini.getByTestId('scale-archive-mini-select');
+  await expect(select).toBeEnabled({ timeout: 15_000 });
+  await expect(select.locator('option', { hasText: id })).toHaveCount(1);
+  await select.selectOption({ label: id });
+  await expect(page.getByText(
+    `Scale Archive ${id} · 31 notes`,
+    { exact: true },
+  )).toBeVisible();
 });
 
 test('Scale Archive loads native-period non-rational scales and keeps ratios visible', async ({
