@@ -150,6 +150,59 @@ compatible values directly, revisit =generate-recurrent-horogram-data= in
 =string->integer= conversion loop. Add a small regression check that the
 generated recurrent series can be passed straight to =ratios->scale=.
 
+* TODO [#A] Normalize period-equivalent generators in =zig-zag= / =mos-sizes=
+=mos-sizes= currently derives its sequence from the ratio as passed and does not
+period-reduce it first. A generator is only defined modulo the period, so
+period-equivalent generators must produce the same MOS sizes. For period 2,
+=3= and =3/2= are equivalent, but raw =3= yields the artifact sizes 8, 11, 19,
+27, ... while the normalized generator yields 7, 12, 17, ... This is what made
+the old analysis database disagree with live generation. The live app
+normalizes before calling the library, but the public library function can
+still be misused by any caller.
+
+The app-side custom generation paths below are currently performance-driven;
+they should not define a separate set of musical semantics. Normalize at the
+library boundary (or enforce a clear normalized-input contract) and add a
+regression test that period-equivalent generators yield the same size
+sequence. The analysis database must be regenerated from normalized data.
+
+* TODO [#A] Replace the performance-driven Meru Catalog generation paths with library APIs
+The Meru Catalog keeps app-side generators because the current library paths
+are not fast enough for interactive use. They exist for performance, not
+because they intentionally implement different semantics. Once the library
+exposes fast, normalized equivalents, remove these duplicates:
+
+- =series->horogram-data= and =gen->scales= in
+  [[file:src/wilson_tunings/meru_catalog/core.cljs][core.cljs]]: custom
+  converged-horogram generation. It calls =zig-zag/mos-sizes= and builds a
+  scale for every returned size without the library's =ratio-mos?= filtering.
+- =generate-recurrent-horogram-data= in the same file: custom scale
+  construction for seeded/non-converged horograms. The recurrence series comes
+  from the library, but ring sizes and L/s patterns come from the stored
+  =:mos/analysis=, and the scale construction is app-local.
+- =search/build-mos-analysis= in
+  [[file:src/wilson_tunings/meru_catalog/search.cljs][search.cljs]]: local
+  analysis adaptation with its own rounding policy, on top of
+  =gen->scale-data-vec=.
+- The precomputed Meru analysis database is itself a performance cache. Keep
+  one canonical normalized generation path and regenerate the database from
+  it; the UI should not also carry an independently interpreted ring schedule.
+
+* TODO [#B] Treat generated-formula and preset-derived data as caches, not truth
+- =generated-formulas= persists complete entries, including derived =:g= and
+  =:mos/analysis=, in localStorage and merges them into the catalog. These
+  entries can become stale when the library's normalization or precision
+  policy changes. Persist only the input =coefs= and recompute derived fields,
+  or version and invalidate the cached entries.
+- =meru-presets.edn= contains formula strings for synth-preset links. It is not
+  an authority for formula analysis or ring data.
+- In-memory caches for converged horograms, recurrent series, convergence
+  search, and cents conversion are performance caches; clear or version them
+  when the canonical generation policy changes.
+- The analysis database stores both =:g= and =:mos/analysis=. Its rebuild should
+  derive both from the coefficient input with the same canonical library
+  version.
+
 * DONE Add a public base-color / color-scheme API to the horogram renderer
 Implemented in the ERV horogram library:
 
