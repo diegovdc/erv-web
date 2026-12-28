@@ -34,4 +34,4 @@
 
 (defn generate
   [period generator]
-  (mos/make-mos (int period) (int generator)))
+  (mos/make (int period) (int generator)))
