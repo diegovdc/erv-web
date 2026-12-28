@@ -88,3 +88,24 @@ test('System presets remain linked to their Meru formulas', async ({ page }) => 
   await expect(page.getByText('Bouncy', { exact: true })).toBeVisible();
   await expect(page.getByText('FM Mallet', { exact: true })).toBeVisible();
 });
+
+test('near-integer growth ratios use the normalized ring list', async ({ page }) => {
+  const formula = 'Hn = 2Hn-18 + 3Hn-1';
+  await page.goto(`/meru-catalog?formula=${encodeURIComponent(formula)}`);
+  const modal = page.locator('[data-wilson-modal]');
+  await expect(modal.getByRole('button', {
+    name: 'Share this formula',
+    exact: true,
+  })).toBeVisible();
+  await expect(modal.getByText(/g = .* 10 MOS/)).toBeVisible();
+
+  await modal.getByRole('button', {
+    name: 'Generate horogram',
+    exact: true,
+  }).click();
+  await expect(modal.getByRole('button', {
+    name: 'Use converged horogram',
+    exact: true,
+  })).toBeVisible();
+  await expect(modal.getByText(/g = .* 10 MOS/)).toBeVisible();
+});

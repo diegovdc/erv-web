@@ -47,7 +47,7 @@
 (def max-horogram-rings 50)
 (def horogram-notice-threshold 30)
 (def convergence-search-limit 3000)
-(def generator-decimal-places 3)
+(def generator-decimal-places 4)
 
 (def favorites-storage-key "wilson-tunings.meru-catalog/favorites")
 (def comments-storage-key "wilson-tunings.meru-catalog/comments")

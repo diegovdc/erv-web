@@ -3,7 +3,7 @@
    [clojure.string :as str]
    [erv.mos.ratios :as mos]
    [erv.utils.conversions :as conv]
-   [erv.utils.core :refer [round2]]
+   [erv.utils.core :refer [period-reduce round2]]
    [erv.utils.exact :as exact]
    [wilson-tunings.i18n :refer [tr]]
    [wilson-tunings.intervals :as intervals]))
@@ -320,11 +320,15 @@
 
 (defn build-mos-analysis
   [g]
-  (let [generator (exact/rationalize (round2 3 g))]
-    (->> (mos/gen->scale-data-vec generator 2 :max-len 100)
-         (map (comp analysis-from-meta :meta))
-         (sort-by :size)
-         vec)))
+  (let [generator (round2 4 g)]
+    ;; Rounding can collapse a growth ratio into the unison (for example
+    ;; 2.000... -> 2 -> 1). The zig-zag generator needs a non-unison generator.
+    (if (= 1 (period-reduce 2 generator))
+      []
+      (->> (mos/gen->scale-data-vec generator 2 :max-len 100)
+           (map (comp analysis-from-meta :meta))
+           (sort-by :size)
+           vec))))
 
 (defn formula-entry-from-convergence
   [coefs convergence]

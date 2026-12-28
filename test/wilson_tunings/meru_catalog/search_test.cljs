@@ -96,7 +96,13 @@
             :Ls-diff 466.11
             :s 366.95
             :L 833.05}
-           (first analysis)))))
+           (first analysis))))
+  (testing "period-equivalent generators use the same reduced sequence"
+    (is (= [2 3 5 7 12 17 29 41 53 94]
+           (mapv :size (search/build-mos-analysis 3.000000015)))))
+  (testing "generators that round to the unison have no MOS analysis"
+    (is (= [] (search/build-mos-analysis 2.0)))
+    (is (= [] (search/build-mos-analysis 4.0)))))
 
 (deftest formula-entry-from-convergence-test
   (testing "Forward-convergent formulas get a generator and MOS analysis"

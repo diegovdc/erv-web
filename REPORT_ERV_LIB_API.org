@@ -150,21 +150,20 @@ compatible values directly, revisit =generate-recurrent-horogram-data= in
 =string->integer= conversion loop. Add a small regression check that the
 generated recurrent series can be passed straight to =ratios->scale=.
 
-* TODO [#A] Normalize period-equivalent generators in =zig-zag= / =mos-sizes=
-=mos-sizes= currently derives its sequence from the ratio as passed and does not
-period-reduce it first. A generator is only defined modulo the period, so
-period-equivalent generators must produce the same MOS sizes. For period 2,
-=3= and =3/2= are equivalent, but raw =3= yields the artifact sizes 8, 11, 19,
-27, ... while the normalized generator yields 7, 12, 17, ... This is what made
-the old analysis database disagree with live generation. The live app
-normalizes before calling the library, but the public library function can
-still be misused by any caller.
+* DONE [#A] Normalize period-equivalent generators in =zig-zag= / =mos-sizes=
+Before the fix, =mos-sizes= derived its sequence from the ratio as passed and
+did not period-reduce it first. A generator is only defined modulo the period,
+so period-equivalent generators must produce the same MOS sizes. For period 2,
+=3= and =3/2= are equivalent, but raw =3= yielded the artifact sizes 8, 11,
+19, 27, ... while the normalized generator yields 7, 12, 17, ... This is what
+made the old analysis database disagree with live generation.
 
-The app-side custom generation paths below are currently performance-driven;
-they should not define a separate set of musical semantics. Normalize at the
-library boundary (or enforce a clear normalized-input contract) and add a
-regression test that period-equivalent generators yield the same size
-sequence. The analysis database must be regenerated from normalized data.
+Implemented in ERV commit =b7c59caf0a3f90e693955b3dffaa545a52020b6d=, which
+period-reduces at the zig-zag boundary and adds regression coverage for
+period-equivalent generators. The analysis database was regenerated from
+normalized data, and the app's analysis precision was aligned to 4 decimal
+places. The performance-driven custom generation paths remain tracked in the
+next item.
 
 * TODO [#A] Replace the performance-driven Meru Catalog generation paths with library APIs
 The Meru Catalog keeps app-side generators because the current library paths
@@ -194,6 +193,8 @@ exposes fast, normalized equivalents, remove these duplicates:
   entries can become stale when the library's normalization or precision
   policy changes. Persist only the input =coefs= and recompute derived fields,
   or version and invalidate the cached entries.
+- The precision alignment to 4 decimal places makes previously cached generated
+  formulas stale; they need the same invalidation or recomputation treatment.
 - =meru-presets.edn= contains formula strings for synth-preset links. It is not
   an authority for formula analysis or ring data.
 - In-memory caches for converged horograms, recurrent series, convergence
