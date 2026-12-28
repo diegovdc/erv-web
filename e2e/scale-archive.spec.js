@@ -36,6 +36,8 @@ test('Scale Archive filters, paginates, previews, and loads an exact scale', asy
   const modal = page.locator('[data-wilson-modal]');
 
   await expect(modal.getByRole('heading', { name: 'Scale Archive' })).toBeVisible();
+  await modal.getByTestId('scale-archive-archive')
+    .selectOption('scala-archive');
   await expect(modal.getByTestId('scale-archive-count')).toHaveText('5343 scales');
 
   await expect(modal).toContainText('Page 1 of 535');
@@ -72,10 +74,40 @@ test('Scale Archive filters, paginates, previews, and loads an exact scale', asy
   )).toBeVisible();
 });
 
+test('Scale Archive picker requires an archive and switches datasets', async ({ page }) => {
+  await chooseGenerator(page, 'scale-archive');
+  const modal = page.locator('[data-wilson-modal]');
+  const archiveSelect = modal.getByTestId('scale-archive-archive');
+
+  await expect(modal.getByRole('heading', { name: 'Scale Archive' })).toBeVisible();
+  await expect(archiveSelect).toHaveValue('');
+  await expect(modal.getByText('Choose an archive first', { exact: true }))
+    .toBeVisible();
+  await expect(modal.getByTestId('scale-archive-count')).toHaveCount(0);
+
+  await archiveSelect.selectOption('semantic-danielou-53');
+  await expect(modal.getByTestId('scale-archive-count')).toHaveText('182 scales');
+  await expect(modal).toContainText('Page 1 of 19');
+  await modal.getByLabel('File name', { exact: true }).fill('semantic-12.scl');
+  await expect(modal.getByTestId('scale-archive-count')).toHaveText('1 scale');
+  await expect(modal.getByTestId('scale-archive-row'))
+    .toContainText('semantic-12.scl');
+
+  await modal.getByTestId('scale-archive-clear-filters').click();
+  await archiveSelect.selectOption('narenratan-scale-library');
+  await expect(modal.getByTestId('scale-archive-count')).toHaveText('4550 scales');
+  await modal.getByLabel('File name', { exact: true }).fill('12_prism.scl');
+  await expect(modal.getByTestId('scale-archive-count')).toHaveText('1 scale');
+  await expect(modal.getByTestId('scale-archive-row'))
+    .toContainText('12_prism.scl');
+});
+
 test('Scale Archive favorites are remembered and can be filtered', async ({ page }) => {
   await chooseGenerator(page, 'scale-archive');
   const modal = page.locator('[data-wilson-modal]');
   await expect(modal.getByRole('heading', { name: 'Scale Archive' })).toBeVisible();
+  await modal.getByTestId('scale-archive-archive')
+    .selectOption('scala-archive');
   await modal.getByLabel('File name', { exact: true }).fill('fokker_12.scl');
 
   const row = modal.getByTestId('scale-archive-row');
@@ -98,6 +130,8 @@ test('Scale Archive favorites are remembered and can be filtered', async ({ page
   const reopened = page.locator('[data-wilson-modal]');
   await expect(reopened.getByRole('heading', { name: 'Scale Archive' }))
     .toBeVisible();
+  await reopened.getByTestId('scale-archive-archive')
+    .selectOption('scala-archive');
   await reopened.getByLabel('File name', { exact: true }).fill('fokker_12.scl');
   const reopenedRow = reopened.getByTestId('scale-archive-row');
   await expect(reopenedRow).toHaveCount(1);
@@ -119,6 +153,8 @@ test('Scale Archive mini browser commits keyboard selections and rotations', asy
   const mini = page.getByTestId('scale-archive-mini');
   await expect(mini).toBeVisible();
 
+  await mini.getByTestId('scale-archive-mini-archive')
+    .selectOption('scala-archive');
   await mini.getByLabel('Size', { exact: true }).fill('12');
   await mini.getByRole('combobox', { name: 'Rational?' })
     .selectOption({ label: 'Rational' });
@@ -173,11 +209,51 @@ test('Scale Archive mini browser commits keyboard selections and rotations', asy
   )).toBeVisible();
 });
 
+test('Scale Archive mini browser switches archives before choosing a tuning', async ({
+  page,
+}) => {
+  await page.locator('#editor-generator-type').selectOption('scale-archive');
+  const mini = page.getByTestId('scale-archive-mini');
+  const archiveSelect = mini.getByTestId('scale-archive-mini-archive');
+  const select = mini.getByTestId('scale-archive-mini-select');
+
+  await expect(archiveSelect).toHaveValue('');
+  await expect(select).toBeDisabled();
+  await mini.getByLabel('Size', { exact: true }).fill('12');
+  await expect(select).toBeDisabled();
+
+  await archiveSelect.selectOption('semantic-danielou-53');
+  await expect(select).toBeEnabled({ timeout: 15_000 });
+  await expect(select.locator('option', { hasText: 'semantic-12.scl' }))
+    .toHaveCount(1);
+  await expect(select.locator('option', { hasText: 'fokker_12.scl' }))
+    .toHaveCount(0);
+  await select.selectOption({ label: 'semantic-12.scl' });
+  await expect(page.getByText(
+    'Scale Archive semantic-12.scl · 12 notes',
+    { exact: true },
+  )).toBeVisible();
+
+  await archiveSelect.selectOption('narenratan-scale-library');
+  await expect(select).toBeEnabled({ timeout: 15_000 });
+  await expect(select.locator('option', { hasText: '12_prism.scl' }))
+    .toHaveCount(1);
+  await expect(select.locator('option', { hasText: 'semantic-12.scl' }))
+    .toHaveCount(0);
+  await select.selectOption({ label: '12_prism.scl' });
+  await expect(page.getByText(
+    'Scale Archive 12_prism.scl · 12 notes',
+    { exact: true },
+  )).toBeVisible();
+});
+
 test('Scale Archive mini browser can favorite the selected scale', async ({
   page,
 }) => {
   await page.locator('#editor-generator-type').selectOption('scale-archive');
   const mini = page.getByTestId('scale-archive-mini');
+  await mini.getByTestId('scale-archive-mini-archive')
+    .selectOption('scala-archive');
   await mini.getByLabel('Size', { exact: true }).fill('12');
   await mini.getByRole('combobox', { name: 'Rational?' })
     .selectOption({ label: 'Rational' });
@@ -203,6 +279,8 @@ test('Scale Archive loads native-period non-rational scales and keeps ratios vis
   await page.locator('#editor-generator-type').selectOption('scale-archive');
 
   const mini = page.getByTestId('scale-archive-mini');
+  await mini.getByTestId('scale-archive-mini-archive')
+    .selectOption('scala-archive');
   await mini.getByLabel('Size', { exact: true }).fill('22');
   await mini.getByRole('combobox', { name: 'Rational?' })
     .selectOption({ label: 'Non-rational' });
@@ -224,6 +302,8 @@ test('exports an untouched archive scale from the original file', async ({
 }) => {
   await page.locator('#editor-generator-type').selectOption('scale-archive');
   const mini = page.getByTestId('scale-archive-mini');
+  await mini.getByTestId('scale-archive-mini-archive')
+    .selectOption('scala-archive');
   await mini.getByLabel('Size', { exact: true }).fill('12');
   await mini.getByRole('combobox', { name: 'Rational?' })
     .selectOption({ label: 'Rational' });
@@ -251,6 +331,8 @@ test('exports an untouched archive scale from the original file', async ({
 test('regenerates an archive scale after rotation', async ({ page }) => {
   await page.locator('#editor-generator-type').selectOption('scale-archive');
   const mini = page.getByTestId('scale-archive-mini');
+  await mini.getByTestId('scale-archive-mini-archive')
+    .selectOption('scala-archive');
   await mini.getByLabel('Size', { exact: true }).fill('12');
   await mini.getByRole('combobox', { name: 'Rational?' })
     .selectOption({ label: 'Rational' });

@@ -258,6 +258,20 @@ test('rejects an archive URL whose scale cannot be loaded', async ({ page }) => 
     .toHaveText('Current tuning: Custom scale · 7 notes');
 });
 
+test('restores a legacy archive URL without an archive parameter', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.goto('/harmonic-experience?tuning=fokker_12.scl&mode=0');
+  await page.waitForSelector('#harmonic-experience-lattice canvas');
+  await expect(page.getByTestId('harmonic-tuning-summary'))
+    .toHaveText('Current tuning: fokker_12.scl · 12 notes');
+  await expect.poll(() => new URL(page.url()).searchParams.get('archive'))
+    .toBe('scala-archive');
+  await expect(page.getByTestId('harmonic-source-archive'))
+    .toHaveAttribute('aria-selected', 'true');
+});
+
 test('opens the lattice in a full-screen view', async ({ page }) => {
   await page.goto('/harmonic-experience');
   await page.waitForSelector('#harmonic-experience-lattice canvas');
@@ -348,6 +362,8 @@ test('loads a scale from the Scale Archive', async ({ page }) => {
   const mini = page.getByTestId('scale-archive-mini');
   await expect(mini.getByRole('combobox', { name: 'Rational?' }))
     .toHaveCount(0);
+  await mini.getByTestId('scale-archive-mini-archive')
+    .selectOption('scala-archive');
   await mini.getByLabel('Size', { exact: true }).fill('12');
 
   const select = mini.getByTestId('scale-archive-mini-select');
@@ -368,6 +384,8 @@ test('loads a scale from the Scale Archive', async ({ page }) => {
     .toBe('fokker_12.scl');
   await expect.poll(() => new URL(page.url()).searchParams.get('mode'))
     .toBe('0');
+  await expect.poll(() => new URL(page.url()).searchParams.get('archive'))
+    .toBe('scala-archive');
   await mini.getByTestId('scale-archive-mini-rotation').fill('3');
   await expect.poll(() => new URL(page.url()).searchParams.get('mode'))
     .toBe('3');
@@ -383,6 +401,39 @@ test('loads a scale from the Scale Archive', async ({ page }) => {
     .toHaveAttribute('aria-selected', 'true');
   await expect(mini.getByTestId('scale-archive-mini-rotation'))
     .toHaveValue('3');
+});
+
+test('loads and shares a scale from a non-default archive', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto('/harmonic-experience');
+  await page.waitForSelector('#harmonic-experience-lattice canvas');
+  await page.getByTestId('harmonic-source-archive').click();
+
+  const mini = page.getByTestId('scale-archive-mini');
+  await mini.getByTestId('scale-archive-mini-archive')
+    .selectOption('semantic-danielou-53');
+  await mini.getByLabel('Size', { exact: true }).fill('12');
+  const select = mini.getByTestId('scale-archive-mini-select');
+  await expect(select).toBeEnabled({ timeout: 15_000 });
+  await select.selectOption({ label: 'semantic-12.scl' });
+
+  await expect(page.getByTestId('harmonic-tuning-summary'))
+    .toHaveText('Current tuning: semantic-12.scl · 12 notes');
+  await expect.poll(() => new URL(page.url()).searchParams.get('tuning'))
+    .toBe('semantic-12.scl');
+  await expect.poll(() => new URL(page.url()).searchParams.get('archive'))
+    .toBe('semantic-danielou-53');
+
+  await clearHarmonicStorageOnNextLoad(page);
+  await page.goto(page.url());
+  await page.waitForSelector('#harmonic-experience-lattice canvas');
+  await expect(page.getByTestId('harmonic-tuning-summary'))
+    .toHaveText('Current tuning: semantic-12.scl · 12 notes');
+  await expect(mini.getByTestId('scale-archive-mini-archive'))
+    .toHaveValue('semantic-danielou-53');
+  await expect(select).toHaveValue(
+    '945272fa2cb9af7c94252026643abf13a2196a73c89e9f08e50655d9d1a80d12',
+  );
 });
 
 test('loads a scale from the user library', async ({ page }) => {
@@ -513,6 +564,8 @@ test('restores an archive scale and mode from local storage', async ({ page }) =
   await page.waitForSelector('#harmonic-experience-lattice canvas');
   await page.getByTestId('harmonic-source-archive').click();
   const mini = page.getByTestId('scale-archive-mini');
+  await mini.getByTestId('scale-archive-mini-archive')
+    .selectOption('scala-archive');
   await mini.getByLabel('Size', { exact: true }).fill('12');
   const select = mini.getByTestId('scale-archive-mini-select');
   await expect(select).toBeEnabled({ timeout: 15_000 });
@@ -574,6 +627,8 @@ test('does not list non-rational scales from the user library', async ({
   await openEditor(page);
   await page.locator('#editor-generator-type').selectOption('scale-archive');
   const mini = page.getByTestId('scale-archive-mini');
+  await mini.getByTestId('scale-archive-mini-archive')
+    .selectOption('scala-archive');
   await mini.getByLabel('Size', { exact: true }).fill('12');
   await mini.getByRole('combobox', { name: 'Rational?' })
     .selectOption({ label: 'Non-rational' });

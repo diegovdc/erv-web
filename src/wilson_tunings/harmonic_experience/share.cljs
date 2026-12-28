@@ -6,12 +6,14 @@
 
 (def tuning-param "tuning")
 (def mode-param "mode")
+(def archive-param "archive")
 (def legacy-payload-version 1)
 (def valid-sources #{:archive :library :custom})
 
 (def ^:private archive-meta-keys
   [:scale-archive/id
    :scale-archive/filename
+   :scale-archive/source
    :scale-archive/description
    :scale-archive/rational?
    :scale-archive/size
@@ -29,6 +31,12 @@
 (defn- period-text
   [scale-data]
   (or (tuning/ratio-label (tuning/scale-period scale-data)) "2"))
+
+(defn- archive-name
+  [source]
+  (cond
+    (keyword? source) (name source)
+    (string? source) source))
 
 (defn- valid-root-midi?
   [value]
@@ -55,12 +63,16 @@
   [state]
   (let [source (:applied-source state)
         scale-data (:scale-data state)
-        filename (get-in scale-data [:meta :scale-archive/filename])]
+        filename (get-in scale-data [:meta :scale-archive/filename])
+        archive (or (archive-name
+                     (get-in scale-data [:meta :scale-archive/source]))
+                    "scala-archive")]
     (if (and (= source :archive)
              (string? filename)
              (seq filename))
       {:tuning filename
-       :mode (or (get-in scale-data [:meta :scale-archive/rotation]) 0)}
+       :mode (or (get-in scale-data [:meta :scale-archive/rotation]) 0)
+       :archive archive}
       {:tuning (ratios-text scale-data)
        :mode 0})))
 
@@ -97,7 +109,7 @@
           mode)))))
 
 (defn- decode-simple-tuning
-  [tuning-text mode-text]
+  [tuning-text mode-text archive-text]
   (when (and (string? tuning-text) (seq tuning-text))
     (when-let [mode (parse-mode mode-text)]
       (let [{:keys [scale-data error]} (tuning/generate-custom tuning-text "2")]
@@ -110,6 +122,10 @@
              :custom-ratios (ratios-text rotated)
              :custom-period "2"})
           {:source :archive
+           :archive (keyword (if (and (string? archive-text)
+                                      (seq (str/trim archive-text)))
+                               (str/trim archive-text)
+                               "scala-archive"))
            :archive-filename tuning-text
            :archive-rotation mode})))))
 
@@ -125,12 +141,12 @@
       (catch :default _ nil))))
 
 (defn decode-tuning-url
-  [{:keys [tuning mode]}]
+  [{:keys [tuning mode archive]}]
   (when (and (string? tuning) (seq tuning))
     (if (some? mode)
-      (decode-simple-tuning tuning mode)
+      (decode-simple-tuning tuning mode archive)
       (or (decode-tuning-token tuning)
-          (decode-simple-tuning tuning "0")))))
+          (decode-simple-tuning tuning "0" archive)))))
 
 (defn read-tuning-url
   []
@@ -141,7 +157,8 @@
             tuning (.get params tuning-param)]
         (when (some? tuning)
           {:tuning tuning
-           :mode (.get params mode-param)}))
+           :mode (.get params mode-param)
+           :archive (.get params archive-param)}))
       (catch :default _ nil))))
 
 (defn- query-value
@@ -151,7 +168,7 @@
       (str/replace "%2F" "/")))
 
 (defn sync-tuning-url!
-  [{:keys [tuning mode]}]
+  [{:keys [tuning mode archive]}]
   (when (exists? js/window)
     (try
       (let [location (.-location js/window)
@@ -159,12 +176,15 @@
             params (js/URLSearchParams. (.-search location))
             _ (.delete params tuning-param)
             _ (.delete params mode-param)
+            _ (.delete params archive-param)
             other (.toString params)
             parts (cond-> []
                     (and (string? tuning) (seq tuning))
                     (conj (str tuning-param "=" (query-value tuning)))
                     (some? mode)
                     (conj (str mode-param "=" (query-value mode)))
+                    (and (string? archive) (seq archive))
+                    (conj (str archive-param "=" (query-value archive)))
                     (seq other)
                     (conj other))
             query (str/join "&" parts)

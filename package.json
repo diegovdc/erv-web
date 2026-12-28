@@ -9,6 +9,7 @@
     "build:css": "tailwindcss -i src/styles/app.css -o build/browser/app.css --minify",
     "i18n:build": "node scripts/build-i18n.mjs",
     "i18n:check": "node scripts/build-i18n.mjs --check",
+    "archives:build": "clojure -M:archives scripts/build-archives.clj",
     "release:browser": "npm run i18n:build && shadow-cljs release browser && npm run build:css",
     "watch:app": "shadow-cljs watch browser",
     "watch:css": "tailwindcss -i src/styles/app.css -o build/browser/app.css --watch --poll=500",

@@ -73,15 +73,49 @@
                   (assoc :applied-source :archive
                          :root-midi 69)
                   (assoc-in [:scale-data :meta :scale-archive/id] "abc")
+                  (assoc-in [:scale-data :meta :scale-archive/source]
+                            :scala-archive)
                   (assoc-in [:scale-data :meta :scale-archive/filename]
                             "fokker_12.scl")
                   (assoc-in [:scale-data :meta :scale-archive/rotation] 3))
         params (share/tuning-params state)
         decoded (share/decode-tuning-url params)]
     (is (= {:tuning "fokker_12.scl"
-            :mode 3}
+            :mode 3
+            :archive "scala-archive"}
            params))
     (is (= {:source :archive
+            :archive :scala-archive
+            :archive-filename "fokker_12.scl"
+            :archive-rotation 3}
+           decoded))))
+
+(deftest non-scala-archive-tuning-url-keeps-archive-id-test
+  (let [state (-> (base-state)
+                  (assoc :applied-source :archive))
+        state (-> state
+                  (assoc-in [:scale-data :meta :scale-archive/source]
+                            :semantic-danielou-53)
+                  (assoc-in [:scale-data :meta :scale-archive/filename]
+                            "semantic-12.scl"))
+        params (share/tuning-params state)
+        decoded (share/decode-tuning-url params)]
+    (is (= {:tuning "semantic-12.scl"
+            :mode 0
+            :archive "semantic-danielou-53"}
+           params))
+    (is (= {:source :archive
+            :archive :semantic-danielou-53
+            :archive-filename "semantic-12.scl"
+            :archive-rotation 0}
+           decoded))))
+
+(deftest archive-tuning-url-defaults-missing-archive-to-scala-test
+  (let [decoded (share/decode-tuning-url
+                 {:tuning "fokker_12.scl"
+                  :mode "3"})]
+    (is (= {:source :archive
+            :archive :scala-archive
             :archive-filename "fokker_12.scl"
             :archive-rotation 3}
            decoded))))

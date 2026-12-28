@@ -450,6 +450,7 @@ scale-archive.error.directory,Could not load the Scale Archive directory.,No se 
 scale-archive.loading-scale,Loading scale…,Cargando escala…
 scale-archive.retry,Retry,Reintentar
 scale-archive.filter.size,Size,Tamaño
+scale-archive.filter.archive,Archive,Archivo
 scale-archive.filter.any,Any,Cualquiera
 scale-archive.filter.description,Description,Descripción
 scale-archive.filter.search-descriptions,Search descriptions,Buscar descripciones
@@ -486,6 +487,8 @@ scale-archive.loading-mini-archive,Loading archive...,Cargando archivo...
 scale-archive.enter-size,Enter a size first,Introduce primero un tamaño
 scale-archive.no-matching-scales,No matching scales,No hay escalas coincidentes
 scale-archive.choose-scale,Choose a scale,Elige una escala
+scale-archive.choose-archive,Choose an archive…,Elige un archivo…
+scale-archive.choose-archive-first,Choose an archive first,Elige primero un archivo
 scale-archive.mini-help,Use ↑/↓ to change scales and ←/→ to rotate; selections apply immediately.,Usa ↑/↓ para cambiar de escala y ←/→ para rotar; las selecciones se aplican de inmediato.
 scale-archive.mini.size-placeholder,Notes,Notas
 scale-archive.mini.rotation,Rotation,Rotación

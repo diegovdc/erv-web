@@ -19,9 +19,29 @@
   [{:id :scala-archive
     :label "Scala Archive"
     :directory-url "/archives/scala-archive-directory.edn"
-    :scales-base-url "/archives/scala-archive/"}])
+    :scales-base-url "/archives/scala-archive/"}
+   {:id :semantic-danielou-53
+    :label "Semantic Danielou 53"
+    :directory-url "/archives/semantic-danielou-53-directory.edn"
+    :scales-base-url "/archives/semantic-danielou-53/"}
+   {:id :narenratan-scale-library
+    :label "Narenratan Scale Library"
+    :directory-url "/archives/narenratan-scale-library-directory.edn"
+    :scales-base-url "/archives/narenratan-scale-library/"}])
 
-(def current-database (first archive-databases))
+(def default-archive-id :scala-archive)
+(defonce selected-archive-id (r/atom nil))
+
+(defn archive-database
+  [archive-id]
+  (some (fn [database]
+          (when (= archive-id (:id database))
+            database))
+        archive-databases))
+
+(defn current-database
+  []
+  (archive-database @selected-archive-id))
 
 (def default-filters
   {:size ""
@@ -33,6 +53,7 @@
 (defonce archive-directory (r/atom nil))
 (defonce directory-error (r/atom nil))
 (defonce directory-promise (atom nil))
+(defonce directory-request-token (atom 0))
 (defonce filters (r/atom default-filters))
 (defonce page (r/atom 0))
 (defonce scale-cache (r/atom {}))
@@ -48,12 +69,50 @@
 (defonce mini-rotation-input (r/atom "0"))
 (defonce mini-request-token (r/atom 0))
 
+(defn- scale-cache-key
+  [database id]
+  (when (and database (some? id))
+    [(:id database) id]))
+
+(defn- current-scale-cache-key
+  [id]
+  (scale-cache-key (current-database) id))
+
+(defn- cached-scale
+  [id]
+  (when-let [key (current-scale-cache-key id)]
+    (get @scale-cache key)))
+
+(defn- cached-scale-error
+  [id]
+  (when-let [key (current-scale-cache-key id)]
+    (get @scale-errors key)))
+
+(defn- scale-loading?
+  [id]
+  (when-let [key (current-scale-cache-key id)]
+    (contains? @scale-promises key)))
+
 (defn valid-entry?
   [{:keys [id filename]}]
   (and (string? id)
        (not (str/blank? id))
        (string? filename)
        (not (str/blank? filename))))
+
+(defn- unique-entries-by-id
+  [entries]
+  (loop [remaining (seq entries)
+         seen #{}
+         result []]
+    (if-let [entry (first remaining)]
+      (let [id (:id entry)]
+        (if (contains? seen id)
+          (recur (next remaining) seen result)
+          (recur (next remaining)
+                 (conj seen id)
+                 (conj result entry))))
+      result)))
 
 (defn- lower-trim
   [value]
@@ -308,39 +367,47 @@
     :scale scale}))
 
 (defn- scale-url
-  [entry]
-  (str (:scales-base-url current-database)
+  [entry database]
+  (str (:scales-base-url database)
        (js/encodeURIComponent (str (:id entry))) ".edn"))
 
 (defn- ensure-scale!
   [entry]
-  (let [id (:id entry)
-        filename (:filename entry)]
-    (if-let [parsed (get @scale-cache id)]
-      (js/Promise.resolve parsed)
-      (if-let [pending (get @scale-promises id)]
-        pending
-        (let [promise (-> (js/fetch (scale-url entry))
-                          (.then (fn [response]
-                                   (if (.-ok response)
-                                     (.text response)
-                                     (throw (js/Error.
-                                             (tr :scale-archive.error.filename {:filename filename}))))))
-                          (.then (fn [text]
-                                   (let [parsed (parse-archive-file text)]
-                                     (swap! scale-cache assoc id parsed)
-                                     (swap! scale-errors dissoc id)
-                                     parsed)))
-                          (.catch (fn [error]
-                                    (swap! scale-errors assoc id
-                                           (or (.-message error)
-                                               (tr :scale-archive.error.scale)))
-                                    nil))
-                          (.then (fn [parsed]
-                                   (swap! scale-promises dissoc id)
-                                   parsed)))]
-          (swap! scale-promises assoc id promise)
-          promise)))))
+  (let [database (current-database)
+        filename (:filename entry)
+        key (scale-cache-key database (:id entry))]
+    (cond
+      (nil? database)
+      (js/Promise.resolve nil)
+
+      (contains? @scale-cache key)
+      (js/Promise.resolve (get @scale-cache key))
+
+      (contains? @scale-promises key)
+      (get @scale-promises key)
+
+      :else
+      (let [promise (-> (js/fetch (scale-url entry database))
+                        (.then (fn [response]
+                                 (if (.-ok response)
+                                   (.text response)
+                                   (throw (js/Error.
+                                           (tr :scale-archive.error.filename {:filename filename}))))))
+                        (.then (fn [text]
+                                 (let [parsed (parse-archive-file text)]
+                                   (swap! scale-cache assoc key parsed)
+                                   (swap! scale-errors dissoc key)
+                                   parsed)))
+                        (.catch (fn [error]
+                                  (swap! scale-errors assoc key
+                                         (or (.-message error)
+                                             (tr :scale-archive.error.scale)))
+                                  nil))
+                        (.then (fn [parsed]
+                                 (swap! scale-promises dissoc key)
+                                 parsed)))]
+        (swap! scale-promises assoc key promise)
+        promise))))
 
 (defn restore-scale-by-id!
   "Fetch an archive scale by id and return it as scale data, applying rotation.
@@ -375,24 +442,42 @@
                           [:meta :scale-archive/rotation]
                           rotation*)))))))))
 
-(declare ensure-directory!)
+(declare ensure-directory! select-archive!)
 
 (defn restore-scale-by-filename!
   "Fetch an archive scale by its filename and return it with rotation applied.
 
   Resolves to nil when the filename is unknown or the scale cannot be loaded."
-  ([filename] (restore-scale-by-filename! filename 0))
+  ([filename]
+   (restore-scale-by-filename! filename 0
+                              (or @selected-archive-id
+                                  default-archive-id)))
   ([filename rotation]
-   (if (or (not (string? filename)) (str/blank? filename))
-     (js/Promise.resolve nil)
-     (-> (ensure-directory!)
-         (.then
-          (fn [entries]
-            (when-let [entry (some (fn [entry]
-                                     (when (= filename (:filename entry))
-                                       entry))
-                                   entries)]
-              (restore-scale-by-id! (:id entry) rotation))))))))
+   (restore-scale-by-filename! filename rotation
+                              (or @selected-archive-id
+                                  default-archive-id)))
+  ([filename rotation archive-id]
+   (let [archive-id (cond
+                      (nil? archive-id) default-archive-id
+                      (archive-database archive-id) archive-id
+                      :else nil)]
+     (if (or (nil? archive-id)
+             (not (string? filename))
+             (str/blank? filename))
+       (js/Promise.resolve nil)
+       (do
+         (when (not= archive-id @selected-archive-id)
+           (select-archive! archive-id))
+         (-> (ensure-directory!)
+             (.then
+              (fn [entries]
+                (when (and (= archive-id @selected-archive-id)
+                           entries)
+                  (when-let [entry (some (fn [entry]
+                                           (when (= filename (:filename entry))
+                                             entry))
+                                         entries)]
+                    (restore-scale-by-id! (:id entry) rotation)))))))))))
 
 (defn- filtered-entries
   []
@@ -412,20 +497,25 @@
 
 (defn- ensure-directory!
   []
-  (when @archive-directory
-    (load-page-scales!))
-  (cond
-    @archive-directory
-    (js/Promise.resolve @archive-directory)
+  (let [database (current-database)]
+    (cond
+      (nil? database)
+      (js/Promise.resolve nil)
 
-    @directory-promise
-    @directory-promise
+      @archive-directory
+      (do
+        (load-page-scales!)
+        (js/Promise.resolve @archive-directory))
 
-    :else
-    (do
-      (reset! directory-error nil)
-      (let [promise
-            (-> (js/fetch (:directory-url current-database))
+      @directory-promise
+      @directory-promise
+
+      :else
+      (let [_ (reset! directory-error nil)
+            request-token (swap! directory-request-token inc)
+            archive-id (:id database)
+            promise
+            (-> (js/fetch (:directory-url database))
                 (.then (fn [response]
                          (if (.-ok response)
                            (.text response)
@@ -434,17 +524,22 @@
                 (.then (fn [text]
                          (let [entries (->> (edn/read-string text)
                                             (filter valid-entry?)
-                           vec)]
-                           (reset! archive-directory entries)
-                           (load-page-scales!)
+                                            unique-entries-by-id
+                                            vec)]
+                           (when (and (= request-token @directory-request-token)
+                                      (= archive-id @selected-archive-id))
+                             (reset! archive-directory entries)
+                             (load-page-scales!))
                            entries)))
                 (.catch (fn [error]
-                          (reset! directory-error
-                                  (or (.-message error)
-                                      (tr :scale-archive.error.directory)))
+                          (when (= request-token @directory-request-token)
+                            (reset! directory-error
+                                    (or (.-message error)
+                                        (tr :scale-archive.error.directory))))
                           nil))
                 (.then (fn [entries]
-                         (reset! directory-promise nil)
+                         (when (= request-token @directory-request-token)
+                           (reset! directory-promise nil))
                          entries)))]
         (reset! directory-promise promise)
         promise))))
@@ -474,6 +569,29 @@
   (reset! mini-rotation 0)
   (reset! mini-rotation-input "0")
   (swap! mini-request-token inc))
+
+(defn- select-archive!
+  "Select an archive id (or nil to clear) and load its directory."
+  [archive-id]
+  (let [archive-id (when-let [database (archive-database archive-id)]
+                     (:id database))]
+    (if (= archive-id @selected-archive-id)
+      (if archive-id
+        (ensure-directory!)
+        (js/Promise.resolve nil))
+      (do
+        (reset! selected-archive-id archive-id)
+        (reset! archive-directory nil)
+        (reset! directory-error nil)
+        (reset! directory-promise nil)
+        (swap! directory-request-token inc)
+        (reset! filters default-filters)
+        (reset! page 0)
+        (reset! selected-id nil)
+        (clear-mini-selection!)
+        (if archive-id
+          (ensure-directory!)
+          (js/Promise.resolve nil))))))
 
 (defn- set-mini-size!
   [value]
@@ -523,7 +641,7 @@
 (defn- apply-mini-rotation!
   [rotation on-commit rational-only?]
   (when-let [entry (mini-selected-entry rational-only?)]
-    (when-let [parsed (get @scale-cache (:id entry))]
+    (when-let [parsed (cached-scale (:id entry))]
       (let [base-scale (:scale parsed)
             note-count (count base-scale)]
         (when (pos? note-count)
@@ -559,22 +677,40 @@
   "Mirror a scale chosen elsewhere into the mini archive browser."
   [scale-data]
   (let [meta* (:meta scale-data)
-        id (or (:scale-archive/id meta*)
-               (some (fn [entry]
-                       (when (= (:filename entry)
-                                (:scale-archive/filename meta*))
-                         (:id entry)))
-                     @archive-directory))]
-    (when id
-      (swap! mini-request-token inc)
-      (reset! mini-size
-              (str (or (:scale-archive/size meta*)
-                       (count (:scale scale-data)))))
-      (reset! mini-rational :any)
-      (reset! mini-selected-id id)
-      (reset! mini-rotation
-              (or (:scale-archive/rotation meta*) 0))
-      (reset! mini-rotation-input (str @mini-rotation)))))
+        archive-id (or (let [source (:scale-archive/source meta*)]
+                         (when (archive-database source) source))
+                       (when (archive-database @selected-archive-id)
+                         @selected-archive-id)
+                       default-archive-id)
+        id (:scale-archive/id meta*)
+        filename (:scale-archive/filename meta*)]
+    (when (and archive-id (or id filename))
+      (-> (select-archive! archive-id)
+          (.then
+           (fn [entries]
+             (when (and (= archive-id @selected-archive-id)
+                        entries)
+               (let [entry (or (when id
+                                 (some (fn [entry]
+                                         (when (= id (:id entry))
+                                           entry))
+                                       entries))
+                               (when filename
+                                 (some (fn [entry]
+                                         (when (= filename (:filename entry))
+                                           entry))
+                                       entries)))]
+                 (when entry
+                   (swap! mini-request-token inc)
+                   (reset! mini-size
+                           (str (or (:scale-archive/size meta*)
+                                    (:size entry)
+                                    (count (:scale scale-data)))))
+                   (reset! mini-rational :any)
+                   (reset! mini-selected-id (:id entry))
+                   (reset! mini-rotation
+                           (or (:scale-archive/rotation meta*) 0))
+                   (reset! mini-rotation-input (str @mini-rotation)))))))))))
 
 (defn- select-entry!
   [entry]
@@ -618,8 +754,8 @@
 (defn- scale-cell
   [entry]
   (let [id (:id entry)
-        scale (:scale (get @scale-cache id))
-        error (get @scale-errors id)]
+        scale (:scale (cached-scale id))
+        error (cached-scale-error id)]
     [:div {:style {:font-family "monospace"
                    :font-size "var(--text-2xs)"
                    :line-height 1.4
@@ -831,10 +967,10 @@
 (defn- detail-view
   [{:keys [on-choose on-test-note]} entry]
   (let [id (:id entry)
-        parsed (get @scale-cache id)
+        parsed (cached-scale id)
         scale (:scale parsed)
-        error (get @scale-errors id)
-        loading? (contains? @scale-promises id)]
+        error (cached-scale-error id)
+        loading? (scale-loading? id)]
     [:div {:data-testid "scale-archive-detail"}
      [:button {:type "button"
                :data-testid "scale-archive-back"
@@ -896,18 +1032,42 @@
        :else
        [:p (tr :scale-archive.loading-scale)])]))
 
+(defn- archive-select
+  [testid]
+  (let [selected @selected-archive-id]
+    [:label {:style {:display "flex"
+                     :flex-direction "column"
+                     :gap 2
+                     :font-size "var(--text-xs)"}}
+     [:span (tr :scale-archive.filter.archive)]
+     [:select {:value (if selected (name selected) "")
+               :data-testid testid
+               :on-change (fn [event]
+                            (let [value (.. event -target -value)]
+                              (select-archive! (when (seq value)
+                                                 (keyword value)))))
+               :class "ui-select w-auto"}
+      [:option {:value ""} (tr :scale-archive.choose-archive)]
+      (for [database archive-databases]
+        ^{:key (:id database)}
+        [:option {:value (name (:id database))} (:label database)])]]))
+
 (defn- picker-content
   [props]
   (let [error @directory-error
         directory @archive-directory
-        entry (selected-entry)]
+        entry (selected-entry)
+        database (current-database)]
     [:div {:data-testid "scale-archive-picker"}
      [:h2 {:style {:margin-top 0}} (tr :scale-archive.title)]
-     [:p {:style {:margin "0 0 8px"
-                  :font-size "var(--text-xs)"
-                  :color "var(--color-ink-muted)"}}
-      (tr :scale-archive.source {:source (:label current-database)})]
+     [archive-select "scale-archive-archive"]
      (cond
+       (nil? database)
+       [:p {:style {:margin "8px 0"
+                    :font-size "var(--text-xs)"
+                    :color "var(--color-ink-muted)"}}
+        (tr :scale-archive.choose-archive-first)]
+
        error
        [:div
         [:p {:style {:color "var(--color-danger)"}} error]
@@ -960,7 +1120,9 @@
 
 (defn- mini-browser-view
   [on-commit rational-only?]
-  (let [entries (mini-filter-entries rational-only?)
+  (let [database (current-database)
+        archive-selected? (some? database)
+        entries (mini-filter-entries rational-only?)
         options (mapv (fn [entry]
                         {:value (:id entry)
                          :label (:filename entry)
@@ -970,9 +1132,12 @@
         selected (mini-selected-entry rational-only?)
         selected-id (when selected (:id selected))
         base-scale (when selected-id
-                     (get-in @scale-cache [selected-id :scale]))
-        directory-ready? (some? @archive-directory)
+                     (:scale (cached-scale selected-id)))
+        directory-ready? (and archive-selected?
+                              (some? @archive-directory))
         placeholder (cond
+                      (not archive-selected?)
+                      (tr :scale-archive.choose-archive-first)
                       @directory-error (tr :scale-archive.archive-unavailable)
                       (not directory-ready?) (tr :scale-archive.loading-mini-archive)
                       (str/blank? size-text) (tr :scale-archive.enter-size)
@@ -991,6 +1156,7 @@
                     :flex-wrap "wrap"
                     :align-items "flex-end"
                     :margin-bottom 6}}
+      [archive-select "scale-archive-mini-archive"]
       [:label {:style {:display "flex"
                        :flex-direction "column"
                        :gap 2
@@ -1077,7 +1243,7 @@
                         :color "var(--color-ink-muted)"}}
          (:filename selected)]])
      (when-let [error (when selected-id
-                        (get @scale-errors selected-id))]
+                        (cached-scale-error selected-id))]
        [:p {:style {:margin "4px 0 0"
                     :font-size "var(--text-2xs)"
                     :color "var(--color-danger)"}}

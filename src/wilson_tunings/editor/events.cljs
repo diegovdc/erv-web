@@ -7,11 +7,18 @@
    [wilson-tunings.editor.tabs :as tabs]
    [wilson-tunings.editor.ui :as ui]
    [wilson-tunings.i18n :refer [tr]]
+   [wilson-tunings.scale-archive :as scale-archive]
    [wilson-tunings.synth :as synth]))
 
 (defn- current-document
   [db]
   (tabs/document db))
+
+(defn- sync-archive-selection!
+  [document]
+  (when (and (= :scale-archive (:generator-type document))
+             (some? (:generator-scale-data document)))
+    (scale-archive/sync-mini-selection! (:generator-scale-data document))))
 
 (rf/reg-event-db
  :editor/open-generator
@@ -783,11 +790,13 @@
                                  (current-active-tab-id db)
                                  id)]
      (if result
-       {:db (-> db
-                (assoc-in [:editor :active-tab-id] (:active-tab-id result))
-                (ui/clear-generator-preview-for current-id)
-                (ui/clear-generator-preview-for (:active-tab-id result)))
-        :fx [[:editor/sync-runtime (:document result)]]}
+       (do
+         (sync-archive-selection! (:document result))
+         {:db (-> db
+                  (assoc-in [:editor :active-tab-id] (:active-tab-id result))
+                  (ui/clear-generator-preview-for current-id)
+                  (ui/clear-generator-preview-for (:active-tab-id result)))
+          :fx [[:editor/sync-runtime (:document result)]]})
        {:db db}))))
 
 (rf/reg-event-fx
@@ -821,10 +830,12 @@
    (if-let [result (tabs/load-scale-state (current-tabs db)
                                           (current-active-tab-id db)
                                           state)]
-     {:db (-> db
-              (assoc-in [:editor :tabs] (:tabs result))
-              ui/clear-generator-preview)
-      :fx [[:editor/sync-runtime (:document result)]]}
+     (do
+       (sync-archive-selection! (:document result))
+       {:db (-> db
+                (assoc-in [:editor :tabs] (:tabs result))
+                ui/clear-generator-preview)
+        :fx [[:editor/sync-runtime (:document result)]]})
      {:db db})))
 
 (rf/reg-event-fx
@@ -835,6 +846,7 @@
          fx (cond-> [[:editor/sync-runtime (:document loaded)]]
               (map? synth-settings)
               (conj [:editor/apply-synth-settings synth-settings]))]
+     (sync-archive-selection! (:document loaded))
      {:db (-> db
               (assoc-in [:editor :session] (:session loaded))
               (assoc-in [:editor :tabs] (:tabs loaded))
@@ -852,6 +864,7 @@
                   :description ""
                   :tabs [state]
                   :active-tab 0})]
+     (sync-archive-selection! (:document loaded))
      {:db (-> db
               (assoc-in [:editor :session] (:session loaded))
               (assoc-in [:editor :tabs] (:tabs loaded))

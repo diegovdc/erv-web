@@ -1,4 +1,5 @@
 build/
+.archives-build/
 node_modules/
 target/
 .shadow-cljs/

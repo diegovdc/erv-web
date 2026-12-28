@@ -222,23 +222,39 @@ runner) so that `/api/share` is available.
 
 ### Scale Archive
 
-The editor's Tuning generator includes a Scale Archive browser. Its database
-directory lives at `archives/scala-archive-directory.edn`, with one EDN scale
-file per entry under `archives/scala-archive/`. Entries without a filename are
-ignored, and the archive is copied into the browser build by the build hook.
+The editor's Tuning generator includes a Scale Archive browser. The generated
+archive data lives under `archives/` and currently contains three databases:
+`scala-archive`, `semantic-danielou-53`, and `narenratan-scale-library`. Each
+has a `*-directory.edn` file plus one EDN scale file per entry in a directory of
+the same name.
 
-The full browser filters by size, description, filename, and
-rational/non-rational status, with paginated results. Selecting a scale loads
-it for MIDI preview; using it applies it to the editor.
+Regenerate the committed data from a sibling checkout at `../scale-archives`:
 
-The Tuning generator box also contains an inline mini browser: choose a size
-and rational filter, then use the Scale dropdown. Keyboard Up/Down changes
-selections immediately and commits them to the editor. Left/Right on the
-focused scale dropdown adjust the rotation by one, and the Rotation input sets
-it directly; rotation changes commit too. The mini browser uses the reusable
-keyboard-friendly `quick-select` component in
-`src/wilson_tunings/quick_select.cljs`, which supports optional `:on-left` and
-`:on-right` callbacks.
+```bash
+npm run archives:build
+```
+
+The command uses the `:archives` alias in `deps.edn`, which currently points at
+the local sibling checkout with `:local/root`. Replace that with a Git
+dependency once `scale-archives` is published. The build hook copies `archives/`
+into the browser build. Entries without a filename are ignored and duplicate
+IDs are removed.
+
+Both the full browser and the Tuning generator's inline mini browser start with
+no archive selected. Choose an archive first. The full browser then filters by
+size, description, filename, and rational/non-rational status, with paginated
+results; selecting a scale loads it for MIDI preview, and using it applies it to
+the editor. The mini browser asks for a size and rational filter, then makes
+the Scale dropdown available. Keyboard Up/Down changes selections immediately
+and commits them to the editor. Left/Right on the focused scale dropdown adjust
+the rotation by one, and the Rotation input sets it directly; rotation changes
+commit too. The mini browser uses the reusable keyboard-friendly
+`quick-select` component in `src/wilson_tunings/quick_select.cljs`, which
+supports optional `:on-left` and `:on-right` callbacks.
+
+Harmonic Experience archive links include an `archive` query parameter so
+links identify the right database. Older links without that parameter default
+to `scala-archive`.
 
 Integer and ratio tokens in the scale files are parsed through
 `erv.utils.exact/parse-ratio`, so rational scales remain exact when their
@@ -246,7 +262,8 @@ period is exact. When a scale's period is native (non-exact), the reader
 normalizes its note ratios to native values as well, preventing mixed
 exact/native arithmetic. Ratio values remain visible in the interface.
 Additional archive databases can be added to `archive-databases` in
-`src/wilson_tunings/scale_archive.cljs`.
+`src/wilson_tunings/scale_archive.cljs` after generating their directory and
+scale files into `archives/`.
 
 ### License
 

@@ -1417,7 +1417,8 @@
   (restore-archive-promise!
    (scale-archive/restore-scale-by-filename!
     (:archive-filename restored)
-    (:archive-rotation restored))
+    (:archive-rotation restored)
+    (:archive restored))
    restored restore-token original-url))
 
 (defn- restore-tuning-from-url!
