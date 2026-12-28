@@ -267,19 +267,19 @@ archive data lives under `archives/` and currently contains three databases:
 has a `*-directory.edn` file plus one EDN scale file per entry in a directory of
 the same name.
 
-Regenerate the committed data with:
+Refresh the committed data with:
 
 ```bash
 npm run archives:build
 ```
 
 The command uses the `:archives` alias in `deps.edn`, which depends on the
-`io.github.diegovdc/scale-archive` Git repository at a pinned SHA. The upstream
-source zips are not tracked, so when they are not present locally the command
-copies the dependency's bundled `resources/data-sets` instead of regenerating
-them. The build hook copies `archives/` into the browser build. Entries without
-filenames remain unnamed and are shown and identified by their unique ID;
-duplicate IDs are removed.
+`io.github.diegovdc/scale-archive` Git repository at a pinned SHA, and copies
+the dependency's committed `resources/data-sets` into `archives/`. The SCL
+parser is not run here; regenerate the dependency's datasets in `scale-archive`
+when new archive data is needed. The build hook copies `archives/` into the
+browser build. Entries without filenames remain unnamed and are shown and
+identified by their unique ID; duplicate IDs are removed.
 
 Both the full browser and the Tuning generator's inline mini browser start with
 no archive selected. Choose an archive first. The full browser then filters by
