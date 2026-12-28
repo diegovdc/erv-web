@@ -1,0 +1,16 @@
+{
+  "name": "erv-web-surge-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "POC local WebSocket-to-OSC bridge for loading scales into Surge XT.",
+  "scripts": {
+    "start": "node index.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

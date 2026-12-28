@@ -18,6 +18,7 @@
    [wilson-tunings.mos2 :as mos2]
    [wilson-tunings.player :as player]
    [wilson-tunings.state :refer [state]]
+   [wilson-tunings.surge-osc :as surge-osc]
    [wilson-tunings.voice-leading.core :as voice-leading]))
 
 (defn test-route []
@@ -155,6 +156,12 @@
    ["/midi-test"
     {:name      :routes/midi-test
      :view      #'player/test-page
+     :controllers
+     [{:start (fn [_params])
+       :stop  (fn [_params])}]}]
+   ["/surge-osc"
+    {:name      :routes/surge-osc
+     :view      #'surge-osc/main
      :controllers
      [{:start (fn [_params])
        :stop  (fn [_params])}]}]])

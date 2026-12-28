@@ -1,0 +1,67 @@
+# Surge XT bridge (POC)
+
+Minimal local WebSocket-to-OSC bridge for loading the editor's current scale
+into Surge XT.
+
+The web app cannot send UDP/OSC directly. The editor's **Send scale to Surge
+XT** button sends the generated `.scl`/`.kbm` contents over a WebSocket to this
+process. The bridge writes the files locally and sends Surge XT:
+
+- `/tuning/scl` with the absolute SCL path without extension
+- `/tuning/kbm` with the absolute KBM path without extension
+
+It does not send notes or control Surge parameters.
+
+## Run
+
+Prerequisites:
+
+- Node.js 20 or newer
+- Surge XT with OSC In enabled
+
+In Surge XT, open **Menu → OSC Settings**, enable **OSC In**, and leave it on
+its default port `53280` unless you configure a different port.
+
+```sh
+cd surge-bridge
+npm install
+npm start
+```
+
+The bridge listens on `ws://127.0.0.1:47832`. Scale files are written to
+`~/.erv-web-surge-bridge/` and sent to Surge XT at `127.0.0.1:53280`.
+
+## Web app setup
+
+The Surge OSC settings are intentionally on a hidden route:
+
+`http://localhost:5000/surge-osc`
+
+That page can configure the bridge WebSocket URL and the Surge OSC host/port.
+Settings are stored in browser local storage. The route is not linked from the
+home page or navigation.
+
+Open the route directly in the browser, then use **Send scale to Surge XT** in
+the editor's right-hand panel. In Chrome, the first connection may require
+allowing local network access for the page.
+
+## Configuration
+
+Environment variables:
+
+- `SURGE_BRIDGE_PORT` — WebSocket port, default `47832`
+- `SURGE_OSC_HOST` — fallback Surge OSC host, default `127.0.0.1`
+- `SURGE_OSC_PORT` — fallback Surge OSC port, default `53280`
+- `SURGE_BRIDGE_DIR` — directory for generated `.scl`/`.kbm` files
+- `SURGE_BRIDGE_ALLOWED_ORIGINS` — optional comma-separated WebSocket origin
+  allowlist; when unset, origin checking is disabled
+
+The bridge binds only to `127.0.0.1`.
+
+## POC limitations
+
+- Loading only; note forwarding and automatic scale syncing are not implemented.
+- OSC is UDP and has no delivery confirmation. If the scale does not appear in
+  Surge XT, check Surge's OSC In setting and port.
+- The bridge writes files to its own directory and does not need access to
+  Surge's tuning library.
