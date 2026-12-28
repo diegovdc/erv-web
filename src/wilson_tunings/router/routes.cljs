@@ -18,7 +18,7 @@
    [wilson-tunings.mos2 :as mos2]
    [wilson-tunings.player :as player]
    [wilson-tunings.state :refer [state]]
-   [wilson-tunings.surge-osc :as surge-osc]
+   [wilson-tunings.osc-bridge :as osc-bridge]
    [wilson-tunings.voice-leading.core :as voice-leading]))
 
 (defn test-route []
@@ -159,9 +159,9 @@
      :controllers
      [{:start (fn [_params])
        :stop  (fn [_params])}]}]
-   ["/surge-osc"
-    {:name      :routes/surge-osc
-     :view      #'surge-osc/main
+   ["/osc-bridge"
+    {:name      :routes/osc-bridge
+     :view      #'osc-bridge/main
      :controllers
      [{:start (fn [_params])
        :stop  (fn [_params])}]}]])

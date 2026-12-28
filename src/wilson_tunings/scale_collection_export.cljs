@@ -108,6 +108,11 @@
   [entries]
   (str (edn-write (collection-data entries)) "\n"))
 
+(defn scale-data-edn
+  "Serialize one editor scale-data map as EDN."
+  [scale-data]
+  (str (edn-write scale-data) "\n"))
+
 (defn- exact->native-value
   [value]
   (cond

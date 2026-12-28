@@ -6,6 +6,7 @@
    [wilson-tunings.editor.export :as export]
    [wilson-tunings.editor.presentation :refer [export-description]]
    [wilson-tunings.i18n :refer [tr]]
+   [wilson-tunings.scale-collection-export :as collection-export]
    [wilson-tunings.surge-bridge :as surge-bridge]))
 
 (defn- scale-name
@@ -63,7 +64,8 @@
              {:type "load-scale"
               :name base-name
               :scl (:content scl-file)
-              :kbm (:content kbm-file)}))
+              :kbm (:content kbm-file)
+              :scaleData (collection-export/scale-data-edn scale-data)}))
           (catch :default error
             (swap! surge-bridge/status assoc
                    :state :error

@@ -10,12 +10,23 @@
 (def default-settings
   {:bridge-url "ws://127.0.0.1:47832"
    :surge-host "127.0.0.1"
-   :surge-port "53280"})
+   :surge-port "53280"
+   :scale-recipients []})
 
 (defn- local-storage
   []
   (when (exists? js/localStorage)
     js/localStorage))
+
+(defn- normalize-recipients
+  [recipients]
+  (if (sequential? recipients)
+    (->> recipients
+         (filter map?)
+         (mapv (fn [{:keys [host port]}]
+                 {:host (str (or host ""))
+                  :port (str (or port ""))})))
+    []))
 
 (defn- read-settings
   []
@@ -25,7 +36,9 @@
                            js/JSON.parse
                            (js->clj :keywordize-keys true))]
         (merge default-settings
-               (select-keys stored [:bridge-url :surge-host :surge-port])))
+               (select-keys stored [:bridge-url :surge-host :surge-port])
+               {:scale-recipients
+                (normalize-recipients (:scale-recipients stored))}))
       (catch :default _ default-settings))
     default-settings))
 
@@ -47,6 +60,30 @@
 (defn reset-settings!
   []
   (reset! settings default-settings)
+  (write-settings!))
+
+(defn add-scale-recipient!
+  []
+  (swap! settings update :scale-recipients
+         (fnil conj [])
+         {:host "127.0.0.1"
+          :port "9000"})
+  (write-settings!))
+
+(defn remove-scale-recipient!
+  [index]
+  (swap! settings update :scale-recipients
+         (fn [recipients]
+           (vec
+            (keep-indexed (fn [i recipient]
+                            (when (not= i index)
+                              recipient))
+                          (or recipients [])))))
+  (write-settings!))
+
+(defn set-scale-recipient!
+  [index k value]
+  (swap! settings update-in [:scale-recipients index k] (constantly value))
   (write-settings!))
 
 (defonce status
@@ -72,6 +109,23 @@
       {:bridge-url (str/trim bridge-url)
        :surge-host (str/trim surge-host)
        :surge-port port})))
+
+(defn- target-recipient
+  [{:keys [host port]}]
+  (let [host (str/trim (str host))
+        port (js/parseInt (str port) 10)]
+    (when (and (not (str/blank? host))
+               (not (js/Number.isNaN port))
+               (<= 1 port 65535))
+      {:host host
+       :port port})))
+
+(defn- current-recipients
+  []
+  (let [recipients (or (:scale-recipients @settings) [])
+        targets (mapv target-recipient recipients)]
+    (when (every? some? targets)
+      targets)))
 
 (defn- connection-error
   [target]
@@ -111,12 +165,13 @@
       (catch :default _ nil))))
 
 (defn send-scale!
-  "Send generated SCL/KBM content to the local bridge."
+  "Send generated SCL/KBM and EDN scale data to the local bridge."
   [payload]
-  (let [target (current-target)]
+  (let [target (current-target)
+        recipients (current-recipients)]
     (close-current!)
     (cond
-      (nil? target)
+      (or (nil? target) (nil? recipients))
       (set-status! :error (tr :editor.surge.invalid-settings))
 
       (not (exists? js/WebSocket))
@@ -136,7 +191,8 @@
                              (js/JSON.stringify
                               (clj->js (assoc payload
                                               :oscHost (:surge-host target)
-                                              :oscPort (:surge-port target)))))
+                                              :oscPort (:surge-port target)
+                                              :scaleRecipients recipients))))
                       (catch :default error
                         (finish! ws :error
                                  (tr :editor.surge.error

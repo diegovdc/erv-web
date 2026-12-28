@@ -84,6 +84,29 @@ function oscTarget(message) {
   return { host, port };
 }
 
+function scaleDataRecipients(message) {
+  if (message.scaleRecipients == null) {
+    return [];
+  }
+  if (!Array.isArray(message.scaleRecipients)) {
+    throw new Error("scaleRecipients must be an array.");
+  }
+  return message.scaleRecipients.map((recipient, index) => {
+    if (!recipient || typeof recipient !== "object") {
+      throw new Error(`Invalid scale recipient at index ${index}.`);
+    }
+    const host = String(recipient.host ?? "").trim();
+    const port = Number(recipient.port);
+    if (!host || /\s/.test(host)) {
+      throw new Error(`Invalid scale recipient host at index ${index}.`);
+    }
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      throw new Error(`Invalid scale recipient port at index ${index}.`);
+    }
+    return { host, port };
+  });
+}
+
 async function loadScale(message) {
   const base = safeBaseName(message.name);
   if (typeof message.scl !== "string" || !message.scl.trim()) {
@@ -91,6 +114,14 @@ async function loadScale(message) {
   }
   const kbm =
     typeof message.kbm === "string" && message.kbm.trim() ? message.kbm : null;
+  const scaleRecipients = scaleDataRecipients(message);
+  const scaleData =
+    typeof message.scaleData === "string" && message.scaleData.trim()
+      ? message.scaleData
+      : null;
+  if (scaleRecipients.length > 0 && !scaleData) {
+    throw new Error("Scale data is required for scale-data recipients.");
+  }
   const { host, port } = oscTarget(message);
 
   await fs.mkdir(dataDir, { recursive: true });
@@ -106,6 +137,9 @@ async function loadScale(message) {
   if (kbm) {
     await sendOsc("/tuning/kbm", tuningPath, host, port);
   }
+  for (const recipient of scaleRecipients) {
+    await sendOsc("/erv-web/scale", scaleData, recipient.host, recipient.port);
+  }
 
   return {
     base,
@@ -113,6 +147,7 @@ async function loadScale(message) {
     kbmPath: kbm ? kbmPath : null,
     oscHost: host,
     oscPort: port,
+    scaleRecipientCount: scaleRecipients.length,
   };
 }
 
@@ -154,7 +189,10 @@ server.on("connection", (socket, request) => {
         }),
       );
       console.log(
-        `Loaded ${result.sclPath}${result.kbmPath ? " + KBM" : ""} -> ${result.oscHost}:${result.oscPort}`,
+        `Loaded ${result.sclPath}${result.kbmPath ? " + KBM" : ""} -> ${result.oscHost}:${result.oscPort}` +
+          (result.scaleRecipientCount > 0
+            ? `; sent scale data to ${result.scaleRecipientCount} recipient(s)`
+            : ""),
       );
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);

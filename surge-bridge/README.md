@@ -1,7 +1,7 @@
-# Surge XT bridge (POC)
+# OSC bridge (POC)
 
 Minimal local WebSocket-to-OSC bridge for loading the editor's current scale
-into Surge XT.
+into Surge XT and forwarding scale data to other OSC recipients.
 
 The web app cannot send UDP/OSC directly. Whenever the editor loads a different
 scale into MIDI, it sends the generated `.scl`/`.kbm` contents over a WebSocket
@@ -11,7 +11,10 @@ scale. The bridge writes the files locally and sends Surge XT:
 - `/tuning/scl` with the absolute SCL path without extension
 - `/tuning/kbm` with the absolute KBM path without extension
 
-It does not send notes or control Surge parameters.
+It can also forward the scale data as an EDN string to every configured
+recipient using the OSC address `/erv-web/scale`. The EDN has the current
+editor scale shape (`{:meta ... :scale [...]}`), with exact ratios written as
+EDN ratio literals. It does not send notes or control Surge parameters.
 
 ## Run
 
@@ -34,13 +37,14 @@ The bridge listens on `ws://127.0.0.1:47832`. Scale files are written to
 
 ## Web app setup
 
-The Surge OSC settings are intentionally on a hidden route:
+The bridge settings are intentionally on a hidden route:
 
-`http://localhost:5000/surge-osc`
+`http://localhost:5000/osc-bridge`
 
-That page can configure the bridge WebSocket URL and the Surge OSC host/port.
-Settings are stored in browser local storage. The route is not linked from the
-home page or navigation.
+That page can configure the bridge WebSocket URL, the Surge OSC host/port, and
+an optional list of scale-data recipients (host and OSC port). Settings are
+stored in browser local storage. The route is not linked from the home page or
+navigation.
 
 Open the route directly in the browser. After that, scale changes in the editor
 are sent automatically; **Send scale to Surge XT** in the editor's right-hand
@@ -66,5 +70,7 @@ The bridge binds only to `127.0.0.1`.
   editor's MIDI scale changes, including generator previews.
 - OSC is UDP and has no delivery confirmation. If the scale does not appear in
   Surge XT, check Surge's OSC In setting and port.
+- Scale-data messages are sent as one EDN string, so very large scales could
+  hit UDP payload limits. Typical scales are small enough for this POC.
 - The bridge writes files to its own directory and does not need access to
   Surge's tuning library.
