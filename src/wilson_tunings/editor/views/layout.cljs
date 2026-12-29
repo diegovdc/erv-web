@@ -4,7 +4,7 @@
     :refer
     [add-tab! close-meru-favorites! close-scale-archive! delete-current-tab! open-export-modal!
      open-generator-picker! open-scale-save-dialog! open-session-save-dialog! switch-tab!
-     send-scale-to-surge! toggle-custom-edge! use-meru-ring! use-scale-archive-scale!]]
+     toggle-custom-edge! use-meru-ring! use-scale-archive-scale!]]
    [wilson-tunings.editor.views.generator
     :refer
     [generator-block generator-modal scale-ratios-panel]]
@@ -28,7 +28,6 @@
    [wilson-tunings.player :as player]
    [wilson-tunings.scale-archive :as scale-archive]
    [wilson-tunings.site-icon :as site-icon]
-   [wilson-tunings.surge-bridge :as surge-bridge]
    [wilson-tunings.editor.subs]
    [wilson-tunings.i18n :refer [tr]]))
 
@@ -57,44 +56,6 @@
                     :cursor "pointer"
                     :color "var(--color-ink)"} :class "ui-icon-button"}
    [stairs-icon]])
-
-(defn surge-send-panel
-  []
-  (let [{:keys [state message]} @surge-bridge/status
-        scale-data (:scale-data @editor-state)
-        has-scale? (boolean (seq (:scale scale-data)))
-        busy? (contains? #{:connecting :sending} state)]
-    [:div {:data-testid "editor-surge-panel"
-           :style {:margin-top 8
-                   :padding-top 8
-                   :border-top "1px solid var(--color-line-soft)"}}
-     [:div {:style {:font-weight 600
-                    :font-size "var(--text-xs)"
-                    :margin-bottom 4}}
-      (tr :editor.surge.title)]
-     [:button {:type "button"
-               :data-testid "editor-send-to-surge"
-               :disabled (or (not has-scale?) busy?)
-               :on-click (fn [_] (send-scale-to-surge!))
-               :style {:width "100%"
-                       :padding "6px 8px"
-                       :text-align "left"
-                       :cursor (if (and has-scale? (not busy?))
-                                 "pointer"
-                                 "default")
-                       :opacity (if (and has-scale? (not busy?)) 1 0.5)}
-               :class "ui-button"}
-      (case state
-        :connecting (tr :editor.surge.connecting)
-        :sending (tr :editor.surge.sending)
-        (tr :editor.surge.send))]
-     [:p {:style {:font-size "var(--text-2xs)"
-                  :color (if (= state :error)
-                           "var(--color-danger)"
-                           "var(--color-ink-muted)")
-                  :margin "4px 0 0"}}
-      (or message (tr :editor.surge.help))]]))
-
 
 (defn session-header
   []
@@ -275,7 +236,6 @@
                                     0.5)
                          :text-align "left"} :class "ui-button"}
         (tr :editor.export.title)]
-       [surge-send-panel]
        [:div {:style {:margin-top "auto"
                       :align-self "flex-end"
                       :padding-top 16}}

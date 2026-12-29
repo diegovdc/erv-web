@@ -17,7 +17,6 @@
    [wilson-tunings.meru-catalog.core :as meru]
    [wilson-tunings.scale-archive :as scale-archive]
    [wilson-tunings.scale-collection-export :as collection-export]
-   [wilson-tunings.editor.surge :as surge]
    [wilson-tunings.utils :refer [format]]))
 
 (def ^:private editor-state (rf/subscribe [:editor/document]))
@@ -565,12 +564,6 @@
                    [:editor/set-export-error
                     (tr :editor.export.failed
                         {:error (or (.-message error) error)})]))))))))))
-
-(defn send-scale-to-surge!
-  []
-  (let [state @editor-state]
-    (surge/send-scale! state (:scale-data state))))
-
 
 (defn export-collection-edn!
   [entries]

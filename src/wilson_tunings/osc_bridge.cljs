@@ -56,8 +56,10 @@
 
 (defn main
   []
-  (let [{:keys [bridge-url surge-host surge-port scale-recipients]}
-        @surge-bridge/settings]
+  (let [{:keys [bridge-url surge-host surge-port scale-recipients
+                sending-enabled?]}
+        @surge-bridge/settings
+        {:keys [state message]} @surge-bridge/status]
     [:div {:class "ui-page"
            :data-testid "osc-bridge-page"}
      [:div {:class "mx-auto max-w-2xl"}
@@ -74,6 +76,28 @@
        [field (tr :osc-bridge.surge-port)
         "osc-bridge-surge-port" surge-port
         #(surge-bridge/set-setting! :surge-port %) "number"]]
+      [:div {:class "ui-panel mt-4"}
+       [:h2 {:class "ui-heading"}
+        (tr :osc-bridge.sending-title)]
+       [:p {:class "ui-meta mb-2"}
+        (tr (if sending-enabled?
+              :osc-bridge.sending-enabled
+              :osc-bridge.sending-disabled))]
+       [:button {:type "button"
+                 :data-testid "osc-bridge-toggle-sending"
+                 :on-click (fn [_]
+                             (surge-bridge/set-sending-enabled!
+                              (not sending-enabled?)))
+                 :class "ui-button"}
+        (tr (if sending-enabled?
+              :osc-bridge.disable
+              :osc-bridge.enable))]
+       (when message
+         [:p {:class "ui-meta mt-2"
+              :style {:color (if (= state :error)
+                               "var(--color-danger)"
+                               nil)}}
+          message])]
       [:div {:class "ui-panel mt-4"}
        [:h2 {:class "ui-heading"}
         (tr :osc-bridge.recipients-title)]

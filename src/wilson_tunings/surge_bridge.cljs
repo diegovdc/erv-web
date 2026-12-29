@@ -11,7 +11,8 @@
   {:bridge-url "ws://127.0.0.1:47832"
    :surge-host "127.0.0.1"
    :surge-port "53280"
-   :scale-recipients []})
+   :scale-recipients []
+   :sending-enabled? false})
 
 (defn- local-storage
   []
@@ -38,11 +39,16 @@
         (merge default-settings
                (select-keys stored [:bridge-url :surge-host :surge-port])
                {:scale-recipients
-                (normalize-recipients (:scale-recipients stored))}))
+                (normalize-recipients (:scale-recipients stored))
+                :sending-enabled? (true? (:sending-enabled? stored))}))
       (catch :default _ default-settings))
     default-settings))
 
 (defonce settings (r/atom (read-settings)))
+
+(defn sending-enabled?
+  []
+  (true? (:sending-enabled? @settings)))
 
 (defn- write-settings!
   []
@@ -55,11 +61,6 @@
 (defn set-setting!
   [k value]
   (swap! settings assoc k value)
-  (write-settings!))
-
-(defn reset-settings!
-  []
-  (reset! settings default-settings)
   (write-settings!))
 
 (defn add-scale-recipient!
@@ -164,8 +165,20 @@
       (.close current)
       (catch :default _ nil))))
 
-(defn send-scale!
-  "Send generated SCL/KBM and EDN scale data to the local bridge."
+(defn set-sending-enabled!
+  [enabled?]
+  (set-setting! :sending-enabled? (boolean enabled?))
+  (close-current!)
+  (set-status! :idle nil))
+
+(defn reset-settings!
+  []
+  (reset! settings default-settings)
+  (write-settings!)
+  (close-current!)
+  (set-status! :idle nil))
+
+(defn- send-scale-enabled!
   [payload]
   (let [target (current-target)
         recipients (current-recipients)]
@@ -209,3 +222,9 @@
                   (when (identical? ws @socket)
                     (reset! socket nil)
                     (set-status! :error (connection-error target))))))))))
+
+(defn send-scale!
+  "Send generated SCL/KBM and EDN scale data to the local bridge when enabled."
+  [payload]
+  (when (sending-enabled?)
+    (send-scale-enabled! payload)))

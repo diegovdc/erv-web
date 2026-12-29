@@ -30,7 +30,7 @@
     (or (export-description state scale-data) "")
     (or (get-in scale-data [:meta :scale-archive/description]) "")))
 
-(defn send-scale!
+(defn- send-scale-enabled!
   "Generate and send the given editor scale data."
   [state scale-data]
   (if-not (seq (:scale scale-data))
@@ -72,3 +72,9 @@
                    :message (tr :editor.surge.error
                                 {:message (or (.-message error)
                                               (str error))}))))))))
+
+(defn send-scale!
+  "Generate and send the given editor scale data when sending is enabled."
+  [state scale-data]
+  (when (surge-bridge/sending-enabled?)
+    (send-scale-enabled! state scale-data)))
